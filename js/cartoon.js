@@ -7,17 +7,17 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=93';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=94';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=93';
-import { applyKit } from './kit.js?v=93';
-import { equipped } from './shop.js?v=93';
-import { decodeMvt } from './mvt.js?v=93';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=93';
-import { Ortho, orthoCovers } from './ortho.js?v=93';
-import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=93';
-import { Facades } from './facades.js?v=93';
+import { RIDER_PARAMS } from './rider-params.js?v=94';
+import { applyKit } from './kit.js?v=94';
+import { equipped } from './shop.js?v=94';
+import { decodeMvt } from './mvt.js?v=94';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=94';
+import { Ortho, orthoCovers } from './ortho.js?v=94';
+import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=94';
+import { Facades } from './facades.js?v=94';
 // Suelo del campo según la ortofoto (ver soilClass): verde, verde amarillento, rastrojo, arado, descampado, monte, roca
 const SOIL = ['#9cc56b', '#b2c274', '#d6c57c', '#c9a77c', '#d9cba6', '#8fae60', '#c6bfae'].map((h) => new THREE.Color(h));
 
@@ -234,7 +234,7 @@ export class SceneCartoon {
     credit.innerHTML = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · OpenMapTiles · OpenFreeMap · Relieve: Mapzen/AWS · En España: edificios © Dirección General del Catastro, ortofoto y alturas LiDAR PNOA © <a href="https://www.ign.es" target="_blank" rel="noopener">IGN</a> (CC BY 4.0)';
     el.appendChild(credit);
     // fachadas de Mapillary: su atribución se añade en cuanto se usa la primera foto
-    this._credit = () => { if (!credit.querySelector('.mly')) credit.insertAdjacentHTML('beforeend', ' · <span class="mly">Fachadas: © <a href="https://www.mapillary.com" target="_blank" rel="noopener">Mapillary</a> (CC BY-SA)</span>'); };
+    this._credit = () => { if (!credit.querySelector('.mly')) credit.insertAdjacentHTML('beforeend', ' · <span class="mly">Fachadas: <a href="https://www.mapillary.com" target="_blank" rel="noopener"><img src="img/mapillary.png" alt="Mapillary" style="height:9px;vertical-align:-1px;opacity:.75"></a> (CC BY-SA)</span>'); };
 
     const scene = new THREE.Scene();
     this.scene = scene;
