@@ -1,3 +1,4 @@
+import { elevationFromTiles } from './dem.js?v=100';
 // Carga y procesado de rutas GPX: distancia acumulada, altitud suavizada, pendiente y subidas.
 
 const R = 6371008.8;
@@ -42,25 +43,27 @@ export function parseGpx(text) {
   return { name, pts, type };
 }
 
-// Pide altitudes a Open-Meteo cuando el GPX no las trae.
+// Pone la altitud a los puntos que no la traen: primero con las teselas de relieve (sin límite de peticiones,
+// vale para rutas de cientos de km) y, si alguna falla, esos puntos se piden a Open-Meteo.
 export async function fillMissingElevation(pts, onProgress) {
   if (pts.every((p) => Number.isFinite(p.ele))) return;
-  for (let i = 0; i < pts.length; i += 100) {
-    const chunk = pts.slice(i, i + 100);
+  try { await elevationFromTiles(pts, (f) => onProgress?.(f * 0.95)); } catch (e) { console.warn('Relieve por teselas', e); }
+  const left = pts.filter((p) => !Number.isFinite(p.ele));
+  for (let i = 0; i < left.length; i += 100) {
+    const chunk = left.slice(i, i + 100);
     const url =
       'https://api.open-meteo.com/v1/elevation?latitude=' +
       chunk.map((p) => p.lat.toFixed(6)).join(',') +
       '&longitude=' +
       chunk.map((p) => p.lon.toFixed(6)).join(',');
     let data;
-    for (let attempt = 0; attempt < 6; attempt++) {
-      const r = await fetch(url);
-      if (r.ok) { data = await r.json(); break; }
+    for (let attempt = 0; attempt < 6 && !data; attempt++) {
+      try { const r = await fetch(url); if (r.ok) { data = await r.json(); break; } } catch {}
       await new Promise((res) => setTimeout(res, 3000 * (attempt + 1)));
     }
-    if (!data) throw new Error('No se pudo obtener la altitud de la ruta.');
+    if (!data) throw new Error('No se pudo obtener la altitud de la ruta. Revisa la conexión y vuelve a tocarla.');
     data.elevation.forEach((e, k) => (chunk[k].ele = e));
-    onProgress?.(Math.min(1, (i + 100) / pts.length));
+    onProgress?.(Math.min(1, 0.95 + 0.05 * (i + 100) / left.length));
   }
 }
 
