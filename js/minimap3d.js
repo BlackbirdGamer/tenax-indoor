@@ -72,14 +72,17 @@ export class MiniEarth {
     const C = window.Cesium, v = this.viewer;
     v.entities.removeAll();
     const pts = [];
-    for (let i = 0; i < route.n; i += 2) pts.push(route.lon[i], route.lat[i], route.ele[i] + 3);
-    // la ruta por encima del suelo y visible a través de él (como en el modo realista)
-    v.entities.add({ polyline: { positions: C.Cartesian3.fromDegreesArrayHeights(pts), width: 4,
-      material: C.Color.fromCssColorString('#ff7a1a'), depthFailMaterial: C.Color.fromCssColorString('#ff7a1a').withAlpha(0.45) } });
+    for (let i = 0; i < route.n; i += 2) pts.push(route.lon[i], route.lat[i]);
+    // Ruta y punto pegados al suelo que se ve (foto, relieve o 3D de Google). Antes iban a la altitud del GPX
+    // sobre una foto plana a altura 0: vistos en inclinado, se desplazaban cientos de metros respecto al mapa.
+    v.entities.add({ polyline: { positions: C.Cartesian3.fromDegreesArray(pts), width: 4, clampToGround: true,
+      classificationType: C.ClassificationType.BOTH, material: C.Color.fromCssColorString('#ff7a1a') } });
     this.dot = v.entities.add({
-      position: C.Cartesian3.fromDegrees(route.lon[0], route.lat[0], route.ele[0] + 3),
-      point: { pixelSize: 12, color: C.Color.fromCssColorString('#ff5a00'), outlineColor: C.Color.WHITE, outlineWidth: 3, disableDepthTestDistance: Number.POSITIVE_INFINITY },
+      position: C.Cartesian3.fromDegrees(route.lon[0], route.lat[0], 0),
+      point: { pixelSize: 12, color: C.Color.fromCssColorString('#ff5a00'), outlineColor: C.Color.WHITE, outlineWidth: 3,
+        heightReference: this.mode === 'flat' ? C.HeightReference.NONE : C.HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY },
     });
+    this.gh = null;
     this.heading = null;
   }
 
@@ -91,10 +94,14 @@ export class MiniEarth {
     if (this.heading == null) this.heading = target;
     let d = target - this.heading; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
     this.heading += d * 0.2;
-    const ele = pos.ele ?? 0;
-    const p = C.Cartesian3.fromDegrees(pos.lon, pos.lat, ele + 3);
-    this.dot.position = p;
-    v.camera.lookAt(p, new C.HeadingPitchRange(this.heading, C.Math.toRadians(-38), 650));
+    // altura del suelo que se ve en ese punto (para centrar la cámara justo en el ciclista)
+    const carto = C.Cartographic.fromDegrees(pos.lon, pos.lat);
+    let h = 0;
+    if (this.mode === 'terrain') h = v.scene.globe.getHeight(carto) ?? this.gh ?? pos.ele ?? 0;
+    else if (this.mode === 'google') { const s = v.scene.sampleHeightSupported ? v.scene.sampleHeight(carto, [this.dot]) : undefined; h = s ?? this.gh ?? (pos.ele ?? 0) + 50; }
+    this.gh = this.gh == null ? h : this.gh + (h - this.gh) * 0.3;
+    this.dot.position = C.Cartesian3.fromDegrees(pos.lon, pos.lat, this.mode === 'flat' ? 0 : this.gh);
+    v.camera.lookAt(C.Cartesian3.fromDegrees(pos.lon, pos.lat, this.gh), new C.HeadingPitchRange(this.heading, C.Math.toRadians(-38), 650));
     v.scene.requestRender();
   }
 

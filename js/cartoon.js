@@ -7,12 +7,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=54';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=55';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=54';
-import { decodeMvt } from './mvt.js?v=54';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=54';
+import { RIDER_PARAMS } from './rider-params.js?v=55';
+import { decodeMvt } from './mvt.js?v=55';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=55';
 
 const Z = 14;           // nivel de tesela (≈ 2 km de lado en España)
 const SUB = 4;          // trozos por lado de tesela (≈ 500 m)
@@ -564,6 +564,30 @@ export class SceneCartoon {
     if (inWin) g = inWin.point.y;
     else { const above = hits.filter((h) => h.point.y > y0 + 1.2 && h.point.y < y0 + 2.6); if (above.length) g = above[above.length - 1].point.y; }
     this.groundY[i] = g;
+    return g;
+  }
+
+  // Suelo visible justo bajo un punto (x, z) cualquiera (cada rueda), cerca de la altura de la ruta y0
+  _groundXZ(x, z, y0, fb) {
+    const key = Math.round(x * 4) * 1e6 + Math.round(z * 4);
+    this._gcache ||= new Map();
+    const hit = this._gcache.get(key);
+    if (hit !== undefined) return hit;
+    const meshes = [];
+    for (const c of this.chunks.values()) for (const o of c.ground || []) {
+      const b = o.geometry.boundingBox;
+      if (x >= b.min.x && x <= b.max.x && z >= b.min.z && z <= b.max.z) meshes.push(o);
+    }
+    if (!meshes.length) return fb;
+    this._gray2 ||= new THREE.Raycaster();
+    this._gray2.set(new THREE.Vector3(x, y0 + 2.6, z), new THREE.Vector3(0, -1, 0));
+    this._gray2.far = 5;
+    const hits = this._gray2.intersectObjects(meshes, false);
+    // la superficie visible más alta en una ventana razonable alrededor de la ruta: nunca queda nada tapando la rueda
+    const h = hits.find((q) => q.point.y <= y0 + 2.4 && q.point.y > y0 - 2);
+    const g = h ? h.point.y : fb;
+    if (this._gcache.size > 4000) this._gcache.clear();
+    this._gcache.set(key, g);
     return g;
   }
 
@@ -1273,6 +1297,35 @@ export class SceneCartoon {
   }
 
   // Baja los vértices del terreno que asoman por encima de los pasillos (cuadriláteros La, Ra, Lb, Rb)
+  // Baja por debajo de la calzada de la ruta todo lo que quede encima de ella (solo dentro de su anchura)
+  _flattenUnder(g, rc) {
+    if (!rc || !rc.length) return;
+    const P = g.attributes.position.array;
+    let moved = 0;
+    for (let k = 0; k < rc.length; k += 4) {
+      const La = rc[k], Ra = rc[k + 1], Lb = rc[k + 2], Rb = rc[k + 3];
+      const ax = (La[0] + Ra[0]) / 2, az = (La[2] + Ra[2]) / 2, bx = (Lb[0] + Rb[0]) / 2, bz = (Lb[2] + Rb[2]) / 2;
+      const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, Ld = Math.sqrt(L2);
+      const hw = Math.hypot(La[0] - Ra[0], La[2] - Ra[2]) / 2 || 0.5, mg = hw + 0.25;
+      const x0 = Math.min(La[0], Ra[0], Lb[0], Rb[0]) - 1, x1 = Math.max(La[0], Ra[0], Lb[0], Rb[0]) + 1;
+      const z0 = Math.min(La[2], Ra[2], Lb[2], Rb[2]) - 1, z1 = Math.max(La[2], Ra[2], Lb[2], Rb[2]) + 1;
+      if (!g.boundingBox) g.computeBoundingBox();
+      const bb = g.boundingBox; if (x1 < bb.min.x || x0 > bb.max.x || z1 < bb.min.z || z0 > bb.max.z) continue;
+      for (let v = 0; v < P.length; v += 3) {
+        const x = P[v], z = P[v + 2];
+        if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+        const t = ((x - ax) * dx + (z - az) * dz) / L2;
+        if (t < -0.02 || t > 1.02) continue;
+        const sd = ((x - ax) * -dz + (z - az) * dx) / Ld;
+        if (Math.abs(sd) > mg) continue;
+        const u = Math.max(0, Math.min(1, (sd / hw + 1) / 2)), tt = Math.max(0, Math.min(1, t));
+        const ya = Ra[1] + (La[1] - Ra[1]) * u, yb = Rb[1] + (Lb[1] - Rb[1]) * u, top = ya + (yb - ya) * tt;
+        if (P[v + 1] > top + 0.01 && P[v + 1] - top < 2.5) { P[v + 1] = top - 0.06; moved++; }
+      }
+    }
+    if (moved) { g.attributes.position.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere(); }
+  }
+
   _lowerTerrain(tg, corr) {
     if (!corr || !corr.length) return;
     const P = tg.attributes.position.array, cell = 12;
@@ -1371,6 +1424,7 @@ export class SceneCartoon {
     const urban = sub.buildings.length >= 12;
     // Pasillos de calzada/acera/camino: después se baja el terreno que asome por encima de ellos
     const corr = []; this._corr = corr;
+    const rcorr = []; // tramos de calzada por los que pasa el ciclista: nada (acera, tierra, otra calle) asoma encima
     const ribbon = (m, pts, w, dy, color, fixedY) => {
       const dense = densify(pts, 4);
       const L = [], R = [], rows = [], S = Math.max(1, Math.ceil(w / 4)), fixed = [];
@@ -1409,6 +1463,10 @@ export class SceneCartoon {
       for (let k = 0; k + 1 < L.length; k++) {
         for (let j = 0; j < S; j++) m.quad(rows[k][j], rows[k + 1][j], rows[k + 1][j + 1], rows[k][j + 1], color);
         if (m !== area) corr.push(L[k], R[k], L[k + 1], R[k + 1]);
+        if (m === roads) {
+          const mx = (L[k][0] + R[k][0] + L[k + 1][0] + R[k + 1][0]) / 4, mz = (L[k][2] + R[k][2] + L[k + 1][2] + R[k + 1][2]) / 4;
+          if (this._nearPath(mx, mz, Math.max(1.5, w / 2 - 0.5))) rcorr.push(L[k], R[k], L[k + 1], R[k + 1]);
+        }
       }
       return { L, R };
     };
@@ -1604,9 +1662,18 @@ export class SceneCartoon {
     this._lowerTerrain(tg, corr);
     for (const o of near) { this._lowerTerrain(tg, o.corr); this._lowerTerrain(o.terrain, corr); if (o.areaGeo) this._lowerTerrain(o.areaGeo, corr); }
 
+    // Regla: la calzada por la que va el ciclista manda. Aceras, pasos, tramos de tierra y otras calles que se
+    // cruzan quedan por debajo de ella (antes asomaban franjas de arena o de acera sobre el asfalto y tapaban las ruedas)
+    c.rcorr = rcorr; c.flat = [];
     for (const [m, mat, order] of [[area, this.mat.area, 1], [rte, this.mat.route, 2], [walk, this.mat.walk, 3], [roads, this.mat.road, 4], [lines, this.mat.line, 5], [solid, this.mat.solid, 0]]) {
       const g = m.geometry();
       if (!g) continue;
+      if (m === walk || m === rte || m === roads || m === area) {
+        c.flat.push(g);
+        this._flattenUnder(g, rcorr);
+        for (const o of near) this._flattenUnder(g, o.rcorr);
+        for (const o of near) for (const og of o.flat || []) this._flattenUnder(og, rcorr);
+      }
       // agua, pistas y campos tampoco tapan una calzada o camino que pase por encima (vados, orillas)
       if (m === area) { this._lowerTerrain(g, corr); for (const o of near) this._lowerTerrain(g, o.corr); c.areaGeo = g; }
       const mesh = new THREE.Mesh(g, mat);
@@ -1824,6 +1891,7 @@ export class SceneCartoon {
     c.ground = group.children.filter((o) => o.isMesh && gm.has(o.material));
     for (const o of c.ground) o.geometry.computeBoundingBox();
     if (this.groundY) this.groundY.fill(NaN);
+    this._gcache?.clear();
   }
 
   // ---------- Ciclista ----------
@@ -1915,8 +1983,12 @@ export class SceneCartoon {
     const { fi, x: x0, z: z0 } = this._index(pos);
     const [ox, oz] = this._snap(fi);
     const x = x0 + ox, z = z0 + oz;
-    const yr = this._riderY(fi);
-    this._ry = this._ry == null || Math.abs(yr - this._ry) > 3 ? yr : this._ry + (yr - this._ry) * k(0.12);
+    // altura bajo las dos ruedas (delante y detrás): se toma la más alta, para que ninguna se hunda
+    const fb = this._riderY(fi), y0 = this._routeY(fi), bh = this.bikeHeading ?? 0;
+    const hx = Math.sin(bh) * 0.55, hz = -Math.cos(bh) * 0.55;
+    const yr = Math.max(this._groundXZ(x + hx, z + hz, y0, fb), this._groundXZ(x - hx, z - hz, y0, fb));
+    // sube enseguida (nunca hundido) y baja suave
+    this._ry = this._ry == null || Math.abs(yr - this._ry) > 3 ? yr : this._ry + (yr - this._ry) * k(yr > this._ry ? 0.03 : 0.12);
     const y = this._ry;
     const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
     const hdg = (p) => Math.atan2((p.lon - pos.lon) * Math.cos((pos.lat * Math.PI) / 180), p.lat - pos.lat);
