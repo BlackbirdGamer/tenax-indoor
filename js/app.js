@@ -1,11 +1,11 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js';
-import { BikePhysics } from './physics.js';
-import { Trainer, HeartRate, bleSupported } from './ble.js';
-import { SessionStats, fmtTime } from './metrics.js';
-import { Scene3D } from './scene.js';
-import { Hud, toast } from './hud.js';
-import { buildTcx, download } from './tcx.js';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=3';
+import { BikePhysics } from './physics.js?v=3';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText } from './ble.js?v=3';
+import { SessionStats, fmtTime } from './metrics.js?v=3';
+import { Scene3D } from './scene.js?v=3';
+import { Hud, toast } from './hud.js?v=3';
+import { buildTcx, download } from './tcx.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
@@ -99,53 +99,58 @@ function devStatus() {
   $('dev-trainer').classList.toggle('ok', trainer.connected);
   $('dev-hr').classList.toggle('ok', hrm.connected);
 }
-// Comprueba que el equipo tiene Bluetooth encendido antes de buscar
-async function bluetoothReady() {
+// Explica el error al usuario (el selector de Bluetooth se abre sin esperas previas para no perder el gesto del clic)
+const cancelled = (e) => e.name === 'NotFoundError' && /cancel/i.test(e.message);
+async function bleError(what, e) {
+  log(`${what}: ERROR · ${e.name}: ${e.message}`);
+  if (cancelled(e)) return;
   try {
     if (navigator.bluetooth.getAvailability && !(await navigator.bluetooth.getAvailability())) {
-      toast('Este equipo no tiene Bluetooth o está apagado. Actívalo en la configuración de Windows (o del dispositivo) y vuelve a intentarlo.', 8000);
-      return false;
+      return toast('Este equipo no tiene Bluetooth o está apagado. Actívalo y vuelve a intentarlo.', 8000);
     }
-  } catch { /* si no se puede comprobar, se intenta igualmente */ }
-  return true;
-}
-const cancelled = (e) => e.name === 'NotFoundError' && /cancel/i.test(e.message);
-function bleError(what, e) {
-  if (cancelled(e)) return;
+  } catch { /* nada */ }
   if (e.name === 'NotFoundError') toast(`No se encontró ningún ${what}. ¿Está encendido, cerca y sin conectar a otra app?`, 7000);
   else if (e.name === 'SecurityError') toast('El navegador ha bloqueado el Bluetooth. Abre la app en Chrome o Edge (o Bluefy en iPad).', 7000);
-  else toast(`No se pudo conectar el ${what}: ${e.message}`, 7000);
+  else toast(`No se pudo conectar el ${what}: ${e.message || e.name}. Mira «Registro Bluetooth» abajo.`, 8000);
 }
-async function connectTrainer() {
-  if (!(await bluetoothReady())) return;
-  try { await trainer.connect(); toast(`Rodillo conectado: ${trainer.name}`); }
-  catch (e) { console.warn(e); bleError('rodillo', e); }
+async function connectTrainer(showAll = false) {
+  try { await trainer.connect(showAll); toast(`Rodillo conectado: ${trainer.name}`); }
+  catch (e) { if (!showAll) $('trainer-all').hidden = false; await bleError('rodillo', e); }
   devStatus();
 }
 async function connectHr(showAll = false) {
-  if (!(await bluetoothReady())) return;
   try { await hrm.connect(showAll); toast(`Pulso conectado: ${hrm.name}`); }
-  catch (e) {
-    console.warn(e);
-    if (e.name === 'NotFoundError') { if (!showAll) $('hr-all').hidden = false; bleError('pulsómetro', e); }
-    else toast('No se pudo conectar el pulso: ' + (showAll ? 'ese dispositivo no emite frecuencia cardiaca. ' : '') + e.message, 6000);
-  }
+  catch (e) { if (!showAll) $('hr-all').hidden = false; await bleError('pulsómetro', e); }
   devStatus();
 }
 $('hr-all').onclick = (e) => { e.preventDefault(); connectHr(true); };
-$('btn-trainer').onclick = connectTrainer;
+$('trainer-all').onclick = (e) => { e.preventDefault(); connectTrainer(true); };
+$('btn-trainer').onclick = () => connectTrainer(false);
 $('btn-hr').onclick = () => connectHr(false);
-$('dev-trainer').onclick = () => (trainer.connected ? null : connectTrainer());
+$('dev-trainer').onclick = () => (trainer.connected ? null : connectTrainer(false));
 $('dev-hr').onclick = () => (hrm.connected ? null : connectHr(false));
+
+// Registro Bluetooth visible (para diagnosticar en iPad sin consola)
+const logBox = $('ble-log');
+bleLog.addEventListener('line', (e) => { logBox.textContent += e.detail + '\n'; logBox.scrollTop = logBox.scrollHeight; });
+$('btn-copy-log').onclick = async (e) => {
+  e.preventDefault();
+  try { await navigator.clipboard.writeText(logText()); toast('Registro copiado'); }
+  catch { toast('No se pudo copiar: haz una captura de pantalla'); }
+};
+log(`Navegador: ${navigator.userAgent}`);
+log(`Bluetooth web: ${bleSupported() ? 'disponible' : 'NO disponible'}`);
 trainer.addEventListener('data', (e) => {
   const d = e.detail;
   if (d.power !== undefined) { live.power = Math.max(0, d.power); live.tPower = performance.now(); }
   if (d.cadence !== undefined) live.cadence = d.cadence;
   if (d.hr && !hrm.connected) { live.hr = d.hr; live.tHr = performance.now(); }
 });
-trainer.addEventListener('disconnected', () => { toast('Rodillo desconectado'); devStatus(); });
+trainer.addEventListener('disconnected', () => { toast('Rodillo desconectado, reintentando…'); devStatus(); });
+trainer.addEventListener('connected', devStatus);
 hrm.addEventListener('data', (e) => { live.hr = e.detail.hr; live.tHr = performance.now(); });
-hrm.addEventListener('disconnected', () => { toast('Pulso desconectado'); devStatus(); });
+hrm.addEventListener('disconnected', () => { toast('Pulso desconectado, reintentando…'); devStatus(); });
+hrm.addEventListener('connected', devStatus);
 
 // ---------- Simulación ----------
 const simRange = $('sim-watts');

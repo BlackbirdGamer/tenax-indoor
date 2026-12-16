@@ -7,7 +7,7 @@
   <title>Rodillo 3D</title>
   <script src="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Cesium.js"></script>
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
-  <link href="css/style.css" rel="stylesheet" />
+  <link href="css/style.css?v=3" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -37,7 +37,13 @@
         <b>Bluefy</b>. Sin dispositivos puedes probar en modo simulación.
       </p>
       <p class="muted small">Reloj Garmin: en el reloj, mantén MENU en el widget de frecuencia cardiaca › Opciones › Emitir frecuencia cardiaca, y luego pulsa «Conectar pulso». El reloj tiene que estar cerca del dispositivo.</p>
+      <p><a href="#" id="trainer-all" class="small" hidden>¿No aparece el rodillo? Buscar todos los dispositivos Bluetooth</a></p>
       <p><a href="#" id="hr-all" class="small" hidden>¿No aparece tu reloj? Buscar todos los dispositivos Bluetooth</a></p>
+      <details class="log">
+        <summary>Registro Bluetooth</summary>
+        <pre id="ble-log"></pre>
+        <a href="#" id="btn-copy-log" class="small">Copiar registro</a>
+      </details>
 
       <details>
         <summary>3. Ajustes</summary>
@@ -140,6 +146,6 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=3"></script>
 </body>
 </html>
