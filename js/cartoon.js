@@ -7,12 +7,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=60';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=65';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=60';
-import { decodeMvt } from './mvt.js?v=60';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=60';
+import { RIDER_PARAMS } from './rider-params.js?v=65';
+import { decodeMvt } from './mvt.js?v=65';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=65';
 
 const Z = 14;           // nivel de tesela (≈ 2 km de lado en España)
 const SUB = 4;          // trozos por lado de tesela (≈ 500 m)
@@ -723,7 +723,7 @@ export class SceneCartoon {
   _osmDetails() {
     if (this.osmP) return this.osmP;
     const { route } = this;
-    const key = 'rodillo3d.osm2.' + (route.name || '') + '.' + Math.round(route.total);
+    const key = 'rodillo3d.osm3.' + (route.name || '') + '.' + Math.round(route.total);
     this.osmP = (async () => {
       let data = null;
       try { data = JSON.parse(localStorage.getItem(key) || 'null'); } catch {}
@@ -747,6 +747,7 @@ export class SceneCartoon {
           nwr["historic"~"^(wayside_cross|wayside_shrine)$"]${A};
           node["amenity"="place_of_worship"]["name"]${A};
           node["man_made"~"^(windmill|cross)$"]${A};
+          way["natural"="cliff"]${A};
         );out tags geom qt;`;
         const urls = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
         for (const url of [...urls, ...urls]) {
@@ -761,7 +762,7 @@ export class SceneCartoon {
           } catch (e) { console.warn('Detalles de OpenStreetMap no disponibles en', url, e); }
         }
       }
-      const o = { ok: !!data, stands: [], fields: [], fuels: [], roofs: [], art: [] };
+      const o = { ok: !!data, stands: [], fields: [], fuels: [], roofs: [], art: [], cliffs: [] };
       // Datos abiertos de los elementos con nombre: se piden a la vez (de 4 en 4) para no retrasar la carga
       const pre = new Map(), cand = (data || []).filter((e) => (e.t.name || e.t.wikidata) && (e.t.tourism === 'artwork' || e.t.historic || e.t.amenity === 'place_of_worship' || e.t.amenity === 'fountain' || e.t.man_made));
       {
@@ -773,6 +774,8 @@ export class SceneCartoon {
       }
       for (const e of data || []) {
         const xz = e.p.map(([la, lo]) => this.xz(la, lo));
+        // tajos y paredes de roca (la parte alta queda a la izquierda de la línea): solo los que pasan junto a la ruta
+        if (e.t.natural === 'cliff') { if (xz.length >= 2 && xz.some((q) => this.nearestRoute(q[0], q[1], 40))) o.cliffs.push(xz); continue; }
         { let cx = 0, cz = 0; for (const p of xz) { cx += p[0] / xz.length; cz += p[1] / xz.length; } if (!this.nearestRoute(cx, cz, 150)) continue; }
         const ring = new Float32Array(xz.flat());
         const c = xz.reduce((a, p) => [a[0] + p[0] / xz.length, a[1] + p[1] / xz.length], [0, 0]);
@@ -814,6 +817,63 @@ export class SceneCartoon {
       return o;
     })();
     return this.osmP;
+  }
+
+  // Abrigo de roca sobre la calle en el punto i (o null). Condiciones, todas a la vez:
+  //  · calle de pueblo asfaltada o empedrada (no carreteras ni caminos de campo),
+  //  · un tajo de OpenStreetMap (natural=cliff) a menos de 5 m del borde de la calzada,
+  //  · y la calle va al pie del tajo, no por arriba junto al borde.
+  // Las carreteras (desmontes) y los muros (barrier=*, no natural=cliff) no cumplen: ahí no se pone techo.
+  // El tajo se cartografía a mano y va y viene 4–10 m: los huecos cortos (≤ 50 m) de la misma calle se rellenan
+  _shelter(i) {
+    if (!this.osm?.cliffs?.length || i <= 0 || i >= this.route.n - 1) return null;
+    this._shel2 ||= new Map();
+    if (this._shel2.has(i)) return this._shel2.get(i);
+    let out = this._shelterRaw(i);
+    if (!out) {
+      let a = null, b = null;
+      for (let d = 1; d <= 5 && !a; d++) a = this._shelterRaw(i - d);
+      for (let d = 1; d <= 5 && !b; d++) b = this._shelterRaw(i + d);
+      if (a && b && a.nx * b.nx + a.nz * b.nz > 0.3) { const L = Math.hypot(a.nx + b.nx, a.nz + b.nz); out = { nx: (a.nx + b.nx) / L, nz: (a.nz + b.nz) / L, dc: (a.dc + b.dc) / 2, hw: a.hw, top: Math.max(a.top, b.top) }; }
+    }
+    this._shel2.set(i, out);
+    if (out && !this._shel2.get(i - 1)) this._note(i, 0, 0, 'fix', 'Calle al pie de un tajo: abrigo de roca por encima, con 4,6 m libres para pasar');
+    return out;
+  }
+
+  _shelterRaw(i) {
+    const cl = this.osm?.cliffs;
+    if (!cl?.length || i <= 0 || i >= this.route.n - 1) return null;
+    this._shel ||= new Map();
+    if (this._shel.has(i)) return this._shel.get(i);
+    let out = null;
+    const rd = this._mroad?.get(i);
+    if (this.surf[i] === 1 && rd && (rd.cls === 'minor' || rd.cls === 'service') && !['footway', 'cycleway', 'steps', 'path'].includes(rd.sub) && !this.flag[i]) {
+      const hw = (ROADS[rd.cls]?.[0] ?? 4) / 2;
+      const x = this.rx[i] + this.snapX[i], z = this.rz[i] + this.snapZ[i];
+      let best = null;
+      for (const L of cl) for (let k = 0; k + 1 < L.length; k++) {
+        const [ax, az] = L[k], ex = L[k + 1][0] - ax, ez = L[k + 1][1] - az, l2 = ex * ex + ez * ez || 1;
+        const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2));
+        const d = Math.hypot(x - ax - ex * t, z - az - ez * t);
+        if (d <= hw + 5 && (!best || d < best.d)) best = { d, ex, ez, l: Math.sqrt(l2), qx: ax + ex * t, qz: az + ez * t };
+      }
+      if (best) {
+        // Lado alto del tajo: en OpenStreetMap queda a la izquierda de la línea. El relieve de 30 m no ve un tajo
+        // de 20 m en una garganta estrecha, así que solo se le hace caso si contradice el mapa con claridad (≥ 5 m).
+        const raw = (px, pz) => { const [la, lo] = this.ll(px, pz); return this.demAt(lon2x(lo), lat2y(la)); };
+        let nx = best.ez / best.l, nz = -best.ex / best.l;
+        const up = (sg) => Math.max(raw(x + sg * nx * 12, z + sg * nz * 12), raw(x + sg * nx * 18, z + sg * nz * 18), raw(x + sg * nx * 25, z + sg * nz * 25));
+        let hi = up(1);
+        const lo2 = up(-1);
+        if (lo2 > hi + 5) { nx = -nx; nz = -nz; hi = lo2; } // (sin relieve cargado, NaN: manda el mapa)
+        // la calle tiene que ir al pie (no por arriba, al borde del tajo)
+        const side = (x - best.qx) * nx + (z - best.qz) * nz;
+        if (side <= 1) out = { nx, nz, dc: best.d, hw, top: isNaN(hi) ? this.relev[i] + 14 : Math.max(hi, this.relev[i] + 14) };
+      }
+    }
+    this._shel.set(i, out);
+    return out;
   }
 
   // ¿Pasa la ruta por dentro de este polígono?
@@ -1729,6 +1789,50 @@ export class SceneCartoon {
     this._lowerTerrain(tg, corr);
     for (const o of near) { this._lowerTerrain(tg, o.corr); this._lowerTerrain(o.terrain, corr); if (o.areaGeo) this._lowerTerrain(o.areaGeo, corr); }
 
+    // Regla de abrigos de roca (Setenil, Alcalá del Júcar, Castellfollit…): calle de pueblo pegada al pie de un
+    // tajo cartografiado. La roca sale por encima de la calle como un techo, siempre con 4,6 m libres o más
+    // sobre la calzada, para que el ciclista (y la cámara) pasen por debajo. Ver _shelter.
+    {
+      const rock = new Mesher(), st = [];
+      const runOf = (i) => { let a = i, b = i; while (a > 0 && this._shelter(a - 1)) a--; while (b + 1 < this.route.n && this._shelter(b + 1)) b++; return [a, b]; };
+      for (let i = 1; i + 1 < this.route.n; i++) {
+        const x = this.rx[i] + this.snapX[i], z = this.rz[i] + this.snapZ[i];
+        if (x < cX0 - 12 || x > cX1 + 12 || z < cZ0 - 12 || z > cZ1 + 12) continue;
+        const s = this._shelter(i);
+        if (s) { const [a, b] = runOf(i); if (b - a >= 2) st.push([i, s]); } // tramos de 30 m o más
+      }
+      const hsh = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+      const section = (i, s) => {
+        const [a, b] = runOf(i), step = this.route.step;
+        const f = Math.min(1, Math.min(i - a + 0.5, b - i + 0.5) * step / 15); // a los extremos la roca se recoge contra la pared
+        const x = this.rx[i] + this.snapX[i], z = this.rz[i] + this.snapZ[i], y = this.relev[i] - h0;
+        const wall = Math.min(Math.max(s.dc, s.hw + 0.6), s.hw + 2.5), lip = wall + (-(s.hw - 0.8) - wall) * f;
+        const ceil = 4.6 + hsh(i, 1) * 0.6, top = Math.max(s.top - this.relev[i], ceil + 6);
+        const P = [[wall + 0.3, -0.6], [wall - 0.2 * f, ceil * 0.5], [wall - 0.7 * f, ceil], [lip + 0.4, ceil + 0.5 * f], [lip, ceil + 1.3 * f],
+          [lip + 0.9, ceil + 2.6 * f + 0.4], [wall + 1.5, ceil + 4 + hsh(i, 2)], [wall + 7, top]];
+        return P.map(([o, h], k) => { const j = k > 0 && k < 7 ? (hsh(i, k + 3) - 0.5) * 0.5 : 0; return [x + s.nx * (o + j), y + h, z + s.nz * (o + j)]; });
+      };
+      const tone = [C('#a8957a'), C('#b8a58a'), C('#7f6f5c'), C('#8e7d68'), C('#a8957a'), C('#c2b094'), C('#b8a58a')];
+      const secs = new Map();
+      const sec = (i) => { if (!secs.has(i)) secs.set(i, section(i, this._shelter(i))); return secs.get(i); };
+      for (const [i] of st) {
+        if (!this._shelter(i + 1) || !st.some((q) => q[0] === i + 1) && inChunk(this.rx[i + 1] + this.snapX[i + 1], this.rz[i + 1] + this.snapZ[i + 1])) continue;
+        const mx = (this.rx[i] + this.snapX[i] + this.rx[i + 1] + this.snapX[i + 1]) / 2, mz = (this.rz[i] + this.snapZ[i] + this.rz[i + 1] + this.snapZ[i + 1]) / 2;
+        if (!inChunk(mx, mz)) continue;
+        const A = sec(i), B = sec(i + 1);
+        for (let k = 0; k + 1 < A.length; k++) rock.quad(A[k], B[k], B[k + 1], A[k + 1], tone[k]);
+      }
+      // tapas en los extremos del abrigo
+      for (const [i] of st) {
+        const [a, b] = runOf(i);
+        if ((i !== a && i !== b) || !inChunk(this.rx[i] + this.snapX[i], this.rz[i] + this.snapZ[i])) continue;
+        const S = sec(i);
+        for (let k = 1; k + 1 < S.length; k++) rock.quad(S[0], S[k], S[k + 1], S[k + 1], tone[1]);
+      }
+      const g = rock.geometry();
+      if (g) { c.rock = new THREE.Mesh(g, this.mat.solid); group.add(c.rock); }
+    }
+
     // Regla: la calzada por la que va el ciclista manda. Aceras, pasos, tramos de tierra y otras calles que se
     // cruzan quedan por debajo de ella (antes asomaban franjas de arena o de acera sobre el asfalto y tapaban las ruedas)
     c.rcorr = rcorr; c.flat = [];
@@ -2122,7 +2226,7 @@ export class SceneCartoon {
       this._camTick = (this._camTick || 0) + 1;
       if (this._camTick % 3 === 1 || this._camWant == null) { // cada 3 fotogramas basta (ahorra batería en el iPad)
         const walls = [];
-        for (const c of this.chunks.values()) if (c.walls) walls.push(c.walls);
+        for (const c of this.chunks.values()) { if (c.walls) walls.push(c.walls); if (c.rock) walls.push(c.rock); }
         const hit = walls.length ? this._ray.intersectObjects(walls, false)[0] : null;
         this._camWant = hit ? Math.max(1.2, hit.distance - 0.6) / full : 1;
       }
