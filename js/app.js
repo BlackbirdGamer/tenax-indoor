@@ -1,16 +1,16 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=29';
-import { BikePhysics } from './physics.js?v=29';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=29';
-import { SessionStats, fmtTime, POWER_ZONES } from './metrics.js?v=29';
-import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=29';
-import { readActivityFiles } from './activity.js?v=29';
-import { Scene3D } from './scene.js?v=29';
-import { Hud, toast } from './hud.js?v=29';
-import { buildTcx, download } from './tcx.js?v=29';
-import { Bridge } from './connect.js?v=29';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=32';
+import { BikePhysics } from './physics.js?v=32';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=32';
+import { SessionStats, fmtTime, POWER_ZONES } from './metrics.js?v=32';
+import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=32';
+import { readActivityFiles } from './activity.js?v=32';
+import { Scene3D } from './scene.js?v=32';
+import { Hud, toast } from './hud.js?v=32';
+import { buildTcx, download } from './tcx.js?v=32';
+import { Bridge } from './connect.js?v=32';
 
-const APP_VERSION = 'v0.5.1';
+const APP_VERSION = 'v0.5.2';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -389,7 +389,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=29');
+      const { SceneCartoon } = await import('./cartoon.js?v=32');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;

@@ -8,9 +8,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=29';
-import { decodeMvt } from './mvt.js?v=29';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=29';
+import { RIDER_PARAMS } from './rider-params.js?v=32';
+import { decodeMvt } from './mvt.js?v=32';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=32';
 
 const Z = 14;           // nivel de tesela (≈ 2 km de lado en España)
 const SUB = 4;          // trozos por lado de tesela (≈ 500 m)
@@ -304,15 +304,12 @@ export class SceneCartoon {
           try {
             const res = await fetch(DEM_URL.replace('{z}', Z).replace('{x}', tx).replace('{y}', ty));
             if (!res.ok) throw new Error('HTTP ' + res.status);
-            const bmp = await createImageBitmap(await res.blob());
-            const c = document.createElement('canvas');
-            c.width = c.height = 256;
-            const g = c.getContext('2d', { willReadFrequently: true });
-            g.drawImage(bmp, 0, 0);
-            const px = g.getImageData(0, 0, 256, 256).data;
+            // El PNG se descodifica a mano: leerlo a través de un canvas no es fiable, porque algunos navegadores
+            // (protección contra el rastreo) alteran los píxeles leídos y eso crea picos falsos de cientos de metros.
+            const { data: px, ch } = await decodePng(await res.arrayBuffer());
             const h = new Float32Array(256 * 256);
-            for (let i = 0; i < h.length; i++) h[i] = px[i * 4] * 256 + px[i * 4 + 1] + px[i * 4 + 2] / 256 - 32768;
-            return h;
+            for (let i = 0; i < h.length; i++) h[i] = px[i * ch] * 256 + px[i * ch + 1] + px[i * ch + 2] / 256 - 32768;
+            return despike(h);
           } catch (e) {
             if (a >= 3) { this.failed++; console.warn('Relieve no disponible', tx, ty, e); return null; }
             await new Promise((r) => setTimeout(r, 800 * a));
@@ -590,6 +587,22 @@ export class SceneCartoon {
       if (!this.places.has(name + f.props.class)) this.places.set(name + f.props.class, { name, cls: f.props.class, x, z });
     }
     const pois = [];
+    // Lugares que se dibujan con su forma: gasolineras, estatuas, monumentos y fuentes
+    for (const f of mvt.poi || []) {
+      if (f.type !== 1) continue;
+      const sc = f.props.subclass, cl = f.props.class;
+      const kind = cl === 'fuel' || sc === 'fuel' ? 'fuel'
+        : ['artwork', 'statue', 'sculpture'].includes(sc) ? 'statue'
+        : ['memorial', 'monument'].includes(sc) ? 'monument'
+        : sc === 'fountain' ? 'fountain' : null;
+      if (!kind) continue;
+      const ext = f.extent, [px, py] = f.geom[0];
+      const c = chunkOf(px, py, ext);
+      if (c < 0) continue;
+      const [x, z] = conv(f.geom[0], ext);
+      per[c].spots = per[c].spots || [];
+      per[c].spots.push({ kind, x, z, name: f.props.name || '' });
+    }
     for (const f of mvt.poi || []) {
       const name = f.props['name:es'] || f.props.name;
       if (f.type !== 1 || !name || !['stadium', 'sports_centre', 'park', 'castle', 'monument', 'attraction', 'viewpoint', 'bridge', 'track'].includes(f.props.subclass)) continue;
@@ -833,17 +846,39 @@ export class SceneCartoon {
       }
       if (a.cls === 'pitch') sports.pitch(a);
     }
-    // Estadios: gradas con público alrededor de la pista (o del campo si no hay pista)
-    for (const st of areas) {
-      if (st.cls !== 'stadium') continue;
-      const cx = (st.x0 + st.x1) / 2, cz = (st.z0 + st.z1) / 2;
-      if (cx < cX0 || cx >= cX1 || cz < cZ0 || cz >= cZ1) continue;
-      const inside = (cls) => areas.filter((p) => p.cls === cls && inPoly(st.rings, (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2))
-        .sort((p, q) => (q.x1 - q.x0) * (q.z1 - q.z0) - (p.x1 - p.x0) * (p.z1 - p.z0))[0];
-      const field = inside('track') || inside('pitch');
-      if (!field) continue;
-      const blds = sub.buildings.map((b) => [b.rings[0][0], b.rings[0][1]]);
-      sports.stands(orientedRect(field.rings[0]), field.cls === 'track' ? 1.5 : 3.5, blds);
+    // Gradas: SOLO donde el mapa tiene un edificio alargado pegado al campo dentro de un estadio (la grada real).
+    // Ese edificio se dibuja como grada con escalones, cubierta y público, mirando al campo.
+    const fields = areas.filter((p) => p.cls === 'track' || (p.cls === 'pitch' && !areas.some((t) => t.cls === 'track' && inPoly(t.rings, (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2))));
+    const stadiums = areas.filter((p) => p.cls === 'stadium');
+    const special = new Set();
+    for (const b of sub.buildings) {
+      const R = orientedRect(b.rings[0]);
+      if (R.L < 20 || R.L / R.W < 2) continue;
+      const inStadium = stadiums.some((st) => inPoly(st.rings, R.cx, R.cz));
+      for (const f of fields) {
+        const F = orientedRect(f.rings[0]);
+        const dx = R.cx - F.cx, dz = R.cz - F.cz;
+        const along = Math.abs(dx * F.ux + dz * F.uz), across = Math.abs(dx * F.vx + dz * F.vz);
+        const parallel = Math.abs(R.ux * F.ux + R.uz * F.uz) > 0.85;
+        const besideLong = parallel && along < F.L / 2 && across > F.W / 2 - 2 && across < F.W / 2 + R.W + 25;
+        if (besideLong && (inStadium || across < F.W / 2 + R.W + 8)) {
+          sports.grandstand(R, F, b.h, sub.buildings.filter((o) => o !== b).map((o) => [o.rings[0][0], o.rings[0][1]]));
+          special.add(b);
+          break;
+        }
+      }
+    }
+    // Gasolineras, estatuas, monumentos y fuentes, en su sitio del mapa
+    for (const sp of sub.spots || []) {
+      if (sp.kind === 'fuel') {
+        const shop = sub.buildings.filter((b) => !special.has(b)).map((b) => ({ b, R: orientedRect(b.rings[0]) }))
+          .filter(({ R }) => Math.hypot(R.cx - sp.x, R.cz - sp.z) < 45).sort((a, c) => Math.hypot(a.R.cx - sp.x, a.R.cz - sp.z) - Math.hypot(c.R.cx - sp.x, c.R.cz - sp.z));
+        // Una marquesina pequeña del mapa, en el mismo punto, ya es la marquesina. Si no la hay, solo se añade
+        // una marquesina cuando el sitio está despejado (nunca encima de casas).
+        const canopy = shop.find(({ b, R }) => b.h <= 7 && R.L * R.W < 450 && R.L * R.W > 60 && Math.hypot(R.cx - sp.x, R.cz - sp.z) < 10);
+        if (canopy) { special.add(canopy.b); sports.fuelStation(canopy.R, sp.x, sp.z); }
+        else if (!shop.some(({ R }) => Math.hypot(R.cx - sp.x, R.cz - sp.z) < 14 + Math.max(R.L, R.W) / 2)) sports.fuelStation(null, sp.x, sp.z);
+      } else sports.monument(sp.kind, sp.x, sp.z);
     }
     // La propia ruta, como camino de tierra (queda debajo si coincide con una calle o carretera)
     const rp = [];
@@ -860,12 +895,14 @@ export class SceneCartoon {
       const g = m.geometry();
       if (g) group.add(new THREE.Mesh(g, mat));
     }
+    for (const m of sports.meshes) group.add(m);
     const crowd = sports.crowd(group);
     if (crowd) this.crowds.set(c.key, crowd);
 
     // --- Edificios ---
     const wallGeos = [], roofGeos = [];
     for (const b of sub.buildings) {
+      if (special.has(b)) continue;
       const o = b.rings[0];
       let lo = Infinity, hi = -Infinity, cx = 0, cz = 0, n = 0;
       for (let k = 0; k < o.length; k += 2) {
@@ -1316,4 +1353,57 @@ function sliceGeometry(geo, start, count) {
     g.setAttribute(name, new THREE.BufferAttribute(a.array.slice(start * a.itemSize, (start + count) * a.itemSize), a.itemSize));
   }
   return g;
+}
+
+// ---------- PNG del relieve, descodificado sin canvas ----------
+async function decodePng(buf) {
+  const b = new Uint8Array(buf), dv = new DataView(buf);
+  let p = 8, w = 0, hgt = 0, depth = 8, type = 2;
+  const parts = [];
+  while (p < b.length) {
+    const len = dv.getUint32(p), t = String.fromCharCode(b[p + 4], b[p + 5], b[p + 6], b[p + 7]);
+    if (t === 'IHDR') { w = dv.getUint32(p + 8); hgt = dv.getUint32(p + 12); depth = b[p + 16]; type = b[p + 17]; }
+    else if (t === 'IDAT') parts.push(b.subarray(p + 8, p + 8 + len));
+    else if (t === 'IEND') break;
+    p += 12 + len;
+  }
+  if (depth !== 8 || (type !== 2 && type !== 6)) throw new Error('PNG de relieve no admitido');
+  const ch = type === 6 ? 4 : 3;
+  const raw = new Uint8Array(await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+  const stride = w * ch, out = new Uint8Array(stride * hgt);
+  for (let y = 0; y < hgt; y++) {
+    const f = raw[y * (stride + 1)], src = y * (stride + 1) + 1, dst = y * stride;
+    for (let x = 0; x < stride; x++) {
+      const a = x >= ch ? out[dst + x - ch] : 0, up = y ? out[dst - stride + x] : 0, c = x >= ch && y ? out[dst - stride + x - ch] : 0;
+      let v = raw[src + x];
+      if (f === 1) v += a; else if (f === 2) v += up; else if (f === 3) v += (a + up) >> 1;
+      else if (f === 4) { const pp = a + up - c, pa = Math.abs(pp - a), pb = Math.abs(pp - up), pc = Math.abs(pp - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? up : c; }
+      out[dst + x] = v & 255;
+    }
+  }
+  return { data: out, ch };
+}
+
+// Quita píxeles sueltos que se salen de sus vecinos (errores del modelo de relieve)
+function despike(h) {
+  const out = new Float32Array(h);
+  const nb = new Float32Array(8);
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+    const v = h[y * 256 + x];
+    // Comprobación rápida: casi todos los píxeles se parecen a sus vecinos y se saltan
+    const l = h[y * 256 + Math.max(0, x - 1)], r = h[y * 256 + Math.min(255, x + 1)], u = h[Math.max(0, y - 1) * 256 + x], d = h[Math.min(255, y + 1) * 256 + x];
+    if (Math.abs(v - Math.min(l, r, u, d)) <= 25 || Math.abs(v - Math.max(l, r, u, d)) <= 25) {
+      if (v >= Math.min(l, r, u, d) - 25 && v <= Math.max(l, r, u, d) + 25) continue;
+    }
+    let n = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const xx = x + dx, yy = y + dy;
+      if (xx >= 0 && yy >= 0 && xx < 256 && yy < 256) nb[n++] = h[yy * 256 + xx];
+    }
+    const arr = Array.from(nb.subarray(0, n)).sort((a, b) => a - b);
+    const med = arr[n >> 1];
+    if (Math.abs(h[y * 256 + x] - med) > 25) out[y * 256 + x] = med;
+  }
+  return out;
 }

@@ -33,6 +33,7 @@ export class Sports {
     this.sc = sc;     // escena (surfaceAt, h0, nearestRoute)
     this.m = m;       // { roads, lines, solid } Meshers
     this.people = []; // [x, y, z, yaw, color, cheer]
+    this.meshes = []; // piezas sueltas (estatuas, fuentes)
   }
   y(x, z, dy) { return this.sc.surfaceAt(x, z) - this.sc.h0 + dy; }
   at(R, u, v, dy) { const x = R.cx + R.ux * u + R.vx * v, z = R.cz + R.uz * u + R.vz * v; return [x, this.y(x, z, dy), z]; }
@@ -159,48 +160,96 @@ export class Sports {
     this.m.solid.quad(B[3], B[2], B[1], B[0], top);
   }
 
-  // Gradas escalonadas a lo largo de los dos lados largos, con público
-  stands(R, margin, buildings) {
-    const sc = this.sc;
-    const len = R.L * 0.62, rows = 7, depth = 0.85, step = 0.5;
+  // Grada real: el edificio alargado junto al campo se dibuja como grada escalonada que mira al campo,
+  // con muro trasero, cubierta y público. R = rectángulo del edificio, F = rectángulo del campo.
+  grandstand(R, F, height, others) {
+    const side = Math.sign((F.cx - R.cx) * R.vx + (F.cz - R.cz) * R.vz) || 1; // hacia el campo
+    const depth = 0.85, rows = Math.max(3, Math.min(16, Math.floor((R.W - 1) / depth)));
+    const step = Math.min(0.5, Math.max(0.35, (Math.min(height, 14) - 1.5) / rows));
     const seatA = new THREE.Color('#c8372f'), seatB = new THREE.Color('#e8e4da'), concrete = new THREE.Color('#bdb8ae');
-    for (const side of [-1, 1]) {
-      const vIn = side * (R.W / 2 + margin), vOut = vIn + side * rows * depth;
-      // No tapar la ruta ni encimar edificios reales
-      let blocked = false;
-      for (let u = -len / 2; u <= len / 2 && !blocked; u += 4) {
-        for (const v of [vIn, (vIn + vOut) / 2, vOut]) {
-          const [x, , z] = this.at(R, u, v, 0);
-          if (sc.nearestRoute(x, z, 4)) { blocked = true; break; }
-          for (const b of buildings) if (Math.abs(b[0] - x) < 6 && Math.abs(b[1] - z) < 6) { blocked = true; break; }
-        }
-      }
-      if (blocked) continue;
-      let base = Infinity;
-      for (let u = -len / 2; u <= len / 2; u += 5) for (const v of [vIn, vOut]) base = Math.min(base, this.at(R, u, v, 0)[1]);
-      for (let r = 0; r < rows; r++) {
-        const a = vIn + side * r * depth, b = a + side * depth;
-        const top = base + 0.6 + (r + 1) * step;
-        this.obox(R, -len / 2, len / 2, Math.min(a, b), Math.max(a, b), base - 0.5, top, concrete, r % 2 ? seatA : seatB);
-        // Público
-        for (let u = -len / 2 + 0.5; u < len / 2; u += 0.75) {
-          const rnd = hash2(Math.round(u * 10), r * 31 + side * 7);
-          if (rnd > 0.62) continue;
-          const v = (a + b) / 2;
-          const x = R.cx + R.ux * u + R.vx * v, z = R.cz + R.uz * u + R.vz * v;
-          const yaw = Math.atan2(-R.vx * side, -R.vz * side); // mirando al campo
-          this.people.push([x, top, z, yaw, Math.floor(rnd * 997), rnd < 0.3]);
-        }
-      }
-      // Muro trasero y, en un lado, cubierta sobre pilares
-      const back = vOut + side * 0.3, topAll = base + 0.6 + rows * step;
-      this.obox(R, -len / 2, len / 2, Math.min(vOut, back), Math.max(vOut, back), base - 0.5, topAll + 1.6, concrete);
-      if (side === 1) {
-        const roofY = topAll + 4.5;
-        this.obox(R, -len / 2 - 1, len / 2 + 1, Math.min(vIn - 1, back), Math.max(vIn - 1, back), roofY, roofY + 0.35, new THREE.Color('#e9e7e1'), new THREE.Color('#9fb3c8'));
-        for (let u = -len / 2; u <= len / 2 + 0.1; u += len / 5) this.obox(R, u - 0.2, u + 0.2, back - 0.2, back + 0.2, base, roofY, new THREE.Color('#d8d5ce'));
+    let base = Infinity;
+    for (const u of [-R.L / 2, 0, R.L / 2]) for (const v of [-R.W / 2, R.W / 2]) base = Math.min(base, this.at(R, u, v, 0)[1]);
+    const front = side * R.W / 2;
+    this.obox(R, -R.L / 2, R.L / 2, Math.min(front, front - side * 0.3), Math.max(front, front - side * 0.3), base - 0.5, base + 1.1, concrete); // murete
+    for (let r = 0; r < rows; r++) {
+      const a = front - side * (0.3 + r * depth), b = a - side * depth;
+      const top = base + 0.9 + (r + 1) * step;
+      this.obox(R, -R.L / 2 + 0.3, R.L / 2 - 0.3, Math.min(a, b), Math.max(a, b), base - 0.5, top, concrete, r % 2 ? seatA : seatB);
+      for (let u = -R.L / 2 + 0.8; u < R.L / 2 - 0.5; u += 0.75) {
+        const rnd = hash2(Math.round(u * 10) + Math.round(R.cx), r * 31 + Math.round(R.cz));
+        if (rnd > 0.6) continue;
+        const v = (a + b) / 2;
+        const x = R.cx + R.ux * u + R.vx * v, z = R.cz + R.uz * u + R.vz * v;
+        this.people.push([x, top, z, Math.atan2(R.vx * side, R.vz * side), Math.floor(rnd * 997), rnd < 0.3]);
       }
     }
+    const back = front - side * (0.3 + rows * depth), topAll = base + 0.9 + rows * step;
+    const b2 = back - side * 0.4;
+    this.obox(R, -R.L / 2, R.L / 2, Math.min(back, b2), Math.max(back, b2), base - 0.5, topAll + 2.8, concrete); // muro trasero
+    for (const e of [-1, 1]) this.obox(R, e * R.L / 2 - 0.2, e * R.L / 2 + 0.2, Math.min(front, b2), Math.max(front, b2), base - 0.5, topAll + 0.8, concrete); // laterales
+    const roofY = topAll + 3.2;
+    this.obox(R, -R.L / 2 - 0.5, R.L / 2 + 0.5, Math.min(front + side * 1.5, b2), Math.max(front + side * 1.5, b2), roofY, roofY + 0.3, new THREE.Color('#e9e7e1'), new THREE.Color('#9fb3c8'));
+    for (let u = -R.L / 2; u <= R.L / 2 + 0.1; u += R.L / Math.max(2, Math.round(R.L / 15))) this.obox(R, u - 0.15, u + 0.15, Math.min(b2, b2 + side * 0.3), Math.max(b2, b2 + side * 0.3), base, roofY, new THREE.Color('#d8d5ce'));
+  }
+
+  // Gasolinera: marquesina blanca con franja de color sobre pilares, islas y surtidores
+  fuelStation(R, x, z) {
+    const sc = this.sc;
+    const C0 = R || { cx: x, cz: z, ux: 1, uz: 0, vx: 0, vz: 1, L: 18, W: 11 };
+    if (!R) { // orientada como la calle más cercana a la ruta si la hay
+      const q = sc.nearestRoute(x, z, 80);
+      if (q && q.i + 1 < sc.route.n) { const dx = sc.rx[q.i + 1] - sc.rx[q.i], dz = sc.rz[q.i + 1] - sc.rz[q.i], l = Math.hypot(dx, dz) || 1; C0.ux = dx / l; C0.uz = dz / l; C0.vx = -C0.uz; C0.vz = C0.ux; }
+    }
+    const L = Math.max(10, C0.L), W = Math.max(7, C0.W);
+    let base = Infinity;
+    for (const u of [-L / 2, L / 2]) for (const v of [-W / 2, W / 2]) base = Math.min(base, this.at(C0, u, v, 0)[1]);
+    const white = new THREE.Color('#f4f4f2'), band = new THREE.Color('#d8322a'), grey = new THREE.Color('#c9c9c9'), pump = new THREE.Color('#2f7d3a');
+    const y0 = base + 5.2;
+    this.obox(C0, -L / 2, L / 2, -W / 2, W / 2, y0, y0 + 0.9, band, white);
+    this.obox(C0, -L / 2 + 0.1, L / 2 - 0.1, -W / 2 + 0.1, W / 2 - 0.1, y0 - 0.05, y0 + 0.1, white);
+    const islands = Math.max(1, Math.min(3, Math.round(L / 7)));
+    for (let k = 0; k < islands; k++) {
+      const u = -L / 2 + (L * (k + 0.5)) / islands;
+      this.obox(C0, u - 0.25, u + 0.25, -0.25, 0.25, base, y0, grey); // pilar
+      this.obox(C0, u - 1.8, u + 1.8, -0.7, 0.7, base - 0.3, base + 0.2, grey); // isla
+      for (const e of [-1, 1]) this.obox(C0, u + e * 1.1 - 0.35, u + e * 1.1 + 0.35, -0.3, 0.3, base + 0.2, base + 1.9, pump, white); // surtidores
+    }
+  }
+
+  // Estatua, monumento u obelisco, o fuente, sobre su pedestal en el punto del mapa
+  monument(kind, x, z) {
+    const sc = this.sc;
+    if (sc.nearestRoute(x, z, 3)) return; // nunca encima del recorrido
+    const y = sc.surfaceAt(x, z) - sc.h0;
+    const stone = new THREE.Color('#d9d2c3'), R = { cx: x, cz: z, ux: 1, uz: 0, vx: 0, vz: 1 };
+    if (kind === 'fountain') {
+      const basin = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.4, 0.7, 20), new THREE.MeshLambertMaterial({ color: stone }));
+      basin.position.set(x, y + 0.35, z);
+      const water = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 2.9, 0.1, 20), new THREE.MeshLambertMaterial({ color: '#5aa9df' }));
+      water.position.set(x, y + 0.66, z);
+      const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.35, 2.4, 8), new THREE.MeshLambertMaterial({ color: '#cfe9fb', transparent: true, opacity: 0.85 }));
+      jet.position.set(x, y + 1.8, z);
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 0.4, 0.4, 14), new THREE.MeshLambertMaterial({ color: stone }));
+      bowl.position.set(x, y + 1.6, z);
+      this.meshes.push(basin, water, jet, bowl);
+      return;
+    }
+    this.obox(R, -1.3, 1.3, -1.3, 1.3, y - 0.3, y + 0.5, stone);
+    this.obox(R, -0.9, 0.9, -0.9, 0.9, y + 0.5, y + 2.2, stone);
+    if (kind === 'monument') {
+      const ob = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.7, 7, 4), new THREE.MeshLambertMaterial({ color: stone }));
+      ob.position.set(x, y + 2.2 + 3.5, z); ob.rotation.y = Math.PI / 4;
+      this.meshes.push(ob);
+      return;
+    }
+    // Estatua de bronce: figura humana sencilla con un brazo en alto
+    const bronze = new THREE.MeshLambertMaterial({ color: '#6f5d43' });
+    const add = (geo, px, py, pz, rz = 0) => { const m = new THREE.Mesh(geo, bronze); m.position.set(x + px, y + 2.2 + py, z + pz); m.rotation.z = rz; this.meshes.push(m); };
+    add(new THREE.CylinderGeometry(0.22, 0.28, 1.6, 8), 0, 0.8, 0);
+    add(new THREE.CapsuleGeometry(0.38, 0.9, 3, 8), 0, 2.15, 0);
+    add(new THREE.SphereGeometry(0.3, 10, 8), 0, 3.15, 0);
+    add(new THREE.CapsuleGeometry(0.11, 0.9, 2, 6), 0.55, 3.0, 0, -0.5);
+    add(new THREE.CapsuleGeometry(0.11, 0.8, 2, 6), -0.45, 1.95, 0, 0.25);
   }
 
   // Público: cuerpos y cabezas en dos InstancedMesh; los que animan saltan (ver tick)
