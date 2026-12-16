@@ -7,13 +7,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=86';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=89';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=86';
-import { decodeMvt } from './mvt.js?v=86';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=86';
-import { Ortho, orthoCovers } from './ortho.js?v=86';
+import { RIDER_PARAMS } from './rider-params.js?v=89';
+import { decodeMvt } from './mvt.js?v=89';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=89';
+import { Ortho, orthoCovers } from './ortho.js?v=89';
+import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=89';
 // Suelo del campo según la ortofoto (ver soilClass): verde, verde amarillento, rastrojo, arado, descampado, monte, roca
 const SOIL = ['#9cc56b', '#b2c274', '#d6c57c', '#c9a77c', '#d9cba6', '#8fae60', '#c6bfae'].map((h) => new THREE.Color(h));
 
@@ -147,8 +148,9 @@ function roofMaterial(grad) {
 }
 
 // Tejado a cuatro aguas sobre el rectángulo orientado R, apoyado a la altura y (alero de 0,3 m)
-function hipRoof(R, y, color) {
-  const ov = 0.3, L = R.L / 2 + ov, W = R.W / 2 + ov, hR = Math.min(3, W * 0.5), rl = Math.max(0, L - W);
+function hipRoof(R, y, color, ridge) {
+  // altura de la cumbrera: la medida (LiDAR) si la hay, sin pasar de una pendiente de 40°
+  const ov = 0.3, L = R.L / 2 + ov, W = R.W / 2 + ov, hR = ridge ? Math.max(0.8, Math.min(ridge, W * 0.84)) : Math.min(3, W * 0.5), rl = Math.max(0, L - W);
   const P = (u, v, h) => [R.cx + R.ux * u + R.vx * v, y + h, R.cz + R.uz * u + R.vz * v];
   const pos = [], uv = [];
   const tri = (a, b, c, ua, ub, uc) => { pos.push(...a, ...b, ...c); uv.push(...ua, ...ub, ...uc); };
@@ -226,7 +228,7 @@ export class SceneCartoon {
     this.renderer = r;
     const credit = document.createElement('div');
     credit.className = 'toon-credit';
-    credit.innerHTML = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · OpenMapTiles · OpenFreeMap · Relieve: Mapzen/AWS · En España: edificios © Dirección General del Catastro y ortofoto PNOA © <a href="https://www.ign.es" target="_blank" rel="noopener">IGN</a> (CC BY 4.0)';
+    credit.innerHTML = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · OpenMapTiles · OpenFreeMap · Relieve: Mapzen/AWS · En España: edificios © Dirección General del Catastro ortofoto y alturas LiDAR PNOA © <a href="https://www.ign.es" target="_blank" rel="noopener">IGN</a> (CC BY 4.0)';
     el.appendChild(credit);
 
     const scene = new THREE.Scene();
@@ -342,6 +344,8 @@ export class SceneCartoon {
     this.lon0 = route.lon[0];
     // Regla 2 (ortofoto oficial): en España, PNOA del IGN para el suelo y los árboles junto a la ruta
     this.ortho = !this.noOrtho && orthoCovers(route.lat[0], route.lon[0]) ? new Ortho() : null;
+    // y alturas LiDAR de los edificios (forma y altura reales)
+    this.lidar = !this.noLidar && lidarCovers(route.lat[0], route.lon[0]) ? new Lidar() : null;
     this.kx = 111320 * Math.cos((this.lat0 * Math.PI) / 180);
     this.ky = 110574;
     this.h0 = route.ele[0];
@@ -1191,13 +1195,14 @@ export class SceneCartoon {
       const q = this.nearestRoute(mx, mz, 650);
       if (!q) continue;
       // en 4 cuadros de ~250 m: en el centro de un pueblo, un cuadro de 500 m tarda demasiado
-      const job = { key, c: cy * SUB + cx, d: q.i * this.route.step, left: 4, res: [], ok: true, onChunk };
-      for (const [a, b] of [[0, 0], [0, 1], [1, 0], [1, 1]]) {
-        (this._catJobs ||= []).push({ job, bbox: [la0 + (la1 - la0) * a / 2, lo0 + (lo1 - lo0) * b / 2, la0 + (la1 - la0) * (a + 1) / 2, lo0 + (lo1 - lo0) * (b + 1) / 2] });
+      // por cada cuadro, dos consultas: las partes del edificio (planta y plantas) y el edificio (año y uso)
+      const job = { key, c: cy * SUB + cx, d: q.i * this.route.step, left: 8, res: [], attrs: new Map(), ok: true, onChunk };
+      for (const [a, b] of [[0, 0], [0, 1], [1, 0], [1, 1]]) for (const kind of ['p', 'b']) {
+        (this._catJobs ||= []).push({ job, kind, bbox: [la0 + (la1 - la0) * a / 2, lo0 + (lo1 - lo0) * b / 2, la0 + (la1 - la0) * (a + 1) / 2, lo0 + (lo1 - lo0) * (b + 1) / 2] });
       }
     }
     const one = async (j) => {
-      const u = 'https://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx?service=WFS&version=2.0.0&request=GetFeature&typeNames=BU:BuildingPart&srsName=EPSG::4326&bbox=' +
+      const u = 'https://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx?service=WFS&version=2.0.0&request=GetFeature&typeNames=' + (j.kind === 'b' ? 'BU:Building' : 'BU:BuildingPart') + '&srsName=EPSG::4326&bbox=' +
         j.bbox.map((v) => v.toFixed(6)).join(',') + ',urn:ogc:def:crs:EPSG::4326';
       for (let a = 1; a <= 2; a++) {
         const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 45000);
@@ -1206,6 +1211,7 @@ export class SceneCartoon {
           if (!res.ok) throw new Error('HTTP ' + res.status);
           const txt = await res.text();
           if (!/FeatureCollection/.test(txt)) throw new Error('respuesta sin edificios');
+          if (j.kind === 'b') return this._parseCatastroB(txt);
           // cada edificio, en un solo trozo: el de su primer vértice (el servicio da también los que tocan el borde)
           const [xa, za] = this.xz(j.bbox[2], j.bbox[1]), [xb, zb] = this.xz(j.bbox[0], j.bbox[3]);
           return this._parseCatastro(txt).filter((b) => { const x = b.rings[0][0], z = b.rings[0][1]; return x >= xa && x < xb && z >= za && z < zb; });
@@ -1223,8 +1229,12 @@ export class SceneCartoon {
         const s = this._catJobs.splice(bi, 1)[0], job = s.job;
         if (!this.tiles.has(job.key) || !job.ok) { job.ok = false; continue; } // ese trozo ya no hace falta
         const r = await one(s);
-        if (!r) job.ok = false; else job.res.push(...r);
-        if (--job.left === 0 && job.ok) job.onChunk(job.c, job.res);
+        if (s.kind === 'b') { for (const [id, v] of r || []) job.attrs.set(id, v); } // sin año ni uso se sigue igual
+        else if (!r) job.ok = false; else job.res.push(...r);
+        if (--job.left === 0 && job.ok) {
+          for (const p of job.res) { const v = job.attrs.get(p.bid); if (v) Object.assign(p, v); }
+          job.onChunk(job.c, job.res);
+        }
       }
     };
     this._catActive ||= 0;
@@ -1234,6 +1244,7 @@ export class SceneCartoon {
   _parseCatastro(txt) {
     const parts = [];
     for (const chunk of txt.split('<bu-ext2d:BuildingPart ').slice(1)) {
+      const bid = ((/^gml:id="([^"]+)"/.exec(chunk) || [])[1] || '').replace(/_part\d+$/, '');
       const fl = Number((/numberOfFloorsAboveGround>\s*(\d+)\s*</.exec(chunk) || [])[1] || 0);
       if (fl < 1) continue; // patios, piscinas y sótanos: sin volumen sobre el suelo
       for (const patch of chunk.split(/<gml:(?:PolygonPatch|Polygon)[ >]/).slice(1)) {
@@ -1245,10 +1256,23 @@ export class SceneCartoon {
           for (let k = 0; k + 1 < v.length; k += 2) { const [x, z] = this.xz(v[k], v[k + 1]); r[k] = x; r[k + 1] = z; }
           if (m[1] === 'exterior') rings.unshift(r); else rings.push(r);
         }
-        if (rings.length && rings[0].length >= 6) parts.push({ rings, h: fl * 3 + 0.4, min: 0, floors: fl, src: 'catastro' });
+        if (rings.length && rings[0].length >= 6) parts.push({ rings, h: fl * 3 + 0.4, min: 0, floors: fl, src: 'catastro', bid });
       }
     }
     return parts;
+  }
+
+  // Edificio entero del Catastro: año de construcción y uso (vivienda, nave agrícola o industrial, oficinas, comercio…)
+  _parseCatastroB(txt) {
+    const out = [];
+    for (const chunk of txt.split('<bu-ext2d:Building ').slice(1)) {
+      const id = (/^gml:id="([^"]+)"/.exec(chunk) || [])[1];
+      if (!id) continue;
+      const year = Number((/<bu-core2d:beginning>(\d{4})/.exec(chunk) || [])[1] || 0);
+      const use = ((/currentUse>([^<]+)</.exec(chunk) || [])[1] || '').trim();
+      out.push([id, { year, use }]);
+    }
+    return out;
   }
 
   _useCatastro(data, cat) {
@@ -1666,6 +1690,82 @@ export class SceneCartoon {
     ch.orthoP = Promise.all(ps).then(() => { ch.orthoOK = true; });
   }
 
+  // Edificios fieles a la realidad: antes de construir un trozo con edificios se piden la ortofoto que los cubre
+  // (color real de cada tejado) y las alturas LiDAR del trozo (altura medida y forma del tejado). Espera 10 s como mucho.
+  _detailFor(c, data) {
+    c.detT0 = performance.now();
+    const sub = data.per[(c.gcy % SUB) * SUB + (c.gcx % SUB)];
+    if (!sub?.buildings.length || (!this.ortho && !this.lidar)) return;
+    const la0 = y2lat((c.gcy + 1) / SUB), la1 = y2lat(c.gcy / SUB), lo0 = x2lon(c.gcx / SUB), lo1 = x2lon((c.gcx + 1) / SUB);
+    const ps = [];
+    if (this.lidar) ps.push(this.lidar.get(c.key, la0 - 0.0002, lo0 - 0.0002, la1 + 0.0002, lo1 + 0.0002));
+    if (this.ortho) {
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const b of sub.buildings) { const r = b.rings[0]; for (let k = 0; k < r.length; k += 2) { x0 = Math.min(x0, r[k]); x1 = Math.max(x1, r[k]); z0 = Math.min(z0, r[k + 1]); z1 = Math.max(z1, r[k + 1]); } }
+      const [a0, b0] = this.ll(x0, z1), [a1, b1] = this.ll(x1, z0);
+      ps.push(this.ortho.ensure(a0, b0, a1, b1, c.key));
+    }
+    c.detP = Promise.all(ps).then(() => { c.detOK = true; });
+  }
+
+  // Cómo es de verdad cada edificio (reglas para cualquier ruta):
+  //  · altura: la medida por el LiDAR si es creíble para su número de plantas; si no, 3 m por planta del Catastro
+  //  · tejado inclinado si el LiDAR ve subir la cumbrera (≥1 m sobre los aleros) o, sin LiDAR, si la foto es de teja
+  //  · color del tejado: el de la ortofoto (mediana del interior, sin sombras), aclarado para el estilo cartoon
+  //  · fachada: por el uso y el año del Catastro (naves sin ventanas, casco antiguo encalado, bloques modernos)
+  _bldLook(b, c) {
+    const out = {};
+    const o = b.rings[0];
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let k = 0; k < o.length; k += 2) { x0 = Math.min(x0, o[k]); x1 = Math.max(x1, o[k]); z0 = Math.min(z0, o[k + 1]); z1 = Math.max(z1, o[k + 1]); }
+    const g = this.lidar?.grid(c.key);
+    if (g && !b.min) {
+      const v = [];
+      for (let x = x0 + 1.25; x < x1; x += 2.5) for (let z = z0 + 1.25; z < z1; z += 2.5) {
+        if (!inPoly(b.rings, x, z)) continue;
+        const [la, lo] = this.ll(x, z), h = lidarAt(g, la, lo);
+        if (h > 0) v.push(h);
+      }
+      if (v.length >= 2) {
+        v.sort((p, q) => p - q);
+        const lowH = v[Math.floor(v.length * 0.25)], topH = v[Math.min(v.length - 1, Math.floor(v.length * 0.9))];
+        const fl = b.floors;
+        const ok = (h) => !fl || (h >= fl * 2.2 && h <= fl * 4.5 + 1.5);
+        if (topH - lowH >= 1 && ok(lowH + 0.5)) { out.h = lowH + 0.5; out.ridge = topH - lowH; out.pitched = true; }
+        else if (ok(v[Math.floor(v.length / 2)] + 0.4)) { out.h = v[Math.floor(v.length / 2)] + 0.4; out.pitched = false; }
+        out.lidar = true;
+      }
+    }
+    if (this.ortho) {
+      const rs = [], gs = [], bs = [];
+      const st = Math.max(0.8, Math.min(2, Math.sqrt((x1 - x0) * (z1 - z0)) / 12));
+      for (let x = x0 + st / 2; x < x1; x += st) for (let z = z0 + st / 2; z < z1; z += st) {
+        // solo el interior (a 1 m del borde): en el borde se mezclan calle, alero y sombra
+        if (!inPoly(b.rings, x, z) || !inPoly(b.rings, x + 1, z) || !inPoly(b.rings, x - 1, z) || !inPoly(b.rings, x, z + 1) || !inPoly(b.rings, x, z - 1)) continue;
+        const [la, lo] = this.ll(x, z), p = this.ortho.rgb(la, lo);
+        if (!p || 0.3 * p[0] + 0.59 * p[1] + 0.11 * p[2] < 45) continue; // sombra
+        rs.push(p[0]); gs.push(p[1]); bs.push(p[2]);
+      }
+      if (rs.length >= 3) {
+        const med = (a) => { a.sort((p, q) => p - q); return a[a.length >> 1]; };
+        const r = med(rs), gg = med(gs), bb = med(bs);
+        const col = new THREE.Color().setRGB(r / 255, gg / 255, bb / 255, THREE.SRGBColorSpace), hsl = {};
+        col.getHSL(hsl);
+        // teja: tono rojo, anaranjado o pardo con algo de color (la teja vieja sale parda en la foto); gris o blanco = azotea o chapa
+        out.tile = (hsl.h < 45 / 360 || hsl.h > 340 / 360) && hsl.s >= 0.12 && r > bb * 1.1;
+        col.setHSL(hsl.h, Math.min(1, hsl.s * 1.15), Math.min(0.9, hsl.l * 1.12 + 0.06)); // la foto sale apagada
+        out.roof = col;
+      }
+    }
+    if (out.pitched === undefined && out.tile !== undefined) out.pitched = out.tile;
+    // fachada según el uso y el año del Catastro
+    const use = b.use || '', yr = b.year || 0, r = hash(Math.round(o[0]), Math.round(o[1]));
+    if (/^2_|^3_/.test(use)) { out.wall = C(['#d8d3c6', '#cfc8b6', '#dcd6c8', '#c9c3b5'][Math.floor(r * 4)]); out.plain = true; }
+    else if (/^1_/.test(use) && yr >= 1960 && (b.floors || 0) >= 4) out.wall = C(['#efe4cf', '#e8d6b6', '#f1e9da', '#e2cda9'][Math.floor(r * 4)]);
+    else if (yr && yr < 1960) out.wall = C(['#f9f6ef', '#f6f2e8', '#fbf8f1'][Math.floor(r * 3)]); // encalado
+    return out;
+  }
+
   // Construye trozos pendientes cuyos datos ya han llegado, sin pasar de unos milisegundos por fotograma
   _buildSome(budgetMs) {
     const t0 = performance.now();
@@ -1684,6 +1784,8 @@ export class SceneCartoon {
       const t = this.tiles.get(Math.floor(c.gcx / SUB) + '/' + Math.floor(c.gcy / SUB));
       if (!t?.ready) { q++; continue; }
       if (c.orthoP && !c.orthoOK && performance.now() - c.orthoT0 < 8000) { q++; continue; }
+      if (!c.detT0) this._detailFor(c, t.data);
+      if (c.detP && !c.detOK && performance.now() - c.detT0 < 10000) { q++; continue; }
       try { this._buildChunk(c, t.data); } catch (e) {
         console.warn('Error al construir el trozo', k, e); this.failed++;
         const [x, z] = this.xz(y2lat((c.gcy + 0.5) / SUB), x2lon((c.gcx + 0.5) / SUB));
@@ -2264,19 +2366,21 @@ export class SceneCartoon {
       // si no, sale una torre enorme desde el fondo del barranco
       const lo2 = Math.max(lo, hi - 6);
       const base = (b.min > 0 ? lo2 + b.min : lo2 - 0.3) - h0;
-      const height = Math.max(2.5, b.h - b.min + (b.min > 0 ? 0 : hi - lo2 + 0.3));
+      const look = this._bldLook(b, c);
+      const height = Math.max(2.5, (look.h ?? b.h) - b.min + (b.min > 0 ? 0 : hi - lo2 + 0.3));
       let geo;
       try { geo = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false }); } catch { continue; }
       geo.rotateX(-Math.PI / 2);
       geo.translate(0, base, 0);
       const r = hash(Math.round(cx), Math.round(cz));
       const area = Math.abs(THREE.ShapeUtils.area(shape.getPoints()));
-      const wall = C(WALLS[Math.floor(r * WALLS.length)]);
-      const tiled = area < 350;
-      const roof = C(tiled ? ROOF_TILE[Math.floor(r * 7) % ROOF_TILE.length] : ROOF_FLAT[Math.floor(r * 5) % ROOF_FLAT.length]);
+      const wall = look.wall || C(WALLS[Math.floor(r * WALLS.length)]);
+      const tiled = look.tile ?? look.pitched ?? area < 350;
+      const roof = look.roof || C(tiled ? ROOF_TILE[Math.floor(r * 7) % ROOF_TILE.length] : ROOF_FLAT[Math.floor(r * 5) % ROOF_FLAT.length]);
       const RR = orientedRect(o);
-      const hip = tiled && !b.min && b.rings.length === 1 && area / (RR.L * RR.W) > 0.85 && RR.W >= 4 && RR.W <= 16;
-      if (hip) roofGeos.push(hipRoof(RR, base + height, roof));
+      const pitched = look.pitched ?? tiled;
+      const hip = pitched && !b.min && b.rings.length === 1 && area / (RR.L * RR.W) > 0.85 && RR.W >= 4 && RR.W <= 16;
+      if (hip) roofGeos.push(hipRoof(RR, base + height, roof, look.ridge));
       // ExtrudeGeometry: grupo 0 = tapas (tejado y suelo), grupo 1 = paredes
       for (const gr of geo.groups) {
         const part = sliceGeometry(geo, gr.start, gr.count);
@@ -2314,7 +2418,7 @@ export class SceneCartoon {
               gcache.set(key, g);
             }
             const fl = Math.max(1, Math.round((top - g) / 3.0));
-            const v = height < 4 || top - g < 2.6 ? -1 : ((ps.getY(k) - g) / (top - g)) * fl;
+            const v = look.plain || height < 4 || top - g < 2.6 ? -1 : ((ps.getY(k) - g) / (top - g)) * fl;
             uv.setXY(k, uv.getX(k) / 3.2 + seed, Math.min(fl - 1e-3, v));
           }
           wallGeos.push(part);

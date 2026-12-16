@@ -1,6 +1,6 @@
 // Ortofoto oficial para que el suelo junto a la ruta sea fiel a la realidad (regla 2 de Sergio):
 // de cada punto se toma solo el TIPO de suelo (cultivo verde, rastrojo, tierra arada, monte, roca, árbol),
-// y se pinta con la paleta cartoon. No se pega la foto ni se copia su imagen.
+// y se pinta con la paleta cartoon. No se pega la foto ni se copia su imagen. De los tejados se toma su color medio.
 // España: PNOA, © Instituto Geográfico Nacional (CC BY 4.0), 1,2 m por píxel a este nivel.
 
 const Z = 17;
@@ -35,9 +35,12 @@ export class Ortho {
           const g = cv.getContext('2d', { willReadFrequently: true });
           g.drawImage(bmp, 0, 0, 256, 256);
           // se guarda solo el tipo de suelo de cada píxel (1 byte: clase 0–6 y +8 si es copa de árbol), no la foto
-          const d = g.getImageData(0, 0, 256, 256).data, px = new Uint8Array(65536);
-          for (let k = 0; k < 65536; k++) { const c = [d[k * 4], d[k * 4 + 1], d[k * 4 + 2]]; px[k] = soilClass(c) | (isTree(c) ? 8 : 0); }
-          t.px = px;
+          const d = g.getImageData(0, 0, 256, 256).data, px = new Uint8Array(65536), rgb = new Uint8Array(65536 * 3);
+          for (let k = 0; k < 65536; k++) {
+            const c = [d[k * 4], d[k * 4 + 1], d[k * 4 + 2]]; px[k] = soilClass(c) | (isTree(c) ? 8 : 0);
+            rgb[k * 3] = c[0]; rgb[k * 3 + 1] = c[1]; rgb[k * 3 + 2] = c[2];
+          }
+          t.px = px; t.rgb = rgb; // el color solo vive en memoria mientras el trozo existe (tejados); no se guarda
           bmp.close?.();
           this.loaded++;
           return;
@@ -76,6 +79,15 @@ export class Ortho {
     let best = 0;
     for (let k = 1; k < 7; k++) if (votes[k] > votes[best]) best = k;
     return best;
+  }
+
+  // Color de la foto en ese punto (para el color real de los tejados); null si no hay foto
+  rgb(lat, lon) {
+    const fx = lon2x(lon), fy = lat2y(lat), tx = Math.floor(fx), ty = Math.floor(fy);
+    const t = this.tiles.get(tx + '/' + ty);
+    if (!t?.rgb) return null;
+    const k = (Math.floor((fy - ty) * 256) * 256 + Math.floor((fx - tx) * 256)) * 3;
+    return [t.rgb[k], t.rgb[k + 1], t.rgb[k + 2]];
   }
 
   // ¿Copa de árbol en este píxel?
