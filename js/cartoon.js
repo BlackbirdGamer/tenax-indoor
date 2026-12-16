@@ -7,12 +7,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata } from './landmarks.js?v=45';
+import { fromCatalog, fromName, fromWikidata } from './landmarks.js?v=46';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=45';
-import { decodeMvt } from './mvt.js?v=45';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=45';
+import { RIDER_PARAMS } from './rider-params.js?v=46';
+import { decodeMvt } from './mvt.js?v=46';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=46';
 
 const Z = 14;           // nivel de tesela (≈ 2 km de lado en España)
 const SUB = 4;          // trozos por lado de tesela (≈ 500 m)
@@ -72,6 +72,79 @@ function windowTexture() {
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;
+}
+
+// Fachadas: atlas hecho en Blender (tools/build_facades.py), 4 módulos de planta baja y 4 de plantas altas.
+// u = metros a lo largo de la pared / 3,2 (+ semilla del edificio en miles), v = número de planta (v < 0: pared lisa).
+function facadeMaterial(grad) {
+  const tex = new THREE.TextureLoader().load('textures/facades.png?v=1');
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  const m = new THREE.MeshToonMaterial({ vertexColors: true, map: tex, gradientMap: grad });
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
+      #ifdef USE_MAP
+        vec2 fu = vMapUv;
+        if (fu.y >= 0.0) {
+          float seed = floor(fu.x / 1000.0);
+          float bay = floor(fu.x), fl = floor(fu.y);
+          float hb = fract(sin(seed * 12.9898 + 4.1) * 43758.5453);
+          float hc = fract(sin(dot(vec2(bay, seed), vec2(12.9898, 78.233))) * 43758.5453);
+          float col;
+          if (fl < 0.5) col = hc < 0.32 ? 0.0 : hc < 0.78 ? 1.0 : hc < 0.9 ? 2.0 : 3.0;   // puerta, reja, tienda, cochera
+          else col = hc < 0.7 ? floor(hb * 4.0) : floor(hc * 4.0);                          // mismo modelo en casi todo el edificio
+          vec2 f = fract(fu);
+          vec2 auv = vec2((col + f.x) / 4.0, ((fl < 0.5 ? 0.0 : 1.0) + f.y) / 2.0);
+          vec4 sampledDiffuseColor = textureGrad(map, auv, dFdx(fu) / vec2(4.0, 2.0), dFdy(fu) / vec2(4.0, 2.0));
+          diffuseColor *= sampledDiffuseColor;
+        }
+      #endif
+    `);
+  };
+  return m;
+}
+
+// Tejados: textura de teja árabe hecha en Blender (tools/build_roof_tiles.py), repetida cada 2 m.
+// v < -500: azotea lisa (sin teja).
+function roofMaterial(grad) {
+  const tex = new THREE.TextureLoader().load('textures/roof_tiles.png?v=1');
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  const m = new THREE.MeshToonMaterial({ vertexColors: true, map: tex, gradientMap: grad });
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
+      #ifdef USE_MAP
+        if (vMapUv.y > -500.0) diffuseColor *= mix(vec4(1.0), texture2D(map, vMapUv), 0.85);
+      #endif
+    `);
+  };
+  return m;
+}
+
+// Tejado a cuatro aguas sobre el rectángulo orientado R, apoyado a la altura y (alero de 0,3 m)
+function hipRoof(R, y, color) {
+  const ov = 0.3, L = R.L / 2 + ov, W = R.W / 2 + ov, hR = Math.min(3, W * 0.5), rl = Math.max(0, L - W);
+  const P = (u, v, h) => [R.cx + R.ux * u + R.vx * v, y + h, R.cz + R.uz * u + R.vz * v];
+  const pos = [], uv = [];
+  const tri = (a, b, c, ua, ub, uc) => { pos.push(...a, ...b, ...c); uv.push(...ua, ...ub, ...uc); };
+  const A = P(-L, -W, 0), B = P(L, -W, 0), Cc = P(L, W, 0), D = P(-L, W, 0), E = P(-rl, 0, hR), F = P(rl, 0, hR);
+  const s = Math.hypot(W, hR) / 2; // metros por la pendiente / 2
+  // faldones largos (teja a lo largo de la pendiente)
+  tri(A, B, F, [-L / 2, 0], [L / 2, 0], [rl / 2, s]); tri(A, F, E, [-L / 2, 0], [rl / 2, s], [-rl / 2, s]);
+  tri(Cc, D, E, [L / 2, 0], [-L / 2, 0], [-rl / 2, s]); tri(Cc, E, F, [L / 2, 0], [-rl / 2, s], [rl / 2, s]);
+  // limas (triángulos de los extremos)
+  const s2 = Math.hypot(L - rl, hR) / 2;
+  tri(B, Cc, F, [-W / 2, 0], [W / 2, 0], [0, s2]);
+  tri(D, A, E, [-W / 2, 0], [W / 2, 0], [0, s2]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  const cols = new Float32Array(pos.length);
+  for (let k = 0; k < cols.length; k += 3) { cols[k] = color.r; cols[k + 1] = color.g; cols[k + 2] = color.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  g.computeVertexNormals();
+  return g;
 }
 
 // ---------- Constructor de cintas (carreteras, ríos, bordillos) ----------
@@ -167,8 +240,8 @@ export class SceneCartoon {
       // Capas del suelo, de abajo arriba. Cada una con su desplazamiento de profundidad y su orden de dibujo,
       // para que nunca se crucen (en iPad la precisión de profundidad es menor y unos centímetros no bastan).
       area: layerMat(1), route: layerMat(2), walk: layerMat(3), road: layerMat(4), line: layerMat(5),
-      walls: new THREE.MeshToonMaterial({ vertexColors: true, map: windowTexture(), gradientMap: grad }),
-      roofs: new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: grad }),
+      walls: facadeMaterial(grad),
+      roofs: roofMaterial(grad),
       solid: new THREE.MeshToonMaterial({ vertexColors: true, side: THREE.DoubleSide, gradientMap: grad }),
       trunk: new THREE.MeshLambertMaterial({ color: '#7a5a3a' }),
       crown: new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: grad }),
@@ -177,6 +250,15 @@ export class SceneCartoon {
       trunk: new THREE.CylinderGeometry(0.14, 0.22, 1, 5).translate(0, 0.5, 0),
       crown: new THREE.IcosahedronGeometry(1, 0),
     };
+    // Farolas, bancos y árboles modelados en Blender (tools/build_props.py)
+    this.props = {};
+    try {
+      const gl = await new GLTFLoader().loadAsync('models/props.glb?v=1');
+      gl.scene.traverse((o) => { if (o.isMesh) this.props[o.name] = o.geometry; });
+      if (this.props.crown) this.treeGeo.crown = this.props.crown;
+      if (this.props.trunk) this.treeGeo.trunk = this.props.trunk;
+    } catch (e) { console.warn('Sin mobiliario 3D', e); }
+    this.mat.prop = new THREE.MeshLambertMaterial({ vertexColors: true });
 
     // Ciclista
     this.riderGroup = new THREE.Group();
@@ -355,10 +437,13 @@ export class SceneCartoon {
     let h = this.demAt(fx, fy);
     const lat = y2lat(fy), lon = x2lon(fx);
     const [x, z] = this.xz(lat, lon);
-    const q = this.nearestRoute(x, z, 18);
+    let q = this.nearestRoute(x, z, 18);
     if (isNaN(h)) h = q && !isNaN(this.relev[q.i]) ? this.relev[q.i] : this.h0;
+    // Calle muy por encima del relieve sin puente en el mapa (el modelo de 30 m emborrona tajos y barrancos):
+    // se levanta una meseta ancha, no un montículo estrecho
+    if (!q && this.over) { const q2 = this.nearestRoute(x, z, 60); if (q2 && this.over[q2.i]) q = q2; }
     if (q && !this.flag[q.i] && !isNaN(this.relev[q.i])) {
-      const t = 1 - smooth(5, 16, q.d);
+      const t = this.over?.[q.i] ? 1 - smooth(16, 60, q.d) : 1 - smooth(5, 16, q.d);
       h += (this._routeElevAt(q.i, x, z) - h) * t;
     }
     return h;
@@ -434,6 +519,44 @@ export class SceneCartoon {
         const a = Math.max(0, i - W), b = Math.min(n, i + W + 1);
         const c = cnt[b] - cnt[a];
         this.relev[i] = route.ele[i] + (c ? (diff[b] - diff[a]) / c : 0);
+      }
+      // Tramos que la ruta repite (salida y llegada por las mismas calles): una calle solo tiene una altura.
+      // La segunda pasada toma la altura de la primera, con una transición suave de ±80 m al entrar y salir.
+      {
+        const corr = new Float64Array(n), w = new Float64Array(n);
+        const gap = Math.round(300 / route.step);
+        for (let i = 0; i < n; i++) {
+          const cx = Math.floor(this.rx[i] / 40), cz = Math.floor(this.rz[i] / 40);
+          let bj = -1, bd = 64;
+          for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+            for (const j of this.grid.get((cx + a) * 100000 + cz + b) || []) {
+              if (j >= i - gap) continue; // solo pasadas anteriores
+              const d = (this.rx[j] - this.rx[i]) ** 2 + (this.rz[j] - this.rz[i]) ** 2;
+              if (d < bd) { bd = d; bj = j; }
+            }
+          }
+          if (bj >= 0 && !this.flag[i]) { corr[i] = this.relev[bj] - this.relev[i]; w[i] = 1; }
+        }
+        const K = Math.max(2, Math.round(80 / route.step));
+        const fixed = Float64Array.from(this.relev);
+        for (let i = 0; i < n; i++) {
+          if (w[i]) { fixed[i] = this.relev[i] + corr[i]; continue; }
+          // fuera del tramo repetido: rampa hacia la corrección del tramo más cercano
+          let best = 0, bk = Infinity;
+          for (let k = 1; k <= K; k++) {
+            if (i - k >= 0 && w[i - k]) { best = corr[i - k]; bk = k; break; }
+            if (i + k < n && w[i + k]) { best = corr[i + k]; bk = k; break; }
+          }
+          if (bk <= K) fixed[i] = this.relev[i] + best * (1 - bk / (K + 1));
+        }
+        this.relev.set(fixed);
+      }
+      // Donde el relieve queda más de 6 m por DEBAJO de la carretera (barranco bajo un puente, tajo, terraplén),
+      // el terreno no se sube hasta la calzada: así no salen montículos falsos en mitad del barranco.
+      this.over = new Uint8Array(n);
+      for (let i = 0; i < n; i++) {
+        const d = this.demAt(lon2x(route.lon[i]), lat2y(route.lat[i]));
+        if (!isNaN(d) && d < this.relev[i] - 6) this.over[i] = 1;
       }
       // Regla del relieve: donde el terreno del mapa se separa más de 20 m de la carretera durante 60 m o más
       // (puente o túnel sin marcar, gran desmonte o error del modelo), se anota como dudoso. Las diferencias
@@ -909,7 +1032,8 @@ export class SceneCartoon {
     this.crowds?.delete(c.key);
     if (!c.group) return;
     this.scene.remove(c.group);
-    c.group.traverse((o) => { if (o.geometry && o.geometry !== this.treeGeo.trunk && o.geometry !== this.treeGeo.crown) o.geometry.dispose(); o.dispose?.(); });
+    const shared = new Set([this.treeGeo.trunk, this.treeGeo.crown, ...Object.values(this.props || {})]);
+    c.group.traverse((o) => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); o.dispose?.(); });
     c.group = null;
   }
 
@@ -969,8 +1093,12 @@ export class SceneCartoon {
         const nx = -dz * w / 2, nz = dx * w / 2;
         const lx = dense[k] + nx, lz = dense[k + 1] + nz, rx = dense[k] - nx, rz = dense[k + 1] - nz;
         const fy = fixedY ? fixedY(k / 2, dense.length / 2 - 1) : null;
-        L.push([lx, (fy ?? this.surfaceAt(lx, lz)) - h0 + dy, lz]);
-        R.push([rx, (fy ?? this.surfaceAt(rx, rz)) - h0 + dy, rz]);
+        // Peralte máximo: los bordes no se alejan de la altura del eje más de un 12 % de la media anchura
+        // (si no, junto a un barranco o un muro la calzada se dobla en grandes láminas inclinadas)
+        const yc = fy ?? this.surfaceAt(dense[k], dense[k + 1]), lim = 0.3 + 0.12 * w / 2;
+        const ey = (x, z) => fy ?? Math.max(yc - lim, Math.min(yc + lim, this.surfaceAt(x, z)));
+        L.push([lx, ey(lx, lz) - h0 + dy, lz]);
+        R.push([rx, ey(rx, rz) - h0 + dy, rz]);
       }
       for (let k = 0; k + 1 < L.length; k++) m.quad(R[k], R[k + 1], L[k + 1], L[k], color);
       return { L, R };
@@ -1143,8 +1271,11 @@ export class SceneCartoon {
         for (let k = 0; k < hole.length; k += 2) (k ? p.lineTo(hole[k], -hole[k + 1]) : p.moveTo(hole[k], -hole[k + 1]));
         shape.holes.push(p);
       }
-      const base = (b.min > 0 ? lo + b.min : lo - 0.3) - h0;
-      const height = Math.max(2.5, b.h - b.min + (b.min > 0 ? 0 : hi - lo + 0.3));
+      // En un desnivel fuerte (borde de un tajo) el edificio no baja más de 6 m por debajo de su punto alto:
+      // si no, sale una torre enorme desde el fondo del barranco
+      const lo2 = Math.max(lo, hi - 6);
+      const base = (b.min > 0 ? lo2 + b.min : lo2 - 0.3) - h0;
+      const height = Math.max(2.5, b.h - b.min + (b.min > 0 ? 0 : hi - lo2 + 0.3));
       let geo;
       try { geo = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false }); } catch { continue; }
       geo.rotateX(-Math.PI / 2);
@@ -1152,7 +1283,11 @@ export class SceneCartoon {
       const r = hash(Math.round(cx), Math.round(cz));
       const area = Math.abs(THREE.ShapeUtils.area(shape.getPoints()));
       const wall = C(WALLS[Math.floor(r * WALLS.length)]);
-      const roof = C(area < 350 ? ROOF_TILE[Math.floor(r * 7) % ROOF_TILE.length] : ROOF_FLAT[Math.floor(r * 5) % ROOF_FLAT.length]);
+      const tiled = area < 350;
+      const roof = C(tiled ? ROOF_TILE[Math.floor(r * 7) % ROOF_TILE.length] : ROOF_FLAT[Math.floor(r * 5) % ROOF_FLAT.length]);
+      const RR = orientedRect(o);
+      const hip = tiled && !b.min && b.rings.length === 1 && area / (RR.L * RR.W) > 0.85 && RR.W >= 4 && RR.W <= 16;
+      if (hip) roofGeos.push(hipRoof(RR, base + height, roof));
       // ExtrudeGeometry: grupo 0 = tapas (tejado y suelo), grupo 1 = paredes
       for (const gr of geo.groups) {
         const part = sliceGeometry(geo, gr.start, gr.count);
@@ -1160,18 +1295,32 @@ export class SceneCartoon {
         const cols = new Float32Array(part.attributes.position.count * 3);
         for (let k = 0; k < cols.length; k += 3) { cols[k] = cc.r; cols[k + 1] = cc.g; cols[k + 2] = cc.b; }
         part.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-        if (gr.materialIndex === 0) roofGeos.push(part);
+        if (gr.materialIndex === 0) {
+          // teja orientada como el edificio; azoteas grandes, lisas
+          const uv = part.attributes.uv, ps = part.attributes.position;
+          for (let k = 0; k < uv.count; k++) {
+            const dx = ps.getX(k) - RR.cx, dz = ps.getZ(k) - RR.cz;
+            if (tiled) uv.setXY(k, (dx * RR.ux + dz * RR.uz) / 2, (dx * RR.vx + dz * RR.vz) / 2);
+            else uv.setXY(k, 0, -1000);
+          }
+          roofGeos.push(part);
+        }
         else {
           // Ventanas: una cada 3 m en horizontal y en vertical (sin ventanas en casetas bajas)
-          const uv = part.attributes.uv;
-          for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) / 3.2, (uv.getY(k) - 0) / 3.0);
-          if (height < 4) for (let k = 0; k < uv.count; k++) uv.setXY(k, 0.02, 0.95);
+          // u: metros a lo largo de la pared en módulos de 3,2 m (+ semilla del edificio); v: plantas enteras
+          const uv = part.attributes.uv, ps = part.attributes.position;
+          const floors = Math.max(1, Math.round(height / 3.0));
+          const seed = 1000 * (1 + Math.floor(hash(Math.round(cz), Math.round(cx)) * 40));
+          for (let k = 0; k < uv.count; k++) {
+            const v = height < 4 ? -1 : ((ps.getY(k) - base) / height) * floors;
+            uv.setXY(k, uv.getX(k) / 3.2 + seed, Math.min(floors - 1e-3, v));
+          }
           wallGeos.push(part);
         }
       }
       geo.dispose();
     }
-    if (wallGeos.length) group.add(new THREE.Mesh(mergeGeometries(wallGeos), this.mat.walls));
+    if (wallGeos.length) { c.walls = new THREE.Mesh(mergeGeometries(wallGeos), this.mat.walls); group.add(c.walls); }
     if (roofGeos.length) group.add(new THREE.Mesh(mergeGeometries(roofGeos), this.mat.roofs));
     for (const g of [...wallGeos, ...roofGeos]) g.dispose();
 
@@ -1254,6 +1403,38 @@ export class SceneCartoon {
       });
       trunk.computeBoundingSphere(); crown.computeBoundingSphere();
       group.add(trunk, crown);
+    }
+
+    // --- Farolas y bancos (solo en ciudad) ---
+    if (urban && this.props.lamp) {
+      const lamps = [], benches = [];
+      const bb = sub.buildings.map((q) => { const r0 = q.rings[0]; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (let k = 0; k < r0.length; k += 2) { x0 = Math.min(x0, r0[k]); x1 = Math.max(x1, r0[k]); z0 = Math.min(z0, r0[k + 1]); z1 = Math.max(z1, r0[k + 1]); } return [x0, x1, z0, z1, q]; });
+      const inBuilding = (x, z) => bb.some(([x0, x1, z0, z1, q]) => x > x0 - 0.5 && x < x1 + 0.5 && z > z0 - 0.5 && z < z1 + 0.5 && inPoly(q.rings, x, z));
+      for (const rd of sub.roads) {
+        const street = ['minor', 'tertiary', 'secondary', 'primary'].includes(rd.cls) && !rd.sub && !rd.bridge;
+        const ped = rd.sub === 'pedestrian';
+        if (!street && !ped) continue;
+        const w = ped ? 9 : ROADS[rd.cls][0];
+        const d = densify(rd.pts, ped ? 15 : 12);
+        for (let k = 2, n = 0; k < d.length; k += 2, n++) {
+          if (n % 2) continue;
+          const dx = d[k] - d[k - 2], dz = d[k + 1] - d[k - 1], L = Math.hypot(dx, dz) || 1;
+          const side = (n / 2) % 2 ? 1 : -1, off = ped ? w / 2 - 0.6 : w / 2 + 1.2;
+          const x = d[k] - (dz / L) * off * side, z = d[k + 1] + (dx / L) * off * side;
+          if (!inChunk(x, z) || inBuilding(x, z) || this.nearestRoute(x, z, 2.5)) continue;
+          if (ped && n % 4 === 2) benches.push([x, z, Math.atan2(dx, dz) + (side > 0 ? Math.PI / 2 : -Math.PI / 2)]);
+          else lamps.push([x, z]);
+        }
+      }
+      const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), p4 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+      const inst = (geo, list) => {
+        if (!list.length || !geo) return;
+        const im = new THREE.InstancedMesh(geo, this.mat.prop, list.length);
+        list.forEach(([x, z, a], k) => { m4.compose(p4.set(x, this.surfaceAt(x, z) - h0 + 0.15, z), q4.setFromAxisAngle(up, a || 0), one); im.setMatrixAt(k, m4); });
+        im.computeBoundingSphere(); group.add(im);
+      };
+      inst(this.props.lamp, lamps.slice(0, 400));
+      inst(this.props.bench, benches.slice(0, 200));
     }
 
     this.scene.add(group);
@@ -1390,6 +1571,24 @@ export class SceneCartoon {
     const need = isNaN(ground) ? 0 : Math.max(0, ground + 1.3 - cy);
     this.camLift += (need - this.camLift) * k(need > this.camLift ? 0.12 : 1.0);
     cy += this.camLift;
+    // Que la cámara no se meta dentro de un edificio en calles estrechas: se acerca al ciclista
+    if (this.camMode !== 'drone' || R < 40) {
+      this._ray = this._ray || new THREE.Raycaster();
+      this._dir = this._dir || new THREE.Vector3();
+      const dir = this._dir.set(cx - tgt.x, cy - tgt.y, cz - tgt.z), full = dir.length();
+      dir.divideScalar(full || 1);
+      this._ray.set(tgt, dir); this._ray.far = full + 0.6;
+      this._camTick = (this._camTick || 0) + 1;
+      if (this._camTick % 3 === 1 || this._camWant == null) { // cada 3 fotogramas basta (ahorra batería en el iPad)
+        const walls = [];
+        for (const c of this.chunks.values()) if (c.walls) walls.push(c.walls);
+        const hit = walls.length ? this._ray.intersectObjects(walls, false)[0] : null;
+        this._camWant = hit ? Math.max(1.2, hit.distance - 0.6) / full : 1;
+      }
+      const want = this._camWant;
+      this.camPull = this.camPull == null ? want : this.camPull + (want - this.camPull) * k(want < this.camPull ? 0.05 : 0.6);
+      cx = tgt.x + (cx - tgt.x) * this.camPull; cy = tgt.y + (cy - tgt.y) * this.camPull; cz = tgt.z + (cz - tgt.z) * this.camPull;
+    }
     cam.position.set(cx, cy, cz);
     cam.lookAt(tgt);
     this.sky.position.copy(cam.position);
@@ -1569,11 +1768,13 @@ function pavers(sc, m, lines, pts, w, color) {
     const len = Math.hypot(dx, dz) || 1;
     dx /= len; dz /= len;
     if (k > 0) along += Math.hypot(dense[k] - dense[k - 2], dense[k + 1] - dense[k - 1]);
+    const yc = sc.surfaceAt(dense[k], dense[k + 1]);
     const row = prof.map((t, j) => {
       const x = dense[k] - dz * t * w, z = dense[k + 1] + dx * t * w;
+      const lim = 0.3 + 0.12 * Math.abs(t) * w;
       const edge = j === 0 || j === prof.length - 1 || j === 1 || j === prof.length - 2;
       const col = edge && (j === 0 || j === prof.length - 1) ? kerb : tmp.copy(color).offsetHSL(0, 0, ((Math.floor(along / 2) + j) % 2 ? 0.025 : -0.025)).clone();
-      return { v: [x, sc.surfaceAt(x, z) - sc.h0 + 0.2, z], col };
+      return { v: [x, Math.max(yc - lim, Math.min(yc + lim, sc.surfaceAt(x, z))) - sc.h0 + 0.2, z], col };
     });
     if (prev) for (let j = 0; j + 1 < row.length; j++) m.quadC(prev[j].v, row[j].v, row[j + 1].v, prev[j + 1].v, row[j].col, row[j].col, row[j].col, row[j].col);
     prev = row;
