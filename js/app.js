@@ -1,13 +1,13 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=5';
-import { BikePhysics } from './physics.js?v=5';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=5';
-import { SessionStats, fmtTime } from './metrics.js?v=5';
-import { Scene3D } from './scene.js?v=5';
-import { Hud, toast } from './hud.js?v=5';
-import { buildTcx, download } from './tcx.js?v=5';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=6';
+import { BikePhysics } from './physics.js?v=6';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=6';
+import { SessionStats, fmtTime } from './metrics.js?v=6';
+import { Scene3D } from './scene.js?v=6';
+import { Hud, toast } from './hud.js?v=6';
+import { buildTcx, download } from './tcx.js?v=6';
 
-const APP_VERSION = 'v0.1.5';
+const APP_VERSION = 'v0.1.6';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025 (101 km)' },

@@ -28,6 +28,7 @@ export const logText = () => lines.join('\n');
 export function errText(e) {
   if (e == null) return 'error desconocido';
   if (typeof e === 'string') return e;
+  if (typeof e === 'number' || e instanceof Number) return `código ${Number(e)}`;
   const name = e.name || e.constructor?.name || 'Error';
   let msg = e.message;
   if (!msg) { try { msg = JSON.stringify(e); } catch { msg = String(e); } }
@@ -35,13 +36,15 @@ export function errText(e) {
   return `${name}: ${msg}`;
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const withTimeout = (p, ms, what) =>
+  Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what}: sin respuesta en ${ms / 1000} s`)), ms))]);
 
 async function connectGatt(device, who) {
   let last;
   for (let i = 1; i <= 4; i++) {
     try {
       log(`${who}: conectando (intento ${i})…`);
-      const server = await device.gatt.connect();
+      const server = await withTimeout(device.gatt.connect(), 10000, 'conexión');
       log(`${who}: conectado a ${device.name || 'dispositivo'}`);
       return server;
     } catch (e) {
@@ -69,8 +72,9 @@ function autoReconnect(dev, who, setup) {
     for (let i = 1; i <= 5 && !dev.userClosed; i++) {
       await sleep(1500 * i);
       try {
-        const server = await dev.device.gatt.connect();
-        await setup(server);
+        log(`${who}: reconectando (intento ${i})…`);
+        const server = await withTimeout(dev.device.gatt.connect(), 10000, 'conexión');
+        await withTimeout(setup(server), 10000, 'preparación');
         log(`${who}: reconectado`);
         dev.dispatchEvent(new Event('connected'));
         return;
@@ -99,11 +103,27 @@ export class Trainer extends EventTarget {
 
   async connect(showAll = false) {
     log(`Rodillo: buscando${showAll ? ' (todos los dispositivos)' : ''}…`);
-    this.device = await navigator.bluetooth.requestDevice(
-      showAll
-        ? { acceptAllDevices: true, optionalServices: [FTMS, CYCLING_POWER, CSC] }
-        : { filters: [{ services: [FTMS] }, { services: [CYCLING_POWER] }], optionalServices: [FTMS, CYCLING_POWER, CSC] }
-    );
+    // Bluefy (iPad) rechaza algunas combinaciones de filtros con «código 2»: se prueban varias, de la más simple a la más amplia
+    const options = showAll
+      ? [{ acceptAllDevices: true, optionalServices: [FTMS, CYCLING_POWER] }, { acceptAllDevices: true }]
+      : [
+          { filters: [{ services: [FTMS] }] },
+          { filters: [{ namePrefix: 'Zycle' }], optionalServices: [FTMS, CYCLING_POWER] },
+          { filters: [{ services: [CYCLING_POWER] }] },
+        ];
+    let last;
+    this.device = null;
+    for (const [i, opt] of options.entries()) {
+      try {
+        this.device = await navigator.bluetooth.requestDevice(opt);
+        break;
+      } catch (e) {
+        last = e;
+        log(`Rodillo: búsqueda ${i + 1} rechazada · ${errText(e)}`);
+        if (e?.name === 'NotFoundError' && /cancel/i.test(e?.message || '')) throw e; // cancelado por el usuario
+      }
+    }
+    if (!this.device) throw last;
     log(`Rodillo: elegido «${this.device.name || 'sin nombre'}»`);
     const server = await connectGatt(this.device, 'Rodillo');
     await this._setup(server);
