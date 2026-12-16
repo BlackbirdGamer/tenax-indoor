@@ -7,12 +7,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata } from './landmarks.js?v=51';
+import { fromCatalog, fromName, fromWikidata } from './landmarks.js?v=52';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=51';
-import { decodeMvt } from './mvt.js?v=51';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=51';
+import { RIDER_PARAMS } from './rider-params.js?v=52';
+import { decodeMvt } from './mvt.js?v=52';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=52';
 
 const Z = 14;           // nivel de tesela (≈ 2 km de lado en España)
 const SUB = 4;          // trozos por lado de tesela (≈ 500 m)

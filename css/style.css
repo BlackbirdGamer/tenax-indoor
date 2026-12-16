@@ -436,3 +436,80 @@ html.touch .box > .label, html.touch #grade-tile, html.touch .vw-info, html.touc
 /* Visor: estadísticas compactas (el perfil y la barra del visor ocupan más abajo) */
 #hud.viewer .stats tr:nth-child(n+7) { display: none; }
 #hud.viewer .devices, #hud.viewer .terrain-ahead { display: none !important; }
+
+/* ===== HUD compacto (v0.9.1): el centro de la pantalla queda libre para el ciclista y la carretera.
+   Arriba en el centro solo una franja de datos; el resto en las esquinas superiores y los laterales. ===== */
+.place-tag { position: static; transform: none; max-width: none; min-width: 0; padding: 7px 10px 8px; border-radius: 12px;
+  text-align: left; box-shadow: none; background: var(--bg); border: 1px solid var(--line); backdrop-filter: blur(6px); }
+.place-tag[hidden] { display: none; }
+.place-tag .pt-event { font-size: 9.5px; }
+.place-tag .pt-town { font-size: 17px; }
+.place-tag .pt-street { font-size: 12px; }
+#hud:not(.viewer) .place-tag { position: static; top: auto; left: auto; max-width: none; }
+@media (min-width: 641px) {
+  .panel { top: 8px; gap: 6px; }
+  .panel.left { left: 8px; width: 186px; }
+  .panel.right { right: 8px; width: 196px; }
+  .panel.left .box { padding: 6px 8px; }
+  #minimap { height: 100px; }
+  .minimap3d { height: 120px; }
+  .stats { font-size: 11px; }
+  .stats td { padding: 0; }
+  /* franja superior: una sola fila de datos */
+  .panel.center { top: 8px; width: min(600px, calc(100vw - 420px)); min-width: 380px; padding: 4px 10px 6px; }
+  .tb b { font-size: 19px; }
+  .tb i { font-size: 9.5px; }
+  .progress { margin: 1px 0 4px; height: 3px; }
+  .mainrow { grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
+  .zonebox { padding: 3px 9px; border-radius: 8px; min-width: 64px; }
+  .zonebox span { display: none; }
+  .zonebox b { font-size: 18px; }
+  .zonebox i { font-size: 9.5px; }
+  .zonebox em { font-size: 9.5px; margin-top: 1px; }
+  .bigpower { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "pw p3" "pw bar"; column-gap: 8px; align-items: center; text-align: left; }
+  .bigpower .pw { grid-area: pw; }
+  .bigpower .p3 { grid-area: p3; align-self: end; }
+  .bigpower .pbar { grid-area: bar; align-self: start; margin-top: 2px; }
+  .pw b { font-size: 40px; }
+  .pw i { font-size: 15px; }
+  .sidevals { grid-template-columns: auto auto; column-gap: 10px; row-gap: 0; }
+  .sidevals b { font-size: 15px; }
+  .sidevals i { font-size: 9px; width: auto; }
+  /* derecha */
+  #grade-tile { padding: 5px 8px; }
+  #grade-tile .label { font-size: 10px; }
+  .grade { font-size: 20px; }
+  #lookahead { height: 54px; }
+  .panel.right .box:last-child { padding: 6px; }
+  .riders { padding: 6px 5px 5px !important; }
+  .rd-list { gap: 2px; margin-top: 4px; }
+  .rd-list li { padding: 2px 5px; font-size: 10px; }
+  .rd-who b { font-size: 11px; }
+  .rd-place { font-size: 11.5px; }
+  .rd-more { font-size: 9.5px; line-height: 1.4; }
+  /* abajo: perfil fino y, en el visor, una sola barra de botones */
+  .bottom { padding: 3px 8px 4px; }
+  .climb { font-size: 11px; margin-bottom: 1px; }
+  #profile { height: 38px; }
+  #hud.viewer .controls { display: none; }
+  .viewer-bar { bottom: 8px; padding: 5px 8px; width: auto; max-width: calc(100vw - 16px); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .vw-info { margin: 0; gap: 10px; font-size: 11.5px; padding-right: 0 !important; }
+  .vw-info .vw-tiles { display: none; }
+  .vw-btns { gap: 4px; flex-wrap: nowrap; }
+  .vw-btns button, .vw-btns select { padding: 5px 8px; font-size: 12.5px; }
+  .vw-btns .primary { min-width: 92px; }
+  #hud.viewer .bottom { bottom: calc(var(--vwh, 44px) + 14px); }
+  .controls { bottom: 8px; }
+  .controls button { padding: 5px 10px; font-size: 13px; }
+  .bottom { bottom: calc(var(--ctlh, 36px) + 14px); }
+  .viewer-bar { padding-right: 40px; }
+  html.touch .viewer-bar { padding-right: 48px; }
+}
+@media (max-width: 640px) { .place-tag .pt-event { display: none; } .place-tag { padding: 5px 8px; } .place-tag .pt-town { font-size: 14px; } }
+@media (min-width: 641px) {
+  .vw-btns button, .vw-btns select { white-space: nowrap; }
+  .vw-btns select { max-width: 150px; }
+  .riders .label { white-space: nowrap; font-size: 10px; }
+  .rd-pos { margin-left: 6px; }
+}
+@media (min-width: 641px) { .controls button { white-space: nowrap; } }
