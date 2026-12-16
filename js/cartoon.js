@@ -7,12 +7,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata } from './landmarks.js?v=44';
+import { fromCatalog, fromName, fromWikidata } from './landmarks.js?v=45';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=44';
-import { decodeMvt } from './mvt.js?v=44';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=44';
+import { RIDER_PARAMS } from './rider-params.js?v=45';
+import { decodeMvt } from './mvt.js?v=45';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=45';
 
 const Z = 14;           // nivel de tesela (≈ 2 km de lado en España)
 const SUB = 4;          // trozos por lado de tesela (≈ 500 m)
@@ -1266,15 +1266,34 @@ export class SceneCartoon {
     this.riderKind = kind;
     this.p = RIDER_PARAMS[kind];
     try {
-      const gltf = await new GLTFLoader().loadAsync(`models/ciclista_${kind}.glb?v=12`);
+      let gltf;
+      for (let attempt = 1; ; attempt++) { // reintentos: en redes móviles la primera descarga a veces falla
+        try { gltf = await new GLTFLoader().loadAsync(`models/${this.p.model}?v=${this.p.v}`); break; }
+        catch (e) { if (attempt >= 3) throw e; await new Promise((r) => setTimeout(r, 1000 * attempt)); }
+      }
       if (this.riderKind !== kind) return;
       if (this.rider) this.riderGroup.remove(this.rider);
       this.rider = gltf.scene;
       this.nodes = {};
       this.rider.traverse((o) => {
         if (o.name) this.nodes[o.name] = o;
-        if (o.isMesh && o.material) { o.material.envMapIntensity = 0.3; o.material.roughness = Math.max(0.6, o.material.roughness ?? 0.6); }
+        if (o.isMesh) {
+          o.frustumCulled = false; // malla con esqueleto: su caja no sigue a la pose
+          if (o.material) o.material.envMapIntensity = 0.35;
+        }
       });
+      // Animación de una vuelta de biela: el instante se elige según el ángulo de la biela
+      this.mixer = null;
+      if (gltf.animations.length) { // una pista por objeto (esqueleto, bielas, pedales): todas a la vez
+        this.mixer = new THREE.AnimationMixer(this.rider);
+        let t0 = Infinity, t1 = 0;
+        for (const clip of gltf.animations) {
+          this.mixer.clipAction(clip).play();
+          for (const tr of clip.tracks) { t0 = Math.min(t0, tr.times[0]); t1 = Math.max(t1, tr.times[tr.times.length - 1]); }
+        }
+        this.clipT0 = Number.isFinite(t0) ? t0 : 0;
+        this.clipLen = Math.max(1e-3, t1 - this.clipT0);
+      }
       this.riderGroup.add(this.rider);
       this.crank = this.wheel = 0;
       this._pose();
@@ -1284,38 +1303,12 @@ export class SceneCartoon {
     }
   }
 
-  _set(name, x, y, z, angle) {
-    const n = this.nodes?.[name];
-    if (!n) return;
-    n.position.set(x, y, z);
-    n.quaternion.setFromAxisAngle(AX, angle);
-  }
-
-  _pose() { // mismo pedaleo que rider.js
-    const p = this.p;
-    if (!p || !this.rider) return;
-    this._set('wheel_rear', 0, p.axleR[1], p.axleR[2], this.wheel);
-    this._set('wheel_front', 0, p.axleF[1], p.axleF[2], this.wheel);
-    this._set('crank', 0, p.bb[1], p.bb[2], this.crank);
-    for (const [side, sx, phase] of [['R', -1, 0], ['L', 1, Math.PI]]) {
-      const a = this.crank + phase;
-      const py = p.bb[1] - p.crank * Math.cos(a), pz = p.bb[2] - p.crank * Math.sin(a);
-      this._set('pedal_' + side, 0, py, pz, 0);
-      const ay = py + p.ankleOff[0], az = pz + p.ankleOff[1] + Math.sin(a) * 0.012;
-      const hy = p.hip[1], hz = p.hip[2];
-      let dy = ay - hy, dz = az - hz, d = Math.hypot(dy, dz);
-      const maxD = p.thigh + p.shin - 1e-3;
-      if (d > maxD) { dy *= maxD / d; dz *= maxD / d; d = maxD; }
-      const ux = dy / d, uz = dz / d;
-      const x = (p.thigh * p.thigh - p.shin * p.shin + d * d) / (2 * d);
-      const h = Math.sqrt(Math.max(0, p.thigh * p.thigh - x * x));
-      let py2 = -uz, pz2 = ux;
-      if (pz2 < 0) { py2 = -py2; pz2 = -pz2; }
-      const ky = hy + ux * x + py2 * h, kz = hz + uz * x + pz2 * h;
-      const lx = sx * p.legX;
-      this._set('thigh_' + side, lx, hy, hz, Math.atan2(-(kz - hz), -(ky - hy)));
-      this._set('shin_' + side, lx, ky, kz, Math.atan2(-(az - kz), -(ay - ky)));
-      this._set('foot_' + side, lx, ay, az, -Math.sin(a) * 0.12 - 0.05);
+  _pose() {
+    if (!this.p || !this.rider) return;
+    for (const w of ['wheel_rear', 'wheel_front']) { const n = this.nodes[w]; if (n) n.rotation.x = this.wheel; }
+    if (this.mixer) {
+      const f = ((this.crank % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI);
+      this.mixer.setTime(this.clipT0 + f * this.clipLen * 0.9999);
     }
   }
 

@@ -1,9 +1,8 @@
 // Ciclista 3D: carga el modelo (carretera o montaña) y anima pedaleo, piernas y ruedas.
 /* global Cesium */
-import { RIDER_PARAMS } from './rider-params.js?v=44';
+import { RIDER_PARAMS } from './rider-params.js?v=45';
 
-const NODES = ['wheel_front', 'wheel_rear', 'crank', 'pedal_R', 'pedal_L',
-  'thigh_R', 'shin_R', 'foot_R', 'thigh_L', 'shin_L', 'foot_L'];
+const NODES = ['wheel_front', 'wheel_rear'];
 
 export class Rider {
   constructor(viewer) {
@@ -29,7 +28,7 @@ export class Rider {
         try {
           model = await Promise.race([
             Cesium.Model.fromGltfAsync({
-              url: `models/ciclista_${kind}.glb?v=12`,
+              url: `models/${this.p.model}?v=${this.p.v}`,
               modelMatrix: Cesium.Matrix4.IDENTITY.clone(),
               shadows: Cesium.ShadowMode.DISABLED,
               backFaceCulling: true,
@@ -53,6 +52,16 @@ export class Rider {
     this.nodes = {};
     await new Promise((res) => (model.ready ? res() : model.readyEvent.addEventListener(res)));
     for (const n of NODES) this.nodes[n] = model.getNode(n);
+    // Pedaleo: animación de una vuelta de biela; el instante lo marca el ángulo de la biela
+    model.activeAnimations.animateWhilePaused = true;
+    {
+      try {
+        model.activeAnimations.addAll({
+          loop: Cesium.ModelAnimationLoop.REPEAT,
+          animationTime: () => (((this.crankAngle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI) * 0.9999,
+        });
+      } catch (e) { console.warn('Sin animación de pedaleo', e); }
+    }
     this.pose();
   }
 
@@ -86,37 +95,6 @@ export class Rider {
     if (!p) return;
     this._set('wheel_rear', 0, p.axleR[1], p.axleR[2], this.wheelAngle);
     this._set('wheel_front', 0, p.axleF[1], p.axleF[2], this.wheelAngle);
-    this._set('crank', 0, p.bb[1], p.bb[2], this.crankAngle);
-    for (const [side, sx, phase] of [['R', -1, 0], ['L', 1, Math.PI]]) {
-      const a = this.crankAngle + phase;
-      // pedal: biela derecha apunta hacia abajo con ángulo 0
-      const py = p.bb[1] - p.crank * Math.cos(a);
-      const pz = p.bb[2] - p.crank * Math.sin(a);
-      this._set('pedal_' + side, 0, py, pz, 0);
-      // tobillo un poco por encima y por detrás del eje del pedal, con algo de juego de tobillo
-      const ank = Math.sin(a) * 0.012;
-      const ay = py + p.ankleOff[0];
-      const az = pz + p.ankleOff[1] + ank;
-      // cinemática inversa en el plano y-z: rodilla hacia delante
-      const hy = p.hip[1], hz = p.hip[2];
-      let dy = ay - hy, dz = az - hz;
-      let d = Math.hypot(dy, dz);
-      const maxD = p.thigh + p.shin - 1e-3;
-      if (d > maxD) { dy *= maxD / d; dz *= maxD / d; d = maxD; }
-      const ux = dy / d, uz = dz / d; // (y, z) unitario hacia el tobillo
-      const x = (p.thigh * p.thigh - p.shin * p.shin + d * d) / (2 * d);
-      const h = Math.sqrt(Math.max(0, p.thigh * p.thigh - x * x));
-      // perpendicular con componente hacia delante (+z)
-      let py2 = -uz, pz2 = ux;
-      if (pz2 < 0) { py2 = -py2; pz2 = -pz2; }
-      const ky = hy + ux * x + py2 * h;
-      const kz = hz + uz * x + pz2 * h;
-      const lx = sx * p.legX;
-      // ángulo para que el eje local -y apunte de un punto a otro: atan2(-dz, -dy)
-      this._set('thigh_' + side, lx, hy, hz, Math.atan2(-(kz - hz), -(ky - hy)));
-      this._set('shin_' + side, lx, ky, kz, Math.atan2(-(az - kz), -(ay - ky)));
-      this._set('foot_' + side, lx, ay, az, -Math.sin(a) * 0.12 - 0.05);
-    }
   }
 
   destroy() {

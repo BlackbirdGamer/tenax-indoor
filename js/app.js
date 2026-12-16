@@ -1,20 +1,20 @@
-﻿// Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=44';
-import { BikePhysics } from './physics.js?v=44';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=44';
-import { SessionStats, fmtTime, POWER_ZONES } from './metrics.js?v=44';
-import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=44';
-import { readActivityFiles } from './activity.js?v=44';
-import { Scene3D } from './scene.js?v=44';
-import { Hud, toast } from './hud.js?v=44';
-import { buildTcx, download } from './tcx.js?v=44';
-import { Bridge } from './connect.js?v=44';
+// Rodillo 3D: bucle principal, pantalla de inicio y controles.
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=45';
+import { BikePhysics } from './physics.js?v=45';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=45';
+import { SessionStats, fmtTime, POWER_ZONES } from './metrics.js?v=45';
+import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=45';
+import { readActivityFiles } from './activity.js?v=45';
+import { Scene3D } from './scene.js?v=45';
+import { Hud, toast } from './hud.js?v=45';
+import { buildTcx, download } from './tcx.js?v=45';
+import { Bridge } from './connect.js?v=45';
 
-const APP_VERSION = 'v0.6.1';
+const APP_VERSION = 'v0.7.0';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
-  { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La LegiÃ³n, Ronda 2025', meta: '101 km Â· SerranÃ­a de Ronda (MÃ¡laga) Â· montaÃ±a' },
-  { file: 'samples/alpe-dhuez.gpx', label: "Alpe d'Huez", meta: '15 km Â· Alpes franceses Â· puerto mÃ­tico de carretera' },
+  { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
+  { file: 'samples/alpe-dhuez.gpx', label: "Alpe d'Huez", meta: '15 km · Alpes franceses · puerto mítico de carretera' },
 ];
 
 // ---------- Ajustes y datos personales (se guardan en este navegador) ----------
@@ -59,7 +59,7 @@ const hrm = new HeartRate();
 const physics = new BikePhysics();
 const stats = new SessionStats();
 const hud = new Hud();
-// Dos motores de dibujo: Â«realistaÂ» (Cesium + 3D de Google) y Â«cartoonÂ» (generado con OpenStreetMap)
+// Dos motores de dibujo: «realista» (Cesium + 3D de Google) y «cartoon» (generado con OpenStreetMap)
 const realScene = new Scene3D('cesium');
 let toonScene = null;
 let scene = realScene;
@@ -72,7 +72,7 @@ let lastFrame = 0, lastHud = 0, lastGradeSent = 0;
 let startTime = null;
 let wakeLock = null;
 
-// ---------- NavegaciÃ³n de la pantalla principal ----------
+// ---------- Navegación de la pantalla principal ----------
 function go(page) {
   for (const el of document.querySelectorAll('#setup .page')) el.hidden = el.id !== 'pg-' + page;
   if (page === 'home') renderHome();
@@ -103,9 +103,9 @@ function hrMaxNow() {
   const rec = records().hrMax;
   const age = Number(settings.birthYear) ? new Date().getFullYear() - Number(settings.birthYear) : 0;
   const est = age ? Math.round(208 - 0.7 * age) : 0;
-  if (rec && rec >= est) return { v: rec, note: 'la mÃ¡s alta registrada' };
-  if (est) return { v: est, note: `estimada por edad (${age} aÃ±os)` };
-  return rec ? { v: rec, note: 'la mÃ¡s alta registrada' } : null;
+  if (rec && rec >= est) return { v: rec, note: 'la más alta registrada' };
+  if (est) return { v: est, note: `estimada por edad (${age} años)` };
+  return rec ? { v: rec, note: 'la más alta registrada' } : null;
 }
 function histDetail(x) {
   const parts = [];
@@ -113,7 +113,7 @@ function histDetail(x) {
   if (x.avgP) parts.push(`${fmtN(x.avgP)} W med`, `NP ${fmtN(x.np)}`);
   if (x.tss) parts.push(`TSS ${fmtN(x.tss)}`);
   if (x.hrAvg) parts.push(`FC ${fmtN(x.hrAvg)} / ${fmtN(x.hrMax)}`);
-  return parts.join(' Â· ');
+  return parts.join(' · ');
 }
 function renderProfile() {
   const ftp = settings.ftp, kg = settings.riderKg;
@@ -123,28 +123,28 @@ function renderProfile() {
   const cm = Number(settings.heightCm);
   $('prof-kpis').innerHTML =
     kpi('FTP actual', fmtN(ftp), 'W') +
-    kpi('FTP estimado', est ? fmtN(est) : 'â€“', est ? 'W' : '', est ? '95 % de tu mejor 20 min' : 'necesita un esfuerzo de 20 min') +
+    kpi('FTP estimado', est ? fmtN(est) : '–', est ? 'W' : '', est ? '95 % de tu mejor 20 min' : 'necesita un esfuerzo de 20 min') +
     kpi('W/kg al FTP', fmtN(ftp / kg, 2)) +
     (cm ? kpi('IMC', fmtN(kg / (cm / 100) ** 2, 1)) : '') +
-    kpi('FC mÃ¡xima', hm ? fmtN(hm.v) : 'â€“', hm ? 'ppm' : '', hm?.note || 'pon tu aÃ±o de nacimiento') +
+    kpi('FC máxima', hm ? fmtN(hm.v) : '–', hm ? 'ppm' : '', hm?.note || 'pon tu año de nacimiento') +
     kpi('Sesiones', fmtN(t.n)) + kpi('Distancia', fmtN(t.km, t.km < 10 ? 1 : 0), 'km') +
     kpi('Tiempo', fmtN(t.s / 3600, 1), 'h') + kpi('Desnivel', fmtN(t.up), 'm');
   const best = records().best;
   const NAMES = { 5: '5 s', 60: '1 min', 300: '5 min', 1200: '20 min', 3600: '60 min' };
   $('prof-best').innerHTML = WINDOWS.map((w) =>
-    kpi(NAMES[w], best[w] ? fmtN(best[w]) : 'â€“', best[w] ? 'W' : '', best[w] ? `${fmtN(best[w] / kg, 2)} W/kg` : '')).join('');
+    kpi(NAMES[w], best[w] ? fmtN(best[w]) : '–', best[w] ? 'W' : '', best[w] ? `${fmtN(best[w] / kg, 2)} W/kg` : '')).join('');
   let lo = 0;
   $('prof-zones').innerHTML = POWER_ZONES.map((z) => {
     const hi = z.max === Infinity ? null : Math.round(z.max * ftp);
-    const row = `<div class="zone-row" style="border-left-color:${z.color}"><b>${z.name.split(' ')[0]}</b><span>${z.name.split(' ').slice(1).join(' ')}</span><span>${hi ? `${lo}â€“${hi - 1} W` : `mÃ¡s de ${lo} W`}</span></div>`;
+    const row = `<div class="zone-row" style="border-left-color:${z.color}"><b>${z.name.split(' ')[0]}</b><span>${z.name.split(' ').slice(1).join(' ')}</span><span>${hi ? `${lo}–${hi - 1} W` : `más de ${lo} W`}</span></div>`;
     lo = hi;
     return row;
   }).join('');
   const h = history().slice(0, 10);
   $('prof-hist').innerHTML = h.length ? h.map((x) =>
     `<div class="hrow"><span><b>${x.kind === 'outdoor' ? '<em class="xtag">Exterior</em> ' : ''}${esc(x.route)}</b><br><small>${new Date(x.date).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}</small></span>` +
-    `<span>${fmtN(x.km, 1)} km Â· ${fmtTime(x.time)}<br><small>${histDetail(x)}</small></span></div>`).join('')
-    : '<p class="mut">AÃºn no hay sesiones. Cuando termines una, aparecerÃ¡ aquÃ­.</p>';
+    `<span>${fmtN(x.km, 1)} km · ${fmtTime(x.time)}<br><small>${histDetail(x)}</small></span></div>`).join('')
+    : '<p class="mut">Aún no hay sesiones. Cuando termines una, aparecerá aquí.</p>';
 }
 
 // ---------- Rutas ----------
@@ -169,8 +169,8 @@ async function renderRoutes() {
   let mine = [];
   try { mine = await myRoutes.list(); } catch (e) { console.warn(e); }
   $('mine-list').innerHTML = mine.length
-    ? mine.map((r) => routeCard('m' + r.id, r.name, `${fmtN(r.km, 1)} km Â· +${fmtN(r.gain)} m Â· aÃ±adida el ${new Date(r.added).toLocaleDateString('es-ES')}`, true)).join('')
-    : '<p class="mut">TodavÃ­a no has guardado ningÃºn track. AÃ±ade uno arriba.</p>';
+    ? mine.map((r) => routeCard('m' + r.id, r.name, `${fmtN(r.km, 1)} km · +${fmtN(r.gain)} m · añadida el ${new Date(r.added).toLocaleDateString('es-ES')}`, true)).join('')
+    : '<p class="mut">Todavía no has guardado ningún track. Añade uno arriba.</p>';
 }
 async function pickRoute(key) {
   selectedKey = key;
@@ -180,11 +180,11 @@ async function pickRoute(key) {
   if (key[0] === 's') {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
-    setRouteStatus('Cargando rutaâ€¦');
+    setRouteStatus('Cargando ruta…');
     const r = await fetch(x.file);
     await loadText(await r.text(), x.label, x.label);
-    // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuasâ€¦)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=44';
+    // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=45';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
@@ -197,7 +197,7 @@ for (const list of ['tab-app', 'mine-list']) {
     if (del) {
       e.stopPropagation();
       const id = del.dataset.del.slice(1);
-      if (!confirm('Â¿Borrar esta ruta de Â«Mis rutasÂ»?')) return;
+      if (!confirm('¿Borrar esta ruta de «Mis rutas»?')) return;
       await myRoutes.remove(id);
       if (selectedKey === del.dataset.del) { selectedKey = null; route = null; $('route-detail').hidden = true; }
       renderRoutes();
@@ -216,14 +216,14 @@ $('gpx-file').addEventListener('change', async (e) => {
   e.target.value = '';
   if (!f) return;
   try {
-    $('up-status').textContent = 'Leyendo el trackâ€¦';
+    $('up-status').textContent = 'Leyendo el track…';
     const text = await f.text();
     const { name, pts } = parseGpx(text);
-    await fillMissingElevation(pts, (p) => { $('up-status').textContent = `Obteniendo altitudesâ€¦ ${Math.round(p * 100)} %`; });
+    await fillMissingElevation(pts, (p) => { $('up-status').textContent = `Obteniendo altitudes… ${Math.round(p * 100)} %`; });
     const r = buildRoute(name, pts);
     upload = { text, km: r.total / 1000, gain: r.gain };
     $('up-name').value = name && name !== 'Ruta' ? name : f.name.replace(/\.gpx$/i, '');
-    $('up-status').textContent = `${fmtN(upload.km, 1)} km Â· +${fmtN(upload.gain)} m. Ponle el nombre que quieras y guÃ¡rdala.`;
+    $('up-status').textContent = `${fmtN(upload.km, 1)} km · +${fmtN(upload.gain)} m. Ponle el nombre que quieras y guárdala.`;
     $('up-save').disabled = false;
     $('up-name').focus();
   } catch (err) {
@@ -239,21 +239,21 @@ $('up-save').onclick = async () => {
   upload = null;
   $('up-save').disabled = true;
   $('up-name').value = '';
-  $('up-status').textContent = `Â«${name}Â» guardada en tus rutas.`;
+  $('up-status').textContent = `«${name}» guardada en tus rutas.`;
   await renderRoutes();
   pickRoute('m' + rec.id);
 };
 
 async function loadText(text, fallbackName, forceName) {
   try {
-    setRouteStatus('Procesando rutaâ€¦');
+    setRouteStatus('Procesando ruta…');
     const { name, pts, type } = parseGpx(text);
-    await fillMissingElevation(pts, (p) => setRouteStatus(`Obteniendo altitudesâ€¦ ${Math.round(p * 100)} %`));
+    await fillMissingElevation(pts, (p) => setRouteStatus(`Obteniendo altitudes… ${Math.round(p * 100)} %`));
     route = buildRoute(forceName || (name && name !== 'Ruta' ? name : fallbackName), pts);
     route.type = type;
     const climbs = route.climbs.length;
     setRouteStatus(
-      `${(route.total / 1000).toFixed(1)} km Â· +${Math.round(route.gain)} m Â· ${climbs} subida${climbs === 1 ? '' : 's'} Â· bici de ${bikeKind() === 'montana' ? 'montaÃ±a' : 'carretera'}`
+      `${(route.total / 1000).toFixed(1)} km · +${Math.round(route.gain)} m · ${climbs} subida${climbs === 1 ? '' : 's'} · bici de ${bikeKind() === 'montana' ? 'montaña' : 'carretera'}`
     );
     $('btn-start').disabled = false;
   } catch (e) {
@@ -273,8 +273,8 @@ if (!bleSupported()) {
 
 function devStatus() {
   $('st-trainer').textContent = trainer.connected
-    ? `${trainer.name} ${trainer.hasControl ? 'Â· pendiente activa' : 'Â· solo lectura'}`
-    : 'Sin conectar (modo simulaciÃ³n)';
+    ? `${trainer.name} ${trainer.hasControl ? '· pendiente activa' : '· solo lectura'}`
+    : 'Sin conectar (modo simulación)';
   $('st-hr').textContent = hrm.connected ? hrm.name : 'Sin conectar';
   $('st-trainer').classList.toggle('ok', trainer.connected);
   $('st-hr').classList.toggle('ok', hrm.connected);
@@ -289,16 +289,16 @@ function devStatus() {
 // Explica el error al usuario (el selector de Bluetooth se abre sin esperas previas para no perder el gesto del clic)
 const cancelled = (e) => e?.name === 'NotFoundError' && /cancel/i.test(e?.message || '');
 async function bleError(what, e) {
-  log(`${what}: ERROR Â· ${errText(e)}`);
+  log(`${what}: ERROR · ${errText(e)}`);
   if (cancelled(e)) return;
   try {
     if (navigator.bluetooth.getAvailability && !(await navigator.bluetooth.getAvailability())) {
-      return toast('Este equipo no tiene Bluetooth o estÃ¡ apagado. ActÃ­valo y vuelve a intentarlo.', 8000);
+      return toast('Este equipo no tiene Bluetooth o está apagado. Actívalo y vuelve a intentarlo.', 8000);
     }
   } catch { /* nada */ }
-  if (e?.name === 'NotFoundError') toast(`No se encontrÃ³ ningÃºn ${what}. Â¿EstÃ¡ encendido, cerca y sin conectar a otra app?`, 7000);
+  if (e?.name === 'NotFoundError') toast(`No se encontró ningún ${what}. ¿Está encendido, cerca y sin conectar a otra app?`, 7000);
   else if (e?.name === 'SecurityError') toast('El navegador ha bloqueado el Bluetooth. Abre la app en Chrome o Edge (o Bluefy en iPad).', 7000);
-  else toast(`No se pudo conectar el ${what}: ${errText(e)}. Mira Â«Registro BluetoothÂ» abajo.`, 8000);
+  else toast(`No se pudo conectar el ${what}: ${errText(e)}. Mira «Registro Bluetooth» abajo.`, 8000);
 }
 async function connectTrainer(showAll = false) {
   try { await trainer.connect(showAll); toast(`Rodillo conectado: ${trainer.name}`); }
@@ -307,12 +307,12 @@ async function connectTrainer(showAll = false) {
 }
 async function connectHr(showAll = false) {
   try { await hrm.connect(showAll); toast(`Pulso conectado: ${hrm.name}`); }
-  catch (e) { if (!showAll) $('hr-all').hidden = false; await bleError('pulsÃ³metro', e); }
+  catch (e) { if (!showAll) $('hr-all').hidden = false; await bleError('pulsómetro', e); }
   devStatus();
 }
 $('hr-all').onclick = (e) => { e.preventDefault(); connectHr(true); };
 $('trainer-all').onclick = (e) => { e.preventDefault(); connectTrainer(true); };
-// El mismo botÃ³n conecta o desconecta
+// El mismo botón conecta o desconecta
 function toggleTrainer() {
   if (trainer.connected) { trainer.disconnect(); live.power = 0; live.cadence = 0; log('Rodillo: desconectado por el usuario'); toast('Rodillo desconectado'); setTimeout(devStatus, 300); }
   else connectTrainer(false);
@@ -332,14 +332,14 @@ bleLog.addEventListener('line', (e) => { logBox.textContent += e.detail + '\n'; 
 $('btn-copy-log').onclick = async (e) => {
   e.preventDefault();
   const text = logText();
-  try { await navigator.clipboard.writeText(text); toast('Registro copiado: pÃ©galo en el chat'); return; } catch { /* probar compartir */ }
+  try { await navigator.clipboard.writeText(text); toast('Registro copiado: pégalo en el chat'); return; } catch { /* probar compartir */ }
   try { if (navigator.share) { await navigator.share({ title: 'Registro Bluetooth', text }); return; } } catch { /* nada */ }
-  // Ãšltimo recurso: seleccionar el texto para copiarlo a mano
+  // Último recurso: seleccionar el texto para copiarlo a mano
   const r = document.createRange(); r.selectNodeContents(logBox);
   const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-  toast('Texto seleccionado: mantÃ©n pulsado y elige Copiar');
+  toast('Texto seleccionado: mantén pulsado y elige Copiar');
 };
-log(`TENAX Indoor ${APP_VERSION} Â· ${navigator.userAgent}`);
+log(`TENAX Indoor ${APP_VERSION} · ${navigator.userAgent}`);
 log(`Bluetooth web: ${bleSupported() ? 'disponible' : 'NO disponible'}`);
 trainer.addEventListener('data', (e) => {
   const d = e.detail;
@@ -347,13 +347,13 @@ trainer.addEventListener('data', (e) => {
   if (d.cadence !== undefined) live.cadence = d.cadence;
   if (d.hr && !hrm.connected) { live.hr = d.hr; live.tHr = performance.now(); }
 });
-trainer.addEventListener('disconnected', () => { if (!trainer.userClosed) toast('Rodillo desconectado, reintentandoâ€¦'); devStatus(); });
+trainer.addEventListener('disconnected', () => { if (!trainer.userClosed) toast('Rodillo desconectado, reintentando…'); devStatus(); });
 trainer.addEventListener('connected', devStatus);
 hrm.addEventListener('data', (e) => { live.hr = e.detail.hr; live.tHr = performance.now(); });
-hrm.addEventListener('disconnected', () => { if (!hrm.userClosed) toast('Pulso desconectado, reintentandoâ€¦'); devStatus(); });
+hrm.addEventListener('disconnected', () => { if (!hrm.userClosed) toast('Pulso desconectado, reintentando…'); devStatus(); });
 hrm.addEventListener('connected', devStatus);
 
-// ---------- SimulaciÃ³n ----------
+// ---------- Simulación ----------
 const simRange = $('sim-watts');
 simRange.addEventListener('input', () => { simWatts = Number(simRange.value); $('sim-val').textContent = simWatts; });
 function nudgeSim(dw) {
@@ -366,7 +366,7 @@ let mode = 'ride'; // 'ride' = pedalear, 'viewer' = visor de terreno
 $('btn-start').onclick = () => startSession('ride');
 $('btn-viewer').onclick = () => startSession('viewer');
 
-// Bici del ciclista: la de Ajustes, o automÃ¡tica segÃºn el tipo/nombre del GPX
+// Bici del ciclista: la de Ajustes, o automática según el tipo/nombre del GPX
 function bikeKind() {
   const t = $('set-bikeType')?.value || settings.bikeType;
   if (t === 'carretera' || t === 'montana') return t;
@@ -374,12 +374,12 @@ function bikeKind() {
   return /mountain|mtb|btt|monta|trail|enduro|xc\b|gravel|sender/i.test(txt) ? 'montana' : 'carretera';
 }
 let rideCam = 'rider';
-const CAM_LABEL = { rider: 'Personaje', chase: 'DetrÃ¡s alto', drone: 'PÃ¡jaro' };
-function setRideCam(c) { rideCam = c; scene.setCameraMode(c); $('btn-cam').textContent = 'ðŸŽ¥ ' + CAM_LABEL[c]; }
+const CAM_LABEL = { rider: 'Personaje', chase: 'Detrás alto', drone: 'Pájaro' };
+function setRideCam(c) { rideCam = c; scene.setCameraMode(c); $('btn-cam').textContent = '🎥 ' + CAM_LABEL[c]; }
 $('btn-cam').onclick = () => setRideCam({ rider: 'chase', chase: 'drone', drone: 'rider' }[rideCam]);
 
 // ---------- Paneles que se pueden minimizar y volver a ampliar ----------
-// Cada recuadro con data-min lleva un botÃ³n Â«â€“Â». Minimizado queda solo una pastilla Â«ï¼‹ NombreÂ» para ver el
+// Cada recuadro con data-min lleva un botón «–». Minimizado queda solo una pastilla «＋ Nombre» para ver el
 // terreno; al tocarla vuelve entero. Se recuerda en este navegador.
 const MIN_KEY = 'rodillo3d.minimized';
 const minState = JSON.parse(localStorage.getItem(MIN_KEY) || '{}');
@@ -387,7 +387,7 @@ const minBoxes = [...document.querySelectorAll('#hud [data-min]')];
 function setMin(box, on) {
   box.classList.toggle('is-min', on);
   const b = box.querySelector(':scope > .minbtn');
-  b.textContent = on ? 'ï¼‹ ' + box.dataset.min : 'â€“';
+  b.textContent = on ? '＋ ' + box.dataset.min : '–';
   b.title = on ? 'Ampliar ' + box.dataset.min : 'Minimizar ' + box.dataset.min;
   minState[box.dataset.min] = on;
   localStorage.setItem(MIN_KEY, JSON.stringify(minState));
@@ -415,9 +415,9 @@ const ro = new ResizeObserver(() => {
 ro.observe($('viewer-bar')); ro.observe(document.querySelector('#hud .hudtop')); ro.observe(document.querySelector('#hud .controls'));
 $('vw-panels').onclick = toggleAllPanels;
 
-// ---------- Pantalla tÃ¡ctil: la escena no se mueve al tocarla ----------
-// En mÃ³vil y tablet solo responden los botones (minimizar, ampliar, menÃº, salirâ€¦). Arrastrar, pellizcar
-// o tocar dos veces sobre el terreno no mueve la cÃ¡mara ni hace zoom en la pÃ¡gina.
+// ---------- Pantalla táctil: la escena no se mueve al tocarla ----------
+// En móvil y tablet solo responden los botones (minimizar, ampliar, menú, salir…). Arrastrar, pellizcar
+// o tocar dos veces sobre el terreno no mueve la cámara ni hace zoom en la página.
 const TOUCH = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
 if (TOUCH) {
   document.documentElement.classList.add('touch');
@@ -447,7 +447,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=44');
+      const { SceneCartoon } = await import('./cartoon.js?v=45');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
@@ -457,11 +457,11 @@ async function startSession(m) {
     scene.ready = true;
     const sceneMode = scene.mode;
     toast(
-      sceneMode === 'toon' ? 'GrÃ¡ficos cartoon generados con OpenStreetMap y el relieve real' :
-      sceneMode === 'google' ? `Terreno 3D fotorrealista de Google (vÃ­a ${scene.via})` :
+      sceneMode === 'toon' ? 'Gráficos cartoon generados con OpenStreetMap y el relieve real' :
+      sceneMode === 'google' ? `Terreno 3D fotorrealista de Google (vía ${scene.via})` :
       (scene.googleError ? `3D fotorrealista no disponible: ${scene.googleError}` : '') +
-      (sceneMode === 'terrain' ? 'Relieve 3D con satÃ©lite (pon tu token de Cesium ion en Ajustes para el 3D fotorrealista)' :
-      'Vista de satÃ©lite plana (sin relieve)'), 8000
+      (sceneMode === 'terrain' ? 'Relieve 3D con satélite (pon tu token de Cesium ion en Ajustes para el 3D fotorrealista)' :
+      'Vista de satélite plana (sin relieve)'), 8000
     );
   }
   $('hud').classList.toggle('viewer', mode === 'viewer');
@@ -554,7 +554,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-// Indicador: hasta dÃ³nde estÃ¡ preparado el terreno 3D por delante
+// Indicador: hasta dónde está preparado el terreno 3D por delante
 let lastAhead = 0;
 function showPlace() {
   const tag = $('place-tag');
@@ -592,7 +592,7 @@ function viewerFrame(now, dt) {
   else distance = viewer.target;
   const pos = sampleAt(route, distance);
   const ahead = sampleAt(route, Math.min(route.total, distance + 40));
-  const vis = dt > 0 ? Math.min(14, Math.abs(distance - before) / dt) : 0; // velocidad para la animaciÃ³n
+  const vis = dt > 0 ? Math.min(14, Math.abs(distance - before) / dt) : 0; // velocidad para la animación
   scene.update(pos, ahead.lat === pos.lat && ahead.lon === pos.lon ? sampleAt(route, distance - 40) : ahead,
     { dt, speed: vis, cadence: vis > 0.5 ? 60 + vis * 2 : 0 }, sampleAt(route, Math.min(route.total, distance + 6)));
   if (now - lastHud > 200) {
@@ -605,19 +605,19 @@ function viewerFrame(now, dt) {
   if (now - viewer.lastStatus > 500) {
     const st = scene.status();
     const el = $('vw-tiles');
-    el.textContent = `${st.label}: ${st.loaded ? 'cargado' : 'cargandoâ€¦'}${st.failed ? ` Â· ${st.failed} fallos` : ''}`;
+    el.textContent = `${st.label}: ${st.loaded ? 'cargado' : 'cargando…'}${st.failed ? ` · ${st.failed} fallos` : ''}`;
     el.className = 'vw-tiles ' + (st.failed ? 'bad' : st.loaded ? 'ok' : 'busy');
     viewer.lastStatus = now;
     if (scene.audit && scene.audit.length !== viewer.auditN) { viewer.auditN = scene.audit.length; renderAudit(); }
   }
 }
-// ---------- RevisiÃ³n automÃ¡tica (modo cartoon) ----------
+// ---------- Revisión automática (modo cartoon) ----------
 function startAudit() {
   const b = $('vw-audit');
   b.hidden = !(mode === 'viewer' && scene.auditAll);
   if (b.hidden) return;
-  b.textContent = 'RevisiÃ³n: revisandoâ€¦';
-  scene.auditAll((d, n) => { b.textContent = `RevisiÃ³n: ${Math.round((d / n) * 100)} %`; renderAudit(); })
+  b.textContent = 'Revisión: revisando…';
+  scene.auditAll((d, n) => { b.textContent = `Revisión: ${Math.round((d / n) * 100)} %`; renderAudit(); })
     .then(() => renderAudit());
   renderAudit();
 }
@@ -626,9 +626,9 @@ function renderAudit() {
   const items = scene.audit;
   const doubts = items.filter((a) => a.level === 'doubt').length, fixes = items.filter((a) => a.level === 'fix').length;
   const b = $('vw-audit');
-  if (scene.audited) b.textContent = doubts ? `RevisiÃ³n: ${doubts} dudas` : 'RevisiÃ³n: sin dudas';
+  if (scene.audited) b.textContent = doubts ? `Revisión: ${doubts} dudas` : 'Revisión: sin dudas';
   b.classList.toggle('warn', doubts > 0);
-  $('audit-sum').textContent = `${scene.audited ? 'Ruta completa revisada' : 'Revisando la rutaâ€¦'} Â· ${doubts} dudosos Â· ${fixes} corregidos Â· ${items.length - doubts - fixes} notas`;
+  $('audit-sum').textContent = `${scene.audited ? 'Ruta completa revisada' : 'Revisando la ruta…'} · ${doubts} dudosos · ${fixes} corregidos · ${items.length - doubts - fixes} notas`;
   if ($('audit-panel').hidden) return;
   const ol = $('audit-list');
   ol.innerHTML = '';
@@ -649,7 +649,7 @@ $('audit-close').onclick = () => { $('audit-panel').hidden = true; };
 function viewerJump(meters) {
   viewer.target = Math.max(0, Math.min(route.total, viewer.target + meters));
 }
-function updatePlayBtn() { $('vw-play').textContent = viewer.playing ? 'â¸ Pausa' : 'â–¶ Recorrer'; }
+function updatePlayBtn() { $('vw-play').textContent = viewer.playing ? '⏸ Pausa' : '▶ Recorrer'; }
 $('vw-start').onclick = () => { viewer.target = 0; };
 $('vw-back1k').onclick = () => viewerJump(-1000);
 $('vw-back').onclick = () => viewerJump(-100);
@@ -707,11 +707,11 @@ function finish(completed) {
     ['Velocidad media', `${(stats.avgSpeed * 3.6).toFixed(1)} km/h`],
     ['Potencia media', `${Math.round(stats.avgPower)} W`],
     ['Potencia normalizada', `${Math.round(stats.np)} W`],
-    ['Potencia mÃ¡xima', `${Math.round(stats.powerMax)} W`],
+    ['Potencia máxima', `${Math.round(stats.powerMax)} W`],
     ['IF / TSS', `${stats.intensity(ftp).toFixed(2)} / ${Math.round(stats.tss(ftp))}`],
     ['Cadencia media', `${Math.round(stats.avgCadence)} rpm`],
-    ['FC media / mÃ¡x.', stats.hrN ? `${Math.round(stats.avgHr)} / ${stats.hrMax} ppm` : 'â€“'],
-    ['CalorÃ­as', `${Math.round(stats.kcal)} kcal`],
+    ['FC media / máx.', stats.hrN ? `${Math.round(stats.avgHr)} / ${stats.hrMax} ppm` : '–'],
+    ['Calorías', `${Math.round(stats.kcal)} kcal`],
   ];
   if (mode === 'ride' && stats.elapsed >= 60) {
     const beaten = saveSession({
@@ -728,10 +728,10 @@ function finish(completed) {
     }
     if (beaten.length) {
       const N = { 5: '5 s', 60: '1 min', 300: '5 min', 1200: '20 min', 3600: '60 min' };
-      rows.push(['Nuevas mejores marcas', beaten.map((w) => `${N[w]}: ${Math.round(stats.best[w])} W`).join(' Â· ')]);
+      rows.push(['Nuevas mejores marcas', beaten.map((w) => `${N[w]}: ${Math.round(stats.best[w])} W`).join(' · ')]);
     }
   }
-  $('summary-title').textContent = completed ? 'Â¡Ruta completada!' : 'SesiÃ³n terminada';
+  $('summary-title').textContent = completed ? '¡Ruta completada!' : 'Sesión terminada';
   $('summary-table').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
   $('strava-up').textContent = '';
   $('btn-upload-strava').disabled = false;
@@ -739,7 +739,7 @@ function finish(completed) {
   scene.flyOverview(route);
 }
 $('btn-export').onclick = () => {
-  if (!stats.sec.length) return toast('No hay datos que exportar todavÃ­a');
+  if (!stats.sec.length) return toast('No hay datos que exportar todavía');
   const stamp = new Date(startTime).toISOString().slice(0, 16).replace(/[:T]/g, '-');
   download(`tenax-indoor-${stamp}.tcx`, buildTcx(stats.sec, { name: route.name, startTime }));
 };
@@ -756,10 +756,10 @@ $('btn-again').onclick = () => {
 function applyImport(r, st, extra = '') {
   const added = importSessions(r.sessions);
   const dup = r.sessions.length - added;
-  st.textContent = `AÃ±adidas ${added} salidas en bici` +
-    (dup ? ` Â· ${dup} ya estaban` : '') +
-    (r.skipped ? ` Â· ${r.skipped} no eran de bici o eran muy cortas` : '') +
-    (r.failed ? ` Â· ${r.failed} no se pudieron leer` : '') + '.' + extra;
+  st.textContent = `Añadidas ${added} salidas en bici` +
+    (dup ? ` · ${dup} ya estaban` : '') +
+    (r.skipped ? ` · ${r.skipped} no eran de bici o eran muy cortas` : '') +
+    (r.failed ? ` · ${r.failed} no se pudieron leer` : '') + '.' + extra;
   if (settings.autoFtp) {
     const est = estimateFtp();
     if (est > settings.ftp) { settings.ftp = est; localStorage.setItem('rodillo3d.settings', JSON.stringify(settings)); fillSettings(); }
@@ -772,11 +772,11 @@ $('act-files').onchange = async (e) => {
   e.target.value = '';
   if (!files.length) return;
   const st = $('act-status');
-  st.textContent = 'Leyendo archivosâ€¦';
+  st.textContent = 'Leyendo archivos…';
   try {
     const r = await readActivityFiles(files, {
       ftp: settings.ftp,
-      onProgress: (i, n) => { st.textContent = `Leyendo ${i} de ${n}â€¦`; },
+      onProgress: (i, n) => { st.textContent = `Leyendo ${i} de ${n}…`; },
     });
     applyImport(r, st);
   } catch (err) {
@@ -785,7 +785,7 @@ $('act-files').onchange = async (e) => {
   }
 };
 
-// ---------- Garmin Connect y Strava (a travÃ©s de tu puente en Cloudflare) ----------
+// ---------- Garmin Connect y Strava (a través de tu puente en Cloudflare) ----------
 const bridge = new Bridge(settings);
 function renderConnections() {
   const ok = bridge.configured;
@@ -801,10 +801,10 @@ $('set-workerKey').addEventListener('change', renderConnections);
 $('btn-bridge-test').onclick = async () => {
   readSettings();
   const st = $('bridge-status');
-  st.textContent = 'Probandoâ€¦';
+  st.textContent = 'Probando…';
   try {
     const p = await bridge.ping();
-    st.textContent = `Puente conectado Â· Garmin: ${p.garmin ? 'listo' : 'falta la clave'} Â· Strava: ${p.strava ? 'listo' : 'faltan los datos de la app'}`;
+    st.textContent = `Puente conectado · Garmin: ${p.garmin ? 'listo' : 'falta la clave'} · Strava: ${p.strava ? 'listo' : 'faltan los datos de la app'}`;
   } catch (e) { st.textContent = 'No responde: ' + e.message; }
   renderConnections();
 };
@@ -823,22 +823,22 @@ $('btn-garmin').onclick = async () => {
   const btn = $('btn-garmin');
   btn.disabled = true;
   try {
-    st.textContent = 'Buscando tus salidas en Garmin Connectâ€¦';
+    st.textContent = 'Buscando tus salidas en Garmin Connect…';
     const known = new Set(history().map((x) => Math.round(x.date / 120000)));
-    const rides = await bridge.garminRides({ known, onPage: (n) => { st.textContent = `Revisando ${n} actividades de Garminâ€¦`; } });
+    const rides = await bridge.garminRides({ known, onPage: (n) => { st.textContent = `Revisando ${n} actividades de Garmin…`; } });
     const files = [];
     for (let i = 0; i < rides.length; i++) {
-      st.textContent = `Descargando salida ${i + 1} de ${rides.length}â€¦`;
+      st.textContent = `Descargando salida ${i + 1} de ${rides.length}…`;
       try { files.push(await bridge.garminFile(rides[i].id)); } catch (e) { console.warn('Garmin', rides[i].id, e); }
       await new Promise((r) => setTimeout(r, 650)); // Garmin admite unas 100 peticiones por minuto
     }
-    const r = await readActivityFiles(files, { ftp: settings.ftp, onProgress: (i, n) => { st.textContent = `Leyendo ${i} de ${n}â€¦`; } });
+    const r = await readActivityFiles(files, { ftp: settings.ftp, onProgress: (i, n) => { st.textContent = `Leyendo ${i} de ${n}…`; } });
     let extra = '';
     try {
       const hr = await bridge.garminHrMax();
-      if (hr && !settings.hrMax) { settings.hrMax = hr; localStorage.setItem('rodillo3d.settings', JSON.stringify(settings)); fillSettings(); extra += ` FC mÃ¡xima de Garmin: ${hr}.`; }
+      if (hr && !settings.hrMax) { settings.hrMax = hr; localStorage.setItem('rodillo3d.settings', JSON.stringify(settings)); fillSettings(); extra += ` FC máxima de Garmin: ${hr}.`; }
       const vo2 = await bridge.garminVo2();
-      if (vo2) extra += ` VO2 mÃ¡x${vo2.cycling ? ' en bici' : ''}: ${vo2.value}.`;
+      if (vo2) extra += ` VO2 máx${vo2.cycling ? ' en bici' : ''}: ${vo2.value}.`;
     } catch (e) { console.warn(e); }
     if (!rides.length) st.textContent = 'No hay salidas nuevas en Garmin.' + extra;
     else applyImport(r, st, extra);
@@ -851,10 +851,10 @@ $('btn-upload-strava').onclick = async () => {
   const btn = $('btn-upload-strava');
   btn.disabled = true;
   const st = $('strava-up');
-  st.textContent = 'Subiendo a Stravaâ€¦';
+  st.textContent = 'Subiendo a Strava…';
   try {
     const id = await bridge.stravaUpload(buildTcx(stats.sec, { name: route.name, startTime }), {
-      name: `TENAX Indoor Â· ${route.name}`,
+      name: `TENAX Indoor · ${route.name}`,
       description: 'Entrenamiento en rodillo con TENAX Indoor',
       externalId: 'tenax-' + startTime,
       onStatus: (t) => { st.textContent = t; },
