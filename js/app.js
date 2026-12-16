@@ -1,20 +1,20 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=90';
-import { BikePhysics } from './physics.js?v=90';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=90';
-import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=90';
-import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=90';
-import { readActivityFiles } from './activity.js?v=90';
-import { Scene3D } from './scene.js?v=90';
-import { Hud, toast } from './hud.js?v=90';
-import { buildTcx, download } from './tcx.js?v=90';
-import { Bridge } from './connect.js?v=90';
-import { PlaceNamer } from './places.js?v=90';
-import { ViewerSim } from './viewsim.js?v=90';
-import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer } from './workouts.js?v=90';
-import { TrainerDiag } from './diag.js?v=90';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=91';
+import { BikePhysics } from './physics.js?v=91';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=91';
+import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=91';
+import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=91';
+import { readActivityFiles } from './activity.js?v=91';
+import { Scene3D } from './scene.js?v=91';
+import { Hud, toast } from './hud.js?v=91';
+import { buildTcx, download } from './tcx.js?v=91';
+import { Bridge } from './connect.js?v=91';
+import { PlaceNamer } from './places.js?v=91';
+import { ViewerSim } from './viewsim.js?v=91';
+import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer } from './workouts.js?v=91';
+import { TrainerDiag } from './diag.js?v=91';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=90';
+import { MiniEarth } from './minimap3d.js?v=91';
 import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState } from './shop.js?v=91';
 const mini = new MiniEarth('minimap3d');
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
@@ -213,10 +213,10 @@ async function pickRoute(key) {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
     setRouteStatus('Cargando ruta…');
-    const r = await fetch(x.file + '?v=90');
+    const r = await fetch(x.file + '?v=91');
     await loadText(await r.text(), x.label, x.label);
     // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=90';
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=91';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;

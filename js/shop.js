@@ -1,5 +1,5 @@
 // Tienda: puntos TENAX, compras y lo equipado (todo en este dispositivo), y su pantalla con vista previa 3D.
-import { history } from './store.js?v=90';
+import { history } from './store.js?v=91';
 import { BRANDS } from './shop-brands.js?v=91';
 import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS } from './shop-data.js?v=91';
 
@@ -131,7 +131,7 @@ export function stopShopPreview() { preview?.stop(); }
 async function makePreview(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=90');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=91');
   const { applyKit } = await import('./kit.js?v=91');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
