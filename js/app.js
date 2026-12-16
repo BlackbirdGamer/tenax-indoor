@@ -1,13 +1,13 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=6';
-import { BikePhysics } from './physics.js?v=6';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=6';
-import { SessionStats, fmtTime } from './metrics.js?v=6';
-import { Scene3D } from './scene.js?v=6';
-import { Hud, toast } from './hud.js?v=6';
-import { buildTcx, download } from './tcx.js?v=6';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=7';
+import { BikePhysics } from './physics.js?v=7';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=7';
+import { SessionStats, fmtTime } from './metrics.js?v=7';
+import { Scene3D } from './scene.js?v=7';
+import { Hud, toast } from './hud.js?v=7';
+import { buildTcx, download } from './tcx.js?v=7';
 
-const APP_VERSION = 'v0.1.6';
+const APP_VERSION = 'v0.1.7';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025 (101 km)' },
@@ -99,6 +99,10 @@ function devStatus() {
   $('sim-box').hidden = trainer.connected;
   $('dev-trainer').classList.toggle('ok', trainer.connected);
   $('dev-hr').classList.toggle('ok', hrm.connected);
+  $('btn-trainer').textContent = trainer.connected ? 'Desconectar rodillo' : 'Conectar rodillo';
+  $('btn-hr').textContent = hrm.connected ? 'Desconectar pulso' : 'Conectar pulso / reloj';
+  $('dev-trainer').title = trainer.connected ? 'Desconectar rodillo' : 'Conectar rodillo';
+  $('dev-hr').title = hrm.connected ? 'Desconectar pulso' : 'Conectar pulso';
 }
 // Explica el error al usuario (el selector de Bluetooth se abre sin esperas previas para no perder el gesto del clic)
 const cancelled = (e) => e?.name === 'NotFoundError' && /cancel/i.test(e?.message || '');
@@ -126,10 +130,19 @@ async function connectHr(showAll = false) {
 }
 $('hr-all').onclick = (e) => { e.preventDefault(); connectHr(true); };
 $('trainer-all').onclick = (e) => { e.preventDefault(); connectTrainer(true); };
-$('btn-trainer').onclick = () => connectTrainer(false);
-$('btn-hr').onclick = () => connectHr(false);
-$('dev-trainer').onclick = () => (trainer.connected ? null : connectTrainer(false));
-$('dev-hr').onclick = () => (hrm.connected ? null : connectHr(false));
+// El mismo botón conecta o desconecta
+function toggleTrainer() {
+  if (trainer.connected) { trainer.disconnect(); live.power = 0; live.cadence = 0; log('Rodillo: desconectado por el usuario'); toast('Rodillo desconectado'); setTimeout(devStatus, 300); }
+  else connectTrainer(false);
+}
+function toggleHr() {
+  if (hrm.connected) { hrm.disconnect(); live.hr = 0; log('Pulso: desconectado por el usuario'); toast('Pulso desconectado'); setTimeout(devStatus, 300); }
+  else connectHr(false);
+}
+$('btn-trainer').onclick = toggleTrainer;
+$('btn-hr').onclick = toggleHr;
+$('dev-trainer').onclick = toggleTrainer;
+$('dev-hr').onclick = toggleHr;
 
 // Registro Bluetooth visible (para diagnosticar en iPad sin consola)
 const logBox = $('ble-log');
@@ -152,10 +165,10 @@ trainer.addEventListener('data', (e) => {
   if (d.cadence !== undefined) live.cadence = d.cadence;
   if (d.hr && !hrm.connected) { live.hr = d.hr; live.tHr = performance.now(); }
 });
-trainer.addEventListener('disconnected', () => { toast('Rodillo desconectado, reintentando…'); devStatus(); });
+trainer.addEventListener('disconnected', () => { if (!trainer.userClosed) toast('Rodillo desconectado, reintentando…'); devStatus(); });
 trainer.addEventListener('connected', devStatus);
 hrm.addEventListener('data', (e) => { live.hr = e.detail.hr; live.tHr = performance.now(); });
-hrm.addEventListener('disconnected', () => { toast('Pulso desconectado, reintentando…'); devStatus(); });
+hrm.addEventListener('disconnected', () => { if (!hrm.userClosed) toast('Pulso desconectado, reintentando…'); devStatus(); });
 hrm.addEventListener('connected', devStatus);
 
 // ---------- Simulación ----------

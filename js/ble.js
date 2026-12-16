@@ -65,6 +65,8 @@ async function writeChar(ch, bytes) {
 // Reconexión automática: hasta 5 intentos tras una desconexión no pedida
 function autoReconnect(dev, who, setup) {
   dev.userClosed = false;
+  if (dev.device._rodilloAuto) return; // ya escuchando (mismo dispositivo elegido otra vez)
+  dev.device._rodilloAuto = true;
   dev.device.addEventListener('gattserverdisconnected', async () => {
     dev.dispatchEvent(new Event('disconnected'));
     if (dev.userClosed) return;
