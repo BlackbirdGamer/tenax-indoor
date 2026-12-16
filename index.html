@@ -7,7 +7,7 @@
   <title>Rodillo 3D</title>
   <script src="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Cesium.js"></script>
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
-  <link href="css/style.css?v=7" rel="stylesheet" />
+  <link href="css/style.css?v=8" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -58,6 +58,7 @@
       </details>
 
       <button id="btn-start" class="primary" disabled>Empezar a pedalear</button>
+      <button id="btn-viewer" class="secondary-wide">Ver el terreno del recorrido (sin pedalear)</button>
     </div>
   </section>
 
@@ -117,6 +118,36 @@
       <canvas id="profile"></canvas>
     </div>
 
+    <div id="viewer-bar" class="viewer-bar box" hidden>
+      <div class="vw-info">
+        <b>VISOR</b>
+        <span id="vw-km">0 km</span>
+        <span>Alt. <b id="vw-ele">0 m</b></span>
+        <span>Pend. <b id="vw-grade">0 %</b></span>
+        <span id="vw-tiles" class="vw-tiles busy">Terreno: cargando…</span>
+      </div>
+      <div class="vw-btns">
+        <button id="vw-start" title="Ir al inicio">⏮</button>
+        <button id="vw-back1k" title="Atrás 1 km">−1 km</button>
+        <button id="vw-back" title="Atrás 100 m">−100 m</button>
+        <button id="vw-play" class="primary">▶ Recorrer</button>
+        <button id="vw-fwd" title="Adelante 100 m">+100 m</button>
+        <button id="vw-fwd1k" title="Adelante 1 km">+1 km</button>
+        <select id="vw-speed" title="Velocidad del recorrido">
+          <option value="15">Lento</option>
+          <option value="60" selected>Normal</option>
+          <option value="200">Rápido</option>
+          <option value="600">Muy rápido</option>
+        </select>
+        <select id="vw-cam" title="Cámara">
+          <option value="chase">Cámara: detrás</option>
+          <option value="drone">Cámara: dron</option>
+          <option value="free">Cámara: libre</option>
+        </select>
+        <button id="vw-exit" class="danger">Salir</button>
+      </div>
+    </div>
+
     <div class="controls">
       <div id="sim-box" class="sim">
         <span>Simulación</span>
@@ -146,6 +177,6 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=7"></script>
+  <script type="module" src="js/app.js?v=8"></script>
 </body>
 </html>

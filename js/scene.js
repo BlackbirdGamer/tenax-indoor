@@ -11,6 +11,27 @@ export class Scene3D {
     this.camRange = 60;
     this.camPitch = -14;
     this.mode = 'none';
+    this.camMode = 'chase';
+    this.failed = 0;
+  }
+
+  // chase = detrás del ciclista, drone = alto y lejos, free = cámara libre con el ratón o el dedo
+  setCameraMode(m) {
+    this.camMode = m;
+    if (m === 'chase') { this.camRange = 60; this.camPitch = -14; }
+    if (m === 'drone') { this.camRange = 450; this.camPitch = -38; }
+    if (m === 'free' && this.viewer) {
+      // Suelta la cámara en su posición actual para moverla libremente
+      const cam = this.viewer.camera;
+      const pos = cam.positionWC.clone(), dir = cam.directionWC.clone(), up = cam.upWC.clone();
+      cam.lookAtTransform(Cesium.Matrix4.IDENTITY);
+      cam.setView({ destination: pos, orientation: { direction: dir, up } });
+    }
+  }
+
+  status() {
+    if (this.mode === 'google') return { label: 'Terreno 3D Google', loaded: !!this.tileset?.tilesLoaded, failed: this.failed };
+    return { label: this.mode === 'terrain' ? 'Relieve + satélite' : 'Satélite', loaded: !!this.viewer?.scene.globe.tilesLoaded, failed: this.failed };
   }
 
   async init({ googleKey, ionToken }) {
@@ -36,6 +57,7 @@ export class Scene3D {
           { maximumScreenSpaceError: 8, showCreditsOnScreen: true }
         );
         v.scene.primitives.add(this.tileset);
+        this.tileset.tileFailed.addEventListener((e) => { this.failed++; console.warn('Tesela 3D fallida', e?.url, e?.message); });
         v.scene.globe.show = false;
         this.mode = 'google';
         ok = true;
@@ -45,15 +67,17 @@ export class Scene3D {
     }
     if (!ok) {
       // Relieve + satélite (Esri World Imagery, sin clave)
-      v.imageryLayers.addImageryProvider(
+      const imagery = v.imageryLayers.addImageryProvider(
         new Cesium.UrlTemplateImageryProvider({
           url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
           maximumLevel: 19,
           credit: 'Imágenes: Esri, Maxar, Earthstar Geographics',
         })
       );
+      imagery.imageryProvider?.errorEvent?.addEventListener(() => this.failed++);
       try {
         v.terrainProvider = await Cesium.createWorldTerrainAsync();
+        v.terrainProvider.errorEvent?.addEventListener(() => this.failed++);
         this.mode = 'terrain';
       } catch (e) {
         console.warn('Sin relieve 3D (falta token de Cesium ion)', e);
@@ -130,6 +154,7 @@ export class Scene3D {
     while (d > Math.PI) d -= 2 * Math.PI;
     while (d < -Math.PI) d += 2 * Math.PI;
     this.heading += d * 0.04;
+    if (this.camMode === 'free') return; // el usuario mueve la cámara
 
     this.viewer.camera.lookAt(
       this.riderPos,

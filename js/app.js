@@ -1,13 +1,13 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=7';
-import { BikePhysics } from './physics.js?v=7';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=7';
-import { SessionStats, fmtTime } from './metrics.js?v=7';
-import { Scene3D } from './scene.js?v=7';
-import { Hud, toast } from './hud.js?v=7';
-import { buildTcx, download } from './tcx.js?v=7';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=8';
+import { BikePhysics } from './physics.js?v=8';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=8';
+import { SessionStats, fmtTime } from './metrics.js?v=8';
+import { Scene3D } from './scene.js?v=8';
+import { Hud, toast } from './hud.js?v=8';
+import { buildTcx, download } from './tcx.js?v=8';
 
-const APP_VERSION = 'v0.1.7';
+const APP_VERSION = 'v0.2.0';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025 (101 km)' },
@@ -180,21 +180,32 @@ function nudgeSim(dw) {
 }
 
 // ---------- Inicio ----------
-$('btn-start').onclick = async () => {
+let mode = 'ride'; // 'ride' = pedalear, 'viewer' = visor de terreno
+$('btn-start').onclick = () => startSession('ride');
+$('btn-viewer').onclick = () => startSession('viewer');
+
+async function startSession(m) {
+  if (!route) return;
+  mode = m;
   readSettings();
   physics.riderKg = settings.riderKg;
   physics.bikeKg = settings.bikeKg;
   $('setup').hidden = true;
   $('hud').hidden = false;
   if (!sceneReady) {
-    const mode = await scene.init({ googleKey: settings.googleKey, ionToken: settings.ionToken });
+    await scene.init({ googleKey: settings.googleKey, ionToken: settings.ionToken });
     sceneReady = true;
+    const sceneMode = scene.mode;
     toast(
-      mode === 'google' ? 'Terreno 3D fotorrealista de Google' :
-      mode === 'terrain' ? 'Relieve 3D con satélite (añade tu clave de Google para el 3D fotorrealista)' :
+      sceneMode === 'google' ? 'Terreno 3D fotorrealista de Google' :
+      sceneMode === 'terrain' ? 'Relieve 3D con satélite (añade tu clave de Google para el 3D fotorrealista)' :
       'Vista de satélite plana (sin relieve)', 5000
     );
   }
+  $('hud').classList.toggle('viewer', mode === 'viewer');
+  $('viewer-bar').hidden = mode !== 'viewer';
+  scene.setCameraMode('chase');
+  viewer.target = 0; viewer.playing = false; updatePlayBtn();
   scene.setRoute(route);
   hud.setRoute(route);
   distance = 0; physics.v = 0; stats.reset();
@@ -205,7 +216,7 @@ $('btn-start').onclick = async () => {
   requestWakeLock();
   lastFrame = performance.now();
   requestAnimationFrame(frame);
-};
+}
 
 async function requestWakeLock() {
   try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* opcional */ }
@@ -219,6 +230,7 @@ function frame(now) {
   if (!running) return;
   const dt = Math.min(0.25, (now - lastFrame) / 1000);
   lastFrame = now;
+  if (mode === 'viewer') { viewerFrame(now, dt); requestAnimationFrame(frame); return; }
 
   const usingTrainer = trainer.connected;
   const power = usingTrainer ? (now - live.tPower < 3000 ? live.power : 0) : simWatts;
@@ -263,6 +275,54 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// ---------- Visor de terreno (sin pedalear) ----------
+const viewer = { target: 0, playing: false, speed: 60, lastStatus: 0 };
+function viewerFrame(now, dt) {
+  if (viewer.playing) {
+    viewer.target = Math.min(route.total, viewer.target + viewer.speed * dt);
+    if (viewer.target >= route.total) { viewer.playing = false; updatePlayBtn(); }
+  }
+  const diff = viewer.target - distance;
+  if (Math.abs(diff) > 0.05) distance += diff * Math.min(1, dt * (viewer.playing ? 8 : 3));
+  else distance = viewer.target;
+  const pos = sampleAt(route, distance);
+  const ahead = sampleAt(route, Math.min(route.total, distance + 40));
+  scene.update(pos, ahead.lat === pos.lat && ahead.lon === pos.lon ? sampleAt(route, distance - 40) : ahead);
+  if (now - lastHud > 200) {
+    hud.updateTrack(distance, pos.grade);
+    $('vw-km').textContent = `${(distance / 1000).toFixed(2)} / ${(route.total / 1000).toFixed(1)} km`;
+    $('vw-ele').textContent = `${Math.round(pos.ele)} m`;
+    $('vw-grade').textContent = `${pos.grade.toFixed(1)} %`;
+    lastHud = now;
+  }
+  if (now - viewer.lastStatus > 500) {
+    const st = scene.status();
+    const el = $('vw-tiles');
+    el.textContent = `${st.label}: ${st.loaded ? 'cargado' : 'cargando…'}${st.failed ? ` · ${st.failed} fallos` : ''}`;
+    el.className = 'vw-tiles ' + (st.failed ? 'bad' : st.loaded ? 'ok' : 'busy');
+    viewer.lastStatus = now;
+  }
+}
+function viewerJump(meters) {
+  viewer.target = Math.max(0, Math.min(route.total, viewer.target + meters));
+}
+function updatePlayBtn() { $('vw-play').textContent = viewer.playing ? '⏸ Pausa' : '▶ Recorrer'; }
+$('vw-start').onclick = () => { viewer.target = 0; };
+$('vw-back1k').onclick = () => viewerJump(-1000);
+$('vw-back').onclick = () => viewerJump(-100);
+$('vw-fwd').onclick = () => viewerJump(100);
+$('vw-fwd1k').onclick = () => viewerJump(1000);
+$('vw-play').onclick = () => { viewer.playing = !viewer.playing; if (viewer.target >= route.total) viewer.target = 0; updatePlayBtn(); };
+$('vw-speed').onchange = (e) => { viewer.speed = Number(e.target.value); };
+$('vw-cam').onchange = (e) => scene.setCameraMode(e.target.value);
+$('vw-exit').onclick = () => { running = false; viewer.playing = false; $('hud').hidden = true; $('setup').hidden = false; };
+// Clic en el perfil inferior: saltar a ese punto (en el visor)
+$('profile').addEventListener('click', (e) => {
+  if (mode !== 'viewer' || !route) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  viewer.target = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * route.total;
+});
+
 // ---------- Controles ----------
 $('btn-pause').onclick = togglePause;
 function togglePause() {
@@ -277,7 +337,15 @@ $('btn-zoom-out').onclick = () => scene.zoom(1);
 $('btn-tilt-up').onclick = () => scene.tilt(-5);
 $('btn-tilt-down').onclick = () => scene.tilt(5);
 document.addEventListener('keydown', (e) => {
-  if (!running || e.target.tagName === 'INPUT') return;
+  if (!running || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (mode === 'viewer') {
+    if (e.key === 'ArrowRight') viewerJump(e.shiftKey ? 1000 : 100);
+    else if (e.key === 'ArrowLeft') viewerJump(e.shiftKey ? -1000 : -100);
+    else if (e.key === ' ') { e.preventDefault(); $('vw-play').click(); }
+    else if (e.key === '+' || e.key === '=') scene.zoom(-1);
+    else if (e.key === '-') scene.zoom(1);
+    return;
+  }
   if (e.key === 'ArrowUp') nudgeSim(10);
   else if (e.key === 'ArrowDown') nudgeSim(-10);
   else if (e.key === '+' || e.key === '=') scene.zoom(-1);

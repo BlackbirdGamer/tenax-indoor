@@ -118,6 +118,24 @@ input, select {
 }
 #toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 
+/* Visor de terreno */
+.card .secondary-wide { width: 100%; padding: 12px; margin-top: 8px; }
+#hud.viewer .panel.center, #hud.viewer .tiles, #hud.viewer #sim-box,
+#hud.viewer #btn-pause, #hud.viewer #btn-end { display: none; }
+#hud.viewer #profile { cursor: pointer; }
+#hud.viewer .bottom { bottom: 150px; }
+.viewer-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 72px; z-index: 6; padding: 8px 10px; width: min(860px, calc(100vw - 20px)); }
+.viewer-bar[hidden] { display: none; }
+.vw-info { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.vw-info b { color: var(--txt); }
+.vw-tiles { margin-left: auto; padding: 2px 8px; border-radius: 6px; font-size: 12px; }
+.vw-tiles.ok { background: rgba(46, 160, 90, .25); color: #7be3a0; }
+.vw-tiles.busy { background: rgba(240, 190, 60, .2); color: #ffd57a; }
+.vw-tiles.bad { background: rgba(230, 70, 60, .25); color: #ff9a8f; }
+.vw-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.vw-btns button, .vw-btns select { padding: 7px 10px; width: auto; }
+.vw-btns .primary { min-width: 120px; }
+
 /* Tablet y móvil */
 @media (max-width: 900px) {
   .panel.left { width: 150px; }

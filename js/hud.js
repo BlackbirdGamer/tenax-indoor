@@ -1,6 +1,6 @@
 // HUD: valores en pantalla, minimapa, perfil de los próximos 2 km y perfil completo.
-import { gradeColor } from './gpx.js?v=7';
-import { powerZone, fmtTime } from './metrics.js?v=7';
+import { gradeColor } from './gpx.js?v=8';
+import { powerZone, fmtTime } from './metrics.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (x, d = 0) => (Number.isFinite(x) ? x.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–');
@@ -58,9 +58,13 @@ export class Hud {
     $('v-hr').textContent = hr > 0 ? fmt(hr) : '–';
     $('v-cad').textContent = cadence > 0 ? fmt(cadence) : '–';
     $('v-kcal').textContent = fmt(stats.kcal);
+    this.updateTrack(distance, grade);
+  }
+
+  // Perfil, minimapa, pendiente y subidas (lo comparten el modo pedalear y el visor)
+  updateTrack(distance, grade) {
     $('v-grade').textContent = fmt(grade, 1);
     $('grade-tile').style.borderColor = gradeColor(grade);
-
     this._climbInfo(distance);
     this._drawLookahead(distance);
     this._drawFull(distance);
