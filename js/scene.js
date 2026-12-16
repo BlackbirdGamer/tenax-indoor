@@ -1,6 +1,6 @@
 // Vista 3D con CesiumJS: Google Photorealistic 3D Tiles (si hay clave) o relieve + satélite.
 /* global Cesium */
-import { Rider } from './rider.js?v=10';
+import { Rider } from './rider.js?v=11';
 
 export class Scene3D {
   constructor(containerId) {
@@ -21,7 +21,7 @@ export class Scene3D {
   // free = cámara libre con el ratón o el dedo
   setCameraMode(m) {
     this.camMode = m;
-    if (m === 'rider') { this.camRange = 5.6; this.camPitch = -11; }
+    if (m === 'rider') { this.camRange = 5.6; this.camPitch = -9; }
     if (this.rider) this.rider.point.show = m === 'drone' || m === 'chase' || m === 'free';
     if (m === 'chase') { this.camRange = 60; this.camPitch = -14; }
     if (m === 'drone') { this.camRange = 450; this.camPitch = -38; }
@@ -148,6 +148,9 @@ export class Scene3D {
     this.bikeHeading = null;
     this.camHeading = null;
     this.camLift = 0;
+    this.effRange = null;
+    this.effPitch = null;
+    this.sinceValid = 0;
     this.heightOffset = null;
     this.groundPos = new Cesium.Cartesian3();
   }
@@ -173,14 +176,21 @@ export class Scene3D {
     const dt = anim?.dt ?? 1 / 30;
     const k = (tau) => 1 - Math.exp(-Math.max(dt, 1 / 120) / tau);
     let h = this._groundHeight(pos.lat, pos.lon);
+    // La malla de Google da alturas sobre el elipsoide: difieren de la altitud del GPX en el geoide
+    // (entre -110 y +90 m en todo el mundo). Lo que quede fuera es una lectura errónea (teselas
+    // aún sin cargar) y se descarta.
+    if (h != null && this.mode === 'google' && (h - pos.ele < -120 || h - pos.ele > 110)) h = undefined;
+    if (this.mode === 'google') this.sinceValid = h != null ? 0 : (this.sinceValid || 0) + dt;
     let ground;
-    if (h !== undefined) {
+    if (h != null) {
       const off = h - pos.ele;
       const prev = this.heightOffset;
-      // Con la malla de Google, un salto grande suele ser un árbol, coche o tejado: se ignora
-      const outlier = this.mode === 'google' && prev !== null && Math.abs(off - prev) > 4;
-      if (!outlier) this.heightOffset = prev === null ? off : prev + (off - prev) * k(0.25);
-      ground = outlier ? pos.ele + prev : (this.mode === 'google' ? pos.ele + this.heightOffset : h);
+      // Con la malla de Google, un salto hacia arriba suele ser un árbol, coche o tejado: se ignora
+      // un rato; si se mantiene, se acepta (era el suelo de verdad).
+      let outlier = this.mode === 'google' && prev !== null && off - prev > 4;
+      if (outlier) { this.spikes = (this.spikes || 0) + 1; if (this.spikes > 45) outlier = false; } else this.spikes = 0;
+      if (!outlier) this.heightOffset = prev === null ? off : prev + (off - prev) * k(this.mode === 'google' ? 0.3 : 0.15);
+      ground = this.mode === 'google' ? pos.ele + this.heightOffset : h;
     } else {
       ground = pos.ele + (this.heightOffset ?? (this.mode === 'flat' ? -pos.ele : 50));
     }
@@ -211,9 +221,18 @@ export class Scene3D {
     if (this.camHeading == null) this.camHeading = this.bikeHeading;
     this.camHeading += wrap(this.bikeHeading - this.camHeading) * k(0.5);
     const camH = this.camMode === 'rider' ? this.camHeading : this.heading;
+    // Con el 3D de Google, las teselas de detalle solo se cargan bien vistas desde algo de altura:
+    // mientras no haya suelo fiable bajo el ciclista (al empezar o tras un salto), la cámara sube y
+    // luego baja suavemente a su sitio.
+    const needHigh = this.mode === 'google' && this.camMode !== 'drone' &&
+      (this.heightOffset === null || this.sinceValid > 1.5);
+    const tR = needHigh ? Math.max(this.camRange, 300) : this.camRange;
+    const tP = needHigh ? Math.min(this.camPitch, -35) : this.camPitch;
+    this.effRange = this.effRange == null ? tR : Math.exp(Math.log(this.effRange) + (Math.log(tR) - Math.log(this.effRange)) * k(0.7));
+    this.effPitch = this.effPitch == null ? tP : this.effPitch + (tP - this.effPitch) * k(0.7);
     const look = (extra) => cam.lookAt(
       this.riderPos,
-      new Cesium.HeadingPitchRange(camH, Cesium.Math.toRadians(this.camPitch - extra), this.camRange)
+      new Cesium.HeadingPitchRange(camH, Cesium.Math.toRadians(this.effPitch - extra), this.effRange)
     );
     look(this.camLift || 0);
     // Que la cámara no se meta bajo el terreno (cuestas, taludes): se eleva lo justo
@@ -223,7 +242,7 @@ export class Scene3D {
         ? this.viewer.scene.sampleHeight(cc, [this.rider, this.routeEntity, ro?.model].filter(Boolean))
         : this.viewer.scene.globe.getHeight(cc);
       let lift = this.camLift || 0;
-      if (gh !== undefined && cc.height < gh + 0.9) lift = Math.min(60, lift + 4);
+      if (gh != null && cc.height < gh + 0.9 && cc.height > gh - 15) lift = Math.min(20, lift + 2);
       else lift = Math.max(0, lift - 20 * dt);
       if (lift !== this.camLift) { this.camLift = lift; look(lift); }
     }
