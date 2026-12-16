@@ -1,12 +1,13 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=3';
-import { BikePhysics } from './physics.js?v=3';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText } from './ble.js?v=3';
-import { SessionStats, fmtTime } from './metrics.js?v=3';
-import { Scene3D } from './scene.js?v=3';
-import { Hud, toast } from './hud.js?v=3';
-import { buildTcx, download } from './tcx.js?v=3';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=4';
+import { BikePhysics } from './physics.js?v=4';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=4';
+import { SessionStats, fmtTime } from './metrics.js?v=4';
+import { Scene3D } from './scene.js?v=4';
+import { Hud, toast } from './hud.js?v=4';
+import { buildTcx, download } from './tcx.js?v=4';
 
+const APP_VERSION = 'v0.1.4';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025 (101 km)' },
@@ -100,18 +101,18 @@ function devStatus() {
   $('dev-hr').classList.toggle('ok', hrm.connected);
 }
 // Explica el error al usuario (el selector de Bluetooth se abre sin esperas previas para no perder el gesto del clic)
-const cancelled = (e) => e.name === 'NotFoundError' && /cancel/i.test(e.message);
+const cancelled = (e) => e?.name === 'NotFoundError' && /cancel/i.test(e?.message || '');
 async function bleError(what, e) {
-  log(`${what}: ERROR · ${e.name}: ${e.message}`);
+  log(`${what}: ERROR · ${errText(e)}`);
   if (cancelled(e)) return;
   try {
     if (navigator.bluetooth.getAvailability && !(await navigator.bluetooth.getAvailability())) {
       return toast('Este equipo no tiene Bluetooth o está apagado. Actívalo y vuelve a intentarlo.', 8000);
     }
   } catch { /* nada */ }
-  if (e.name === 'NotFoundError') toast(`No se encontró ningún ${what}. ¿Está encendido, cerca y sin conectar a otra app?`, 7000);
-  else if (e.name === 'SecurityError') toast('El navegador ha bloqueado el Bluetooth. Abre la app en Chrome o Edge (o Bluefy en iPad).', 7000);
-  else toast(`No se pudo conectar el ${what}: ${e.message || e.name}. Mira «Registro Bluetooth» abajo.`, 8000);
+  if (e?.name === 'NotFoundError') toast(`No se encontró ningún ${what}. ¿Está encendido, cerca y sin conectar a otra app?`, 7000);
+  else if (e?.name === 'SecurityError') toast('El navegador ha bloqueado el Bluetooth. Abre la app en Chrome o Edge (o Bluefy en iPad).', 7000);
+  else toast(`No se pudo conectar el ${what}: ${errText(e)}. Mira «Registro Bluetooth» abajo.`, 8000);
 }
 async function connectTrainer(showAll = false) {
   try { await trainer.connect(showAll); toast(`Rodillo conectado: ${trainer.name}`); }
@@ -138,7 +139,7 @@ $('btn-copy-log').onclick = async (e) => {
   try { await navigator.clipboard.writeText(logText()); toast('Registro copiado'); }
   catch { toast('No se pudo copiar: haz una captura de pantalla'); }
 };
-log(`Navegador: ${navigator.userAgent}`);
+log(`Rodillo 3D ${APP_VERSION} · ${navigator.userAgent}`);
 log(`Bluetooth web: ${bleSupported() ? 'disponible' : 'NO disponible'}`);
 trainer.addEventListener('data', (e) => {
   const d = e.detail;
@@ -301,5 +302,6 @@ $('btn-again').onclick = () => {
   try { wakeLock?.release(); } catch { /* nada */ }
 };
 
+$('app-version').textContent = APP_VERSION;
 loadSample(0);
 devStatus();

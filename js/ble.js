@@ -24,7 +24,16 @@ export function log(msg) {
   bleLog.dispatchEvent(new CustomEvent('line', { detail: line }));
 }
 export const logText = () => lines.join('\n');
-const errText = (e) => `${e?.name || 'Error'}: ${e?.message || e}`;
+// Bluefy (iPad) a veces lanza cadenas u objetos sin name/message
+export function errText(e) {
+  if (e == null) return 'error desconocido';
+  if (typeof e === 'string') return e;
+  const name = e.name || e.constructor?.name || 'Error';
+  let msg = e.message;
+  if (!msg) { try { msg = JSON.stringify(e); } catch { msg = String(e); } }
+  if (!msg || msg === '{}') msg = String(e);
+  return `${name}: ${msg}`;
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function connectGatt(device, who) {
