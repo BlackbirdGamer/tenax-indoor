@@ -624,3 +624,4 @@ html.touch .box > .label, html.touch #grade-tile, html.touch .vw-info, html.touc
 #setup .wk-acts .star { min-height: 36px; padding: 0 10px; font-size: 20px; line-height: 1; background: transparent; border-color: transparent; color: var(--g-mut); }
 #setup .wk-acts .star.on { color: #e0a020; }
 #setup #wk-detail { position: static; }
+#setup .wr-go { align-self: flex-end; min-width: 140px; min-height: 46px; }

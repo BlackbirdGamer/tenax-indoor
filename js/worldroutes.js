@@ -57,7 +57,7 @@ const rowToRoute = (x) => {
   const km = parseFloat(String(x[3] || '').replace(',', '.'));
   return { id: x[0], name: x[1], net, netName: NETWORK[net] || 'Local', km: Number.isFinite(km) && km > 0 ? km : null, ref: x[4] || '', from: x[5] || '', to: x[6] || '', mtb: net === 'mtb' };
 };
-const sortRoutes = (list) => list.sort((a, b) => (LEVEL[a.net] ?? 4) - (LEVEL[b.net] ?? 4) || String(a.name).localeCompare(String(b.name), 'es'));
+const sortRoutes = (list) => list.sort((a, b) => (LEVEL[a.net] ?? 4) - (LEVEL[b.net] ?? 4) || String(a.name).localeCompare(String(b.name), 'es', { numeric: true }));
 export function cachedCountry(iso) {
   try {
     const c = JSON.parse(localStorage.getItem(CACHE + iso) || 'null');

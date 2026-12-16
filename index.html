@@ -13,7 +13,7 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=97" rel="stylesheet" />
+  <link href="css/style.css?v=98" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -161,10 +161,11 @@
           <div id="wr-conts" class="wk-cats"></div>
           <div id="wr-countries" class="wk-cats wr-countries"></div>
           <div class="wk-filters">
-            <label class="fld">Buscar<input id="wr-q" type="search" placeholder="Pueblo, provincia o nombre (Intro)" /></label>
+            <label class="fld">Buscar<input id="wr-q" type="search" placeholder="Pueblo, provincia o ruta (vacío: todo el país)" /></label>
             <label class="fld">Tipo<select id="wr-type"><option value="">Carretera y BTT</option><option value="road">Carretera</option><option value="mtb">BTT</option></select></label>
             <label class="fld">Ámbito<select id="wr-net"><option value="">Todas</option><option value="icn">Internacionales</option><option value="ncn">Nacionales</option><option value="rcn">Regionales</option><option value="lcn">Locales</option></select></label>
             <label class="fld">Distancia<select id="wr-km"><option value="">Cualquiera</option><option value="0-30">Hasta 30 km</option><option value="30-80">30 a 80 km</option><option value="80-150">80 a 150 km</option><option value="150-99999">Más de 150 km</option></select></label>
+            <button id="wr-go" class="go wr-go">Buscar</button>
           </div>
           <p id="wr-status" class="mut small"></p>
           <div id="wr-list" class="rlist"></div>
@@ -479,6 +480,6 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=97"></script>
+  <script type="module" src="js/app.js?v=98"></script>
 </body>
 </html>

@@ -1,22 +1,22 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=97';
-import { BikePhysics } from './physics.js?v=97';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=97';
-import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=97';
-import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=97';
-import { readActivityFiles } from './activity.js?v=97';
-import { Scene3D } from './scene.js?v=97';
-import { Hud, toast } from './hud.js?v=97';
-import { buildTcx, download } from './tcx.js?v=97';
-import { Bridge } from './connect.js?v=97';
-import { PlaceNamer } from './places.js?v=97';
-import { ViewerSim } from './viewsim.js?v=97';
-import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, blockStars } from './workouts.js?v=97';
-import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=97';
-import { TrainerDiag } from './diag.js?v=97';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=98';
+import { BikePhysics } from './physics.js?v=98';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=98';
+import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=98';
+import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=98';
+import { readActivityFiles } from './activity.js?v=98';
+import { Scene3D } from './scene.js?v=98';
+import { Hud, toast } from './hud.js?v=98';
+import { buildTcx, download } from './tcx.js?v=98';
+import { Bridge } from './connect.js?v=98';
+import { PlaceNamer } from './places.js?v=98';
+import { ViewerSim } from './viewsim.js?v=98';
+import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, blockStars } from './workouts.js?v=98';
+import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=98';
+import { TrainerDiag } from './diag.js?v=98';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=97';
-import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState } from './shop.js?v=97';
+import { MiniEarth } from './minimap3d.js?v=98';
+import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState } from './shop.js?v=98';
 const mini = new MiniEarth('minimap3d');
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
 async function setupMini(toon) {
@@ -36,7 +36,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.18';
+const APP_VERSION = 'v0.9.19';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -218,10 +218,10 @@ async function pickRoute(key) {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
     setRouteStatus('Cargando ruta…');
-    const r = await fetch(x.file + '?v=97');
+    const r = await fetch(x.file + '?v=98');
     await loadText(await r.text(), x.label, x.label);
     // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=97';
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=98';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
@@ -249,7 +249,8 @@ for (const list of ['tab-app', 'mine-list']) {
 
 // ---------- Rutas del mundo (OpenStreetMap) ----------
 const WR_VER = '1';
-const wr = { cont: 'eu', iso: 'ES', list: [], items: [], shown: 30, worldGpx: null };
+const WR_PAGE = 10; // se muestran de 10 en 10
+const wr = { cont: 'eu', iso: 'ES', list: [], items: [], shown: WR_PAGE, worldGpx: null };
 async function renderWorld() {
   $('wr-conts').innerHTML = CONTINENTS.map((c) => `<button data-cont="${c.id}" aria-pressed="${c.id === wr.cont}">${esc(c.name)}</button>`).join('');
   const cont = CONTINENTS.find((c) => c.id === wr.cont);
@@ -258,19 +259,39 @@ async function renderWorld() {
     const c = cachedCountry(iso);
     return `<button data-iso="${iso}" aria-pressed="${iso === wr.iso}">${esc(name)}${c ? ` <small>${fmtN(c.length)}</small>` : ''}</button>`;
   }).join('');
-  await loadCountry();
+  showCountry();
+}
+// Al elegir país no se descarga nada: si ya está guardado se enseña; si no, se espera a «Buscar»
+function showCountry() {
+  wrLoading++;
+  wr.search = null;
+  const c = cachedCountry(wr.iso);
+  wr.list = c || []; wr.shown = WR_PAGE;
+  $('wr-refresh').hidden = !c;
+  if (c) return filterWorld();
+  $('wr-list').innerHTML = '';
+  $('wr-more').hidden = true;
+  const country = CONTINENTS.flatMap((x) => x.countries).find(([iso]) => iso === wr.iso)?.[1] || wr.iso;
+  $('wr-status').textContent = `Escribe un pueblo, provincia o nombre de ruta y pulsa «Buscar». Con el buscador vacío, «Buscar» trae todas las rutas de ${country}.`;
 }
 let wrLoading = 0;
 async function loadCountry(refresh = false) {
   const my = ++wrLoading;
   wr.search = null;
   const cached = !refresh && cachedCountry(wr.iso);
-  if (!cached) { $('wr-list').innerHTML = ''; $('wr-status').textContent = 'Pidiendo las rutas de este país a OpenStreetMap… La primera vez puede tardar uno o dos minutos; luego queda guardado en el dispositivo. Mientras, puedes buscar por nombre en todo el mundo.'; }
+  let tick = null;
+  if (!cached) {
+    $('wr-list').innerHTML = ''; $('wr-more').hidden = true;
+    const t0 = Date.now();
+    const say = () => { $('wr-status').textContent = `Pidiendo todas las rutas del país a OpenStreetMap… ${Math.round((Date.now() - t0) / 1000)} s. Solo la primera vez tarda (hasta un par de minutos); luego queda guardado en el dispositivo y sale al momento.`; };
+    say(); tick = setInterval(() => { if (my === wrLoading) say(); }, 1000);
+  }
   let list;
   try { list = cached || await countryRoutes(wr.iso, { refresh }); }
-  catch (e) { if (my === wrLoading) $('wr-status').textContent = 'No se pudo cargar la lista (' + (e.message || e) + '). Prueba otra vez en un rato o busca por nombre.'; return; }
+  catch (e) { clearInterval(tick); if (my === wrLoading) $('wr-status').textContent = 'No se pudo cargar la lista (' + (e.message || e) + '). Prueba otra vez en un rato o busca un pueblo o provincia.'; return; }
+  clearInterval(tick);
   if (my !== wrLoading) return;
-  wr.list = list; wr.shown = 30;
+  wr.list = list; wr.shown = WR_PAGE;
   $('wr-refresh').hidden = false;
   const b = document.querySelector(`#wr-countries [data-iso="${wr.iso}"]`);
   if (b && !b.querySelector('small')) b.insertAdjacentHTML('beforeend', ` <small>${fmtN(list.length)}</small>`);
@@ -285,28 +306,34 @@ function filterWorld() {
     (!$('wr-km').value || (r.km != null && r.km >= lo && r.km <= hi)) &&
     (!q || wr.search || norm(`${r.name} ${r.ref} ${r.from} ${r.to}`).includes(q)));
   const country = CONTINENTS.flatMap((c) => c.countries).find(([iso]) => iso === wr.iso)?.[1] || wr.iso;
-  $('wr-status').textContent = wr.search ? `${fmtN(wr.items.length)} ${wr.items.length === 1 ? 'ruta' : 'rutas'}: ${wr.search}${wr.items.length !== wr.list.length ? ` (${fmtN(wr.list.length)} sin filtros)` : ''}.` : `${country}: ${fmtN(wr.items.length)} rutas${wr.items.length !== wr.list.length ? ` de ${fmtN(wr.list.length)}` : ''}. ¿Buscas una zona? Escribe un pueblo, provincia o nombre de ruta y pulsa Intro.`;
+  $('wr-status').textContent = wr.search ? `${fmtN(wr.items.length)} ${wr.items.length === 1 ? 'ruta' : 'rutas'}: ${wr.search}${wr.items.length !== wr.list.length ? ` (${fmtN(wr.list.length)} sin filtros)` : ''}.` : `${country}: ${fmtN(wr.items.length)} rutas${wr.items.length !== wr.list.length ? ` de ${fmtN(wr.list.length)}` : ''}. Para una zona, escribe un pueblo, provincia o nombre de ruta y pulsa «Buscar».`;
   $('wr-list').innerHTML = wr.items.slice(0, wr.shown).map((r) => {
     const sub = [r.netName, r.km ? `${fmtN(r.km, r.km < 10 ? 1 : 0)} km` : null, r.from && r.to ? `${r.from} – ${r.to}` : r.ref].filter(Boolean).join(' · ');
     return routeCard('w' + r.id, r.name, sub);
   }).join('') || '<p class="mut">No hay rutas con esos filtros.</p>';
   $('wr-more').hidden = wr.items.length <= wr.shown;
-  $('wr-more').textContent = `Ver más (${fmtN(wr.items.length - wr.shown)} restantes)`;
+  $('wr-more').textContent = `Ver ${Math.min(WR_PAGE, wr.items.length - wr.shown)} más (quedan ${fmtN(wr.items.length - wr.shown)})`;
 }
 $('wr-conts').addEventListener('click', (e) => { const b = e.target.closest('[data-cont]'); if (b) { wr.cont = b.dataset.cont; renderWorld(); } });
-$('wr-countries').addEventListener('click', (e) => { const b = e.target.closest('[data-iso]'); if (!b) return; wr.iso = b.dataset.iso; for (const x of document.querySelectorAll('#wr-countries [data-iso]')) x.setAttribute('aria-pressed', String(x === b)); loadCountry(); });
-for (const id of ['wr-type', 'wr-net', 'wr-km']) $(id).onchange = () => { wr.shown = 30; filterWorld(); };
-$('wr-q').oninput = () => { if (wr.search) { wr.search = null; wr.list = cachedCountry(wr.iso) || []; } wr.shown = 30; filterWorld(); };
-// Intro: buscar por nombre en todo el mundo
-$('wr-q').addEventListener('keydown', async (e) => {
-  if (e.key !== 'Enter') return;
+$('wr-countries').addEventListener('click', (e) => { const b = e.target.closest('[data-iso]'); if (!b) return; wr.iso = b.dataset.iso; for (const x of document.querySelectorAll('#wr-countries [data-iso]')) x.setAttribute('aria-pressed', String(x === b)); showCountry(); });
+for (const id of ['wr-type', 'wr-net', 'wr-km']) $(id).onchange = () => { wr.shown = WR_PAGE; filterWorld(); };
+$('wr-q').oninput = () => { if (wr.search) { wr.search = null; wr.list = cachedCountry(wr.iso) || []; } wr.shown = WR_PAGE; if (wr.list.length) filterWorld(); };
+// «Buscar» o Intro: con texto, rutas por esa zona o con ese nombre; vacío, todas las del país elegido
+async function worldSearch() {
   const q = $('wr-q').value.trim();
-  if (q.length < 3) return;
+  if (!q) return loadCountry();
+  if (q.length < 2) return;
+  const my = ++wrLoading;
   $('wr-status').textContent = 'Buscando rutas por esa zona y por nombre…';
-  try { const r = await searchWorld(q, wr.iso); wr.list = r.list; wr.search = r.place ? `por la zona de ${r.place}, o con «${q}» en el nombre` : `«${q}» en el nombre`; wr.shown = 30; filterWorld(); }
-  catch (err) { $('wr-status').textContent = 'No se pudo buscar: ' + (err.message || err); }
-});
-$('wr-more').onclick = () => { wr.shown += 30; filterWorld(); };
+  try {
+    const r = await searchWorld(q, wr.iso);
+    if (my !== wrLoading) return;
+    wr.list = r.list; wr.search = r.place ? `por la zona de ${r.place}, o con «${q}» en el nombre` : `«${q}» en el nombre`; wr.shown = WR_PAGE; filterWorld();
+  } catch (err) { $('wr-status').textContent = 'No se pudo buscar: ' + (err.message || err); }
+}
+$('wr-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); worldSearch(); } });
+$('wr-go').onclick = worldSearch;
+$('wr-more').onclick = () => { wr.shown += WR_PAGE; filterWorld(); };
 $('wr-refresh').onclick = () => loadCountry(true);
 $('wr-list').addEventListener('click', (e) => { const c = e.target.closest('.rcard'); if (c) pickRoute(c.dataset.key); });
 $('wr-list').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.closest('.rcard')?.click(); });
@@ -729,7 +756,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=97');
+      const { SceneCartoon } = await import('./cartoon.js?v=98');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
