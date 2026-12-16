@@ -611,3 +611,16 @@ html.touch .box > .label, html.touch #grade-tile, html.touch .vw-info, html.touc
   #setup .sh-view { position: static; }
   #setup .sh-3d { height: 280px; }
 }
+
+/* ---------- Biblioteca de entrenamientos ---------- */
+#setup .wk-cats { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+#setup .wk-cats button { min-height: 38px; border-radius: 999px; padding: 0 14px; font-weight: 600; font-size: 15px; }
+#setup .wk-cats button small { color: var(--g-mut); font-weight: 500; margin-left: 2px; }
+#setup .wk-cats button[aria-pressed="true"] { background: var(--g-deep); color: #fff; border-color: var(--g-deep); }
+#setup .wk-cats button[aria-pressed="true"] small { color: #dfe3c8; }
+#setup .wk-filters { display: flex; gap: 12px; flex-wrap: wrap; margin: 6px 0 12px; }
+#setup .wk-filters .fld { flex: 1 1 180px; }
+#setup .wk-acts { display: flex; gap: 6px; align-items: center; }
+#setup .wk-acts .star { min-height: 36px; padding: 0 10px; font-size: 20px; line-height: 1; background: transparent; border-color: transparent; color: var(--g-mut); }
+#setup .wk-acts .star.on { color: #e0a020; }
+#setup #wk-detail { position: static; }

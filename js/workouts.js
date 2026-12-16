@@ -177,3 +177,57 @@ export class WorkoutPlayer {
   }
   nudge(d) { this.bias = Math.max(0.5, Math.min(1.5, Math.round((this.bias + d) * 100) / 100)); }
 }
+
+// ---- Biblioteca libre (Domestique Library, Apache 2.0): workouts/lib/<categoría>.json ----
+const LIB_BASE = 'workouts/lib/';
+let libIndex = null;
+const libCache = {};
+export async function libraryIndex(ver) {
+  if (!libIndex) libIndex = await (await fetch(`${LIB_BASE}index.json?v=${ver}`)).json();
+  return libIndex;
+}
+// Nombre del bloque según su intensidad (y si es la rampa de entrada o de salida)
+function blockLabel(b, i, n) {
+  const a = b[1], c = b[2];
+  if (i === 0 && c > a) return 'Calentamiento';
+  if (i === n - 1 && c < a) return 'Vuelta a la calma';
+  const p = (a + c) / 200;
+  return p >= 1.5 ? 'Sprint' : p > 1.2 ? 'Anaeróbico' : p >= 1.06 ? 'VO2' : p >= 0.95 ? 'Umbral' : p >= 0.88 ? 'Sweet spot' : p >= 0.76 ? 'Tempo' : p > 0.6 ? 'Zona 2' : 'Recupera';
+}
+export async function libraryCategory(id, ver) {
+  if (libCache[id]) return libCache[id];
+  const idx = await libraryIndex(ver);
+  const cat = idx.categories.find((c) => c.id === id);
+  const raw = await (await fetch(`${LIB_BASE}${id}.json?v=${ver}`)).json();
+  libCache[id] = raw.map((w) => ({
+    id: 'd-' + w.i, name: `${cat.name} · ${w.n}`, desc: cat.desc, lib: true, tss: w.s,
+    blocks: w.b.map((b, i) => ({ dur: b[0], from: b[1] / 100, to: b[2] / 100, label: blockLabel(b, i, w.b.length) })),
+  }));
+  return libCache[id];
+}
+
+// ---- Cumplimiento por bloque (estrellas, como en otras apps) ----
+// ★★★ si pasaste el 90 % del bloque a ±10 % del objetivo, ★★ el 75 %, ★ el 50 %
+export function blockStars(inT, tot) {
+  if (tot < 5) return null;
+  const r = inT / tot;
+  return r >= 0.9 ? 3 : r >= 0.75 ? 2 : r >= 0.5 ? 1 : 0;
+}
+WorkoutPlayer.prototype.record = function (power, dt) {
+  const tgt = this.target;
+  if (tgt == null || this.done) return;
+  const i = this.index;
+  this.comp ||= {};
+  const c = (this.comp[i] ||= { inT: 0, tot: 0 });
+  c.tot += dt;
+  if (Math.abs(power - tgt) <= tgt * 0.1) c.inT += dt;
+};
+WorkoutPlayer.prototype.summary = function () {
+  let stars = 0, max = 0, perfect = 0, n = 0;
+  for (const c of Object.values(this.comp || {})) {
+    const s = blockStars(c.inT, c.tot);
+    if (s == null) continue;
+    n++; stars += s; max += 3; if (s === 3) perfect++;
+  }
+  return { stars, max, perfect, n };
+};

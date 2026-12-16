@@ -13,7 +13,7 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=92" rel="stylesheet" />
+  <link href="css/style.css?v=93" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -85,7 +85,15 @@
         <button class="back" data-go="home">‹ Inicio</button>
         <h2 class="ptitle">Entrenamientos estructurados</h2>
         <p class="mut small">En modo <b>ERG</b> el rodillo ajusta él solo la dureza para que des los vatios de cada bloque, a cualquier cadencia y sin importar la pendiente. Los vatios salen de tu FTP (<b id="wk-ftp">220</b> W). El recorrido en pantalla avanza con tu potencia real.</p>
+        <div id="wk-cats" class="wk-cats"></div>
+        <p id="wk-cat-desc" class="mut small"></p>
+        <div class="wk-filters">
+          <label class="fld">Duración<select id="wk-dur"><option value="">Todas</option><option value="0-45">Hasta 45 min</option><option value="45-75">45 a 75 min</option><option value="75-120">75 min a 2 h</option><option value="120-999">Más de 2 h</option></select></label>
+          <label class="fld">Ordenar por<select id="wk-sort"><option value="t">Duración</option><option value="s">Carga (TSS)</option></select></label>
+        </div>
         <div id="wk-list" class="rlist"></div>
+        <div class="rbtns"><button id="wk-more" class="ghost" hidden>Ver más</button></div>
+        <p class="mut small">Biblioteca libre: <a href="https://github.com/platypus45/domestique" target="_blank" rel="noopener">Domestique Library</a> (licencia Apache 2.0), clasificada de nuevo por TENAX según el contenido de cada sesión.</p>
         <div class="upload">
           <h3>Importar un entrenamiento</h3>
           <p class="mut small">Archivos <b>.zwo</b> (Zwift, TrainerRoad, intervals.icu, TrainingPeaks…), <b>.erg</b> o <b>.mrc</b>.</p>
@@ -454,6 +462,6 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=92"></script>
+  <script type="module" src="js/app.js?v=93"></script>
 </body>
 </html>

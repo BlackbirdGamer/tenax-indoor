@@ -1,0 +1,65 @@
+{
+ "source": "Domestique Library (Apache 2.0) · github.com/platypus45/domestique",
+ "categories": [
+  {
+   "id": "recuperacion",
+   "name": "Recuperación",
+   "desc": "Rodaje muy suave (por debajo del 55 % del FTP) para soltar piernas.",
+   "count": 199
+  },
+  {
+   "id": "resistencia",
+   "name": "Resistencia (Z2)",
+   "desc": "Base aeróbica: largo y constante entre el 56 y el 75 % del FTP.",
+   "count": 548
+  },
+  {
+   "id": "tempo",
+   "name": "Tempo",
+   "desc": "Ritmo sostenido entre el 76 y el 87 % del FTP.",
+   "count": 546
+  },
+  {
+   "id": "sweetspot",
+   "name": "Sweet spot",
+   "desc": "Entre el 88 y el 94 % del FTP: mucho trabajo útil con fatiga controlada.",
+   "count": 542
+  },
+  {
+   "id": "umbral",
+   "name": "Umbral",
+   "desc": "Bloques al 95–105 % del FTP para subir el FTP.",
+   "count": 732
+  },
+  {
+   "id": "overunder",
+   "name": "Over-under",
+   "desc": "Alternar justo por debajo y por encima del umbral.",
+   "count": 227
+  },
+  {
+   "id": "vo2",
+   "name": "VO2 máx",
+   "desc": "Series de 2 a 8 min al 106–120 % del FTP.",
+   "count": 442
+  },
+  {
+   "id": "anaerobico",
+   "name": "Anaeróbico",
+   "desc": "Esfuerzos cortos y muy duros (más del 120 % del FTP).",
+   "count": 224
+  },
+  {
+   "id": "sprint",
+   "name": "Sprints",
+   "desc": "Arrancadas máximas de pocos segundos.",
+   "count": 153
+  },
+  {
+   "id": "piramide",
+   "name": "Pirámides",
+   "desc": "Escaleras de bloques que suben y bajan.",
+   "count": 31
+  }
+ ]
+}

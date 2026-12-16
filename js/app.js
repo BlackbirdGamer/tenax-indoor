@@ -1,21 +1,21 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=92';
-import { BikePhysics } from './physics.js?v=92';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=92';
-import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=92';
-import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=92';
-import { readActivityFiles } from './activity.js?v=92';
-import { Scene3D } from './scene.js?v=92';
-import { Hud, toast } from './hud.js?v=92';
-import { buildTcx, download } from './tcx.js?v=92';
-import { Bridge } from './connect.js?v=92';
-import { PlaceNamer } from './places.js?v=92';
-import { ViewerSim } from './viewsim.js?v=92';
-import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer } from './workouts.js?v=92';
-import { TrainerDiag } from './diag.js?v=92';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=93';
+import { BikePhysics } from './physics.js?v=93';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=93';
+import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=93';
+import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=93';
+import { readActivityFiles } from './activity.js?v=93';
+import { Scene3D } from './scene.js?v=93';
+import { Hud, toast } from './hud.js?v=93';
+import { buildTcx, download } from './tcx.js?v=93';
+import { Bridge } from './connect.js?v=93';
+import { PlaceNamer } from './places.js?v=93';
+import { ViewerSim } from './viewsim.js?v=93';
+import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, blockStars } from './workouts.js?v=93';
+import { TrainerDiag } from './diag.js?v=93';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=92';
-import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState } from './shop.js?v=92';
+import { MiniEarth } from './minimap3d.js?v=93';
+import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState } from './shop.js?v=93';
 const mini = new MiniEarth('minimap3d');
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
 async function setupMini(toon) {
@@ -35,7 +35,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.13';
+const APP_VERSION = 'v0.9.14';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -213,10 +213,10 @@ async function pickRoute(key) {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
     setRouteStatus('Cargando ruta…');
-    const r = await fetch(x.file + '?v=92');
+    const r = await fetch(x.file + '?v=93');
     await loadText(await r.text(), x.label, x.label);
     // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=92';
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=93';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
@@ -399,21 +399,63 @@ function nudgeSim(dw) {
 // ---------- Entrenamientos estructurados (ERG) ----------
 const WK_KEY = 'rodillo3d.workouts';
 const myWorkouts = () => JSON.parse(localStorage.getItem(WK_KEY) || '[]');
-const allWorkouts = () => [...LIBRARY, ...myWorkouts()];
+const FAV_KEY = 'rodillo3d.wkfav';
+const favWorkouts = () => JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
 const zoneColor = (w) => powerZone(w, settings.ftp).color;
-let wkPick = null;
+const LIB_VER = '1';
+let wkPick = null, wkCat = 'tenax', wkShown = 30, wkItems = [];
 function wkMeta(w) {
-  const tss = w.ramp ? null : estimateTss(w);
+  const tss = w.ramp ? null : w.tss ?? estimateTss(w);
   return `${fmtTime(totalTime(w))}${tss ? ` · TSS ≈ ${tss}` : ''}${w.custom ? ' · importado' : ''}`;
 }
-function renderWorkouts() {
+// Pestañas: los de TENAX, favoritos, importados y las categorías de la biblioteca libre
+async function renderWorkoutCats() {
+  let idx = null;
+  try { idx = await libraryIndex(LIB_VER); } catch (e) { console.warn(e); }
+  const chips = [['tenax', 'TENAX', LIBRARY.length], ['fav', '★ Favoritos', favWorkouts().length]];
+  if (myWorkouts().length) chips.push(['mine', 'Importados', myWorkouts().length]);
+  for (const c of idx?.categories || []) chips.push([c.id, c.name, c.count]);
+  $('wk-cats').innerHTML = chips.map(([id, name, n]) => `<button data-cat="${id}" aria-pressed="${id === wkCat}">${esc(name)} <small>${n}</small></button>`).join('');
+  const cur = idx?.categories.find((c) => c.id === wkCat);
+  $('wk-cat-desc').textContent = cur ? cur.desc : wkCat === 'tenax' ? 'Sesiones básicas de TENAX, incluido el test de rampa.' : wkCat === 'fav' ? 'Los que has marcado con la estrella.' : wkCat === 'mine' ? 'Los que has importado desde archivos.' : '';
+}
+async function renderWorkouts() {
   $('wk-ftp').textContent = settings.ftp;
-  $('wk-list').innerHTML = allWorkouts().map((w) =>
+  await renderWorkoutCats();
+  let items;
+  if (wkCat === 'tenax') items = LIBRARY;
+  else if (wkCat === 'fav') items = favWorkouts();
+  else if (wkCat === 'mine') items = myWorkouts();
+  else {
+    $('wk-list').innerHTML = '<p class="mut">Cargando…</p>';
+    try { items = await libraryCategory(wkCat, LIB_VER); } catch (e) { $('wk-list').innerHTML = '<p class="mut">No se pudo cargar la categoría. ¿Hay conexión?</p>'; return; }
+  }
+  const [lo, hi] = ($('wk-dur').value || '0-99999').split('-').map(Number);
+  items = items.filter((w) => { const m = totalTime(w) / 60; return m >= lo && m <= hi; });
+  if (wkCat !== 'tenax' && wkCat !== 'fav') {
+    const key = $('wk-sort').value === 's' ? (w) => w.tss ?? estimateTss(w) : (w) => totalTime(w);
+    items = [...items].sort((p, q) => key(p) - key(q));
+  }
+  wkItems = items;
+  const favs = new Set(favWorkouts().map((w) => w.id));
+  $('wk-list').innerHTML = items.length ? items.slice(0, wkShown).map((w) =>
     `<div class="rcard${wkPick?.id === w.id ? ' on' : ''}" role="button" tabindex="0" data-wk="${esc(w.id)}"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 20V10m6 10V4m6 16v-8m6 8V7" /></svg></span>` +
     `<span><b>${esc(w.name)}</b><small>${esc(wkMeta(w))}</small></span>` +
-    (w.custom ? `<button class="del" data-wkdel="${esc(w.id)}">Borrar</button>` : '<span></span>') + '</div>').join('');
-  if (wkPick) showWorkout(wkPick);
+    `<span class="wk-acts"><button class="star${favs.has(w.id) ? ' on' : ''}" data-wkfav="${esc(w.id)}" title="Favorito">${favs.has(w.id) ? '★' : '☆'}</button>` +
+    (w.custom ? `<button class="del" data-wkdel="${esc(w.id)}">Borrar</button>` : '') + '</span></div>').join('')
+    : `<p class="mut">${wkCat === 'fav' ? 'Aún no tienes favoritos: toca ☆ en cualquier entrenamiento.' : 'Ninguno con esa duración.'}</p>`;
+  $('wk-more').hidden = items.length <= wkShown;
+  $('wk-more').textContent = `Ver más (${items.length - wkShown} restantes)`;
 }
+$('wk-cats').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-cat]');
+  if (!b) return;
+  wkCat = b.dataset.cat; wkShown = 30;
+  renderWorkouts();
+});
+$('wk-dur').onchange = () => { wkShown = 30; renderWorkouts(); };
+$('wk-sort').onchange = () => { wkShown = 30; renderWorkouts(); };
+$('wk-more').onclick = () => { wkShown += 30; renderWorkouts(); };
 function showWorkout(w) {
   wkPick = w;
   for (const c of document.querySelectorAll('#wk-list .rcard')) c.classList.toggle('on', c.dataset.wk === w.id);
@@ -421,9 +463,18 @@ function showWorkout(w) {
   $('wk-name').textContent = w.name;
   $('wk-meta').textContent = wkMeta(w) + ` · con tu FTP de ${settings.ftp} W`;
   $('wk-desc').textContent = w.desc || '';
-  requestAnimationFrame(() => drawWorkout($('wk-chart'), w, settings.ftp, zoneColor));
+  requestAnimationFrame(() => { drawWorkout($('wk-chart'), w, settings.ftp, zoneColor); $('wk-detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
 }
 $('wk-list').addEventListener('click', (e) => {
+  const fav = e.target.closest('[data-wkfav]');
+  if (fav) {
+    e.stopPropagation();
+    const id = fav.dataset.wkfav, list = favWorkouts();
+    const on = list.some((w) => w.id === id);
+    const w = wkItems.find((x) => x.id === id);
+    localStorage.setItem(FAV_KEY, JSON.stringify(on ? list.filter((x) => x.id !== id) : [...list, w]));
+    return renderWorkouts();
+  }
   const del = e.target.closest('[data-wkdel]');
   if (del) {
     e.stopPropagation();
@@ -433,7 +484,7 @@ $('wk-list').addEventListener('click', (e) => {
     return renderWorkouts();
   }
   const card = e.target.closest('[data-wk]');
-  if (card) showWorkout(allWorkouts().find((w) => w.id === card.dataset.wk));
+  if (card) showWorkout(wkItems.find((w) => w.id === card.dataset.wk));
 });
 $('wk-list').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.closest('.rcard')?.click(); });
 $('wk-file').addEventListener('change', async (e) => {
@@ -444,7 +495,8 @@ $('wk-file').addEventListener('change', async (e) => {
     const w = parseWorkoutFile(f.name, await f.text(), settings.ftp);
     localStorage.setItem(WK_KEY, JSON.stringify([...myWorkouts(), w]));
     $('wk-status').textContent = `«${w.name}» importado: ${w.blocks.length} bloques, ${fmtTime(totalTime(w))}.`;
-    renderWorkouts();
+    wkCat = 'mine';
+    await renderWorkouts();
     showWorkout(w);
   } catch (err) { $('wk-status').textContent = 'No se pudo leer el archivo: ' + err.message; }
 });
@@ -467,7 +519,8 @@ function wkHud(power) {
   $('wk-h-name').textContent = player.w.name;
   $('wk-h-target').textContent = player.done ? '✓' : tgt == null ? 'LIBRE' : tgt;
   $('wk-h-left').textContent = player.done ? 'terminado' : fmtTime(Math.ceil(player.blockLeft)).replace(/^0:0?/, '');
-  $('wk-h-block').textContent = player.done ? '¡Entrenamiento completado! Sigues rodando con la pendiente.' : `${player.block.label}${erg ? '' : tgt != null ? ' · ERG quitado: manda la pendiente' : ' · rodando con la pendiente'}`;
+  const cb = player.comp?.[player.index], st = cb ? blockStars(cb.inT, cb.tot) : null;
+  $('wk-h-block').textContent = player.done ? '¡Entrenamiento completado! Sigues rodando con la pendiente.' : `${player.block.label}${erg ? (st != null ? ' · ' + '★'.repeat(st) + '☆'.repeat(3 - st) : '') : tgt != null ? ' · ERG quitado: manda la pendiente' : ' · rodando con la pendiente'}`;
   const nx = player.next;
   $('wk-h-next').textContent = nx ? `Luego: ${nx.label} · ${nx.free ? 'libre' : player.nextTarget() + ' W'} · ${fmtTime(nx.dur).replace(/^0:0?/, '')}` : 'Último bloque';
   $('wk-bias').textContent = Math.round(player.bias * 100) + ' %';
@@ -582,7 +635,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=92');
+      const { SceneCartoon } = await import('./cartoon.js?v=93');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
@@ -681,7 +734,7 @@ function frame(now) {
         power, cadence, hr, v, dEle: after.ele - prevEle,
         sample: { lat: after.lat, lon: after.lon, ele: after.ele, distance: stats.distance + v * dt, speed: v, hr, cadence },
       });
-      if (player) player.tick(dt); // el entrenamiento avanza mientras pedaleas
+      if (player) { if (ergOn && !player.free) player.record(power, dt); player.tick(dt); } // el entrenamiento avanza mientras pedaleas
     }
     if (player?.done && !workoutDoneShown) { workoutDoneShown = true; toast('¡Entrenamiento completado! Sigues con la pendiente de la ruta', 6000); }
     // Con entrenamiento en marcha, la ruta vuelve a empezar si se acaba antes
@@ -890,7 +943,11 @@ function finish(completed) {
     ['FC media / máx.', stats.hrN ? `${Math.round(stats.avgHr)} / ${stats.hrMax} ppm` : '–'],
     ['Calorías', `${Math.round(stats.kcal)} kcal`],
   ];
-  if (player) rows.unshift(['Entrenamiento', `${player.w.name} · ${player.done ? 'completado' : `${Math.round((player.t / player.total) * 100)} % hecho`}`]);
+  if (player) {
+    const sm = player.summary();
+    rows.unshift(['Entrenamiento', `${player.w.name} · ${player.done ? 'completado' : `${Math.round((player.t / player.total) * 100)} % hecho`}`]);
+    if (sm.n) rows.splice(1, 0, ['Cumplimiento', `${'★'.repeat(Math.round((sm.stars / sm.max) * 5))}${'☆'.repeat(5 - Math.round((sm.stars / sm.max) * 5))} · ${sm.perfect} de ${sm.n} bloques clavados (±10 %)`]);
+  }
   if (mode === 'ride' && stats.elapsed >= 60) {
     const beaten = saveSession({
       date: startTime || Date.now(), route: player ? `${player.w.name} · ${route.name}` : route.name, km: stats.distance / 1000, time: stats.elapsed,

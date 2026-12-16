@@ -1,0 +1,9 @@
+Biblioteca de entrenamientos de TENAX Indoor
+
+Los entrenamientos de esta carpeta proceden de la «Domestique Library»
+(https://github.com/platypus45/domestique, carpeta src/workouts), Copyright 2026 Domestique Contributors,
+publicada con licencia Apache 2.0 (copia en LICENSE-Apache-2.0.txt).
+
+Cambios hechos por TENAX Indoor (tools/import_domestique.py): se han convertido de .zwo a JSON, los tramos
+libres se han pasado a rodaje suave al 62 % del FTP, se han quitado duplicados y los de menos de 15 minutos,
+y la categoría y el nombre se han calculado de nuevo a partir del contenido de cada entrenamiento.
