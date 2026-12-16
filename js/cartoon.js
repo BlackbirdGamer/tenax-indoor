@@ -7,17 +7,17 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=95';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=96';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=95';
-import { applyKit } from './kit.js?v=95';
-import { equipped } from './shop.js?v=95';
-import { decodeMvt } from './mvt.js?v=95';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=95';
-import { Ortho, orthoCovers } from './ortho.js?v=95';
-import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=95';
-import { Facades } from './facades.js?v=95';
+import { RIDER_PARAMS } from './rider-params.js?v=96';
+import { applyKit } from './kit.js?v=96';
+import { equipped } from './shop.js?v=96';
+import { decodeMvt } from './mvt.js?v=96';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=96';
+import { Ortho, orthoCovers } from './ortho.js?v=96';
+import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=96';
+import { Facades } from './facades.js?v=96';
 // Suelo del campo según la ortofoto (ver soilClass): verde, verde amarillento, rastrojo, arado, descampado, monte, roca
 const SOIL = ['#9cc56b', '#b2c274', '#d6c57c', '#c9a77c', '#d9cba6', '#8fae60', '#c6bfae'].map((h) => new THREE.Color(h));
 
@@ -1059,11 +1059,44 @@ export class SceneCartoon {
   }
 
   // ¿Pasa la ruta por dentro de este polígono?
-  _routeHits(ring, R) {
-    const q = this.nearestRoute(R.cx, R.cz, Math.max(R.L, R.W) / 2 + 2);
+  // Regla 1 (el ciclista siempre por calle o camino): se mira la trayectoria real del ciclista cada 2,5 m (no solo los
+  // puntos del GPS cada 10 m, que pueden saltarse una grada estrecha) contra el polígono del mapa y contra el rectángulo
+  // que de verdad se dibuja, con 1,2 m de margen para el ciclista y su bici.
+  _routeHits(ring, R, margin = 1.2) {
+    const q = this.nearestRoute(R.cx, R.cz, Math.max(R.L, R.W) / 2 + margin + 20);
     if (!q) return false;
-    for (let i = Math.max(0, q.i - 60); i < Math.min(this.route.n, q.i + 60); i++) if (inPoly([ring], this.rx[i], this.rz[i])) return true;
+    const n = this.route.n, i0 = Math.max(0, q.i - 60), i1 = Math.min(n - 1, q.i + 60);
+    const inRect = (x, z) => {
+      const dx = x - R.cx, dz = z - R.cz;
+      return Math.abs(dx * R.ux + dz * R.uz) < R.L / 2 + margin && Math.abs(dx * R.vx + dz * R.vz) < R.W / 2 + margin;
+    };
+    for (let f4 = i0 * 4; f4 <= i1 * 4 && f4 < (n - 1) * 4; f4++) {
+      const k = f4 >> 2, t = (f4 & 3) / 4;
+      const [x, z] = this.routeReady ? this._pathXZ(f4) : [this.rx[k] + (this.rx[k + 1] - this.rx[k]) * t, this.rz[k] + (this.rz[k + 1] - this.rz[k]) * t];
+      if (inPoly([ring], x, z) || inRect(x, z)) return true;
+    }
     return false;
+  }
+
+  // Tramos a lo largo de un rectángulo (eje largo, u de −L/2 a L/2) por los que no pasa la trayectoria del ciclista,
+  // dejando 'gap' metros libres a cada lado de por donde pasa
+  _freeSpans(R, gap) {
+    const q = this.nearestRoute(R.cx, R.cz, Math.max(R.L, R.W) / 2 + 25);
+    if (!q) return [[-R.L / 2, R.L / 2]];
+    const n = this.route.n, used = [];
+    for (let f4 = Math.max(0, q.i - 60) * 4; f4 < Math.min(n - 1, q.i + 60) * 4; f4++) {
+      const k = f4 >> 2, t = (f4 & 3) / 4;
+      const [x, z] = this.routeReady ? this._pathXZ(f4) : [this.rx[k] + (this.rx[k + 1] - this.rx[k]) * t, this.rz[k] + (this.rz[k + 1] - this.rz[k]) * t];
+      const dx = x - R.cx, dz = z - R.cz, u = dx * R.ux + dz * R.uz, v = dx * R.vx + dz * R.vz;
+      if (Math.abs(v) < R.W / 2 + 1.5 && Math.abs(u) < R.L / 2 + gap) used.push(u);
+    }
+    if (!used.length) return [[-R.L / 2, R.L / 2]];
+    used.sort((a, b) => a - b);
+    const out = [];
+    let cur = -R.L / 2;
+    for (const u of used) { if (u - gap > cur) out.push([cur, Math.min(R.L / 2, u - gap)]); cur = Math.max(cur, u + gap); }
+    if (cur < R.L / 2) out.push([cur, R.L / 2]);
+    return out.filter(([a, b]) => b > a);
   }
 
   // Anota algo en la revisión automática (se agrupan los avisos iguales a menos de 80 m)
@@ -2237,10 +2270,17 @@ export class SceneCartoon {
         if (d < fd) { fd = d; F = FR; }
       }
       if (!F) { this._note(-1, R.cx, R.cz, 'doubt', 'Grada en el mapa sin campo al lado: se deja como edificio'); continue; }
-      if (this._routeHits(st.ring, R)) { this._note(-1, R.cx, R.cz, 'fix', 'Grada del mapa encima del recorrido: no se levanta'); continue; }
       const own = sub.buildings.filter((b) => covers(st.ring, b));
       const h = own.reduce((m, b) => Math.max(m, b.h), 6);
-      sports.grandstand(R, F, h, []);
+      // Si el recorrido cruza la grada, se deja un pasillo de su anchura más 3 m a cada lado (como la puerta o el
+      // vomitorio real por donde sale la carrera) y se dibujan los tramos que quedan a cada lado
+      const parts = this._routeHits(st.ring, R) ? this._freeSpans(R, 3) : [[-R.L / 2, R.L / 2]];
+      if (parts.length !== 1 || parts[0][1] - parts[0][0] < R.L - 0.01) this._note(-1, R.cx, R.cz, 'fix', parts.length ? 'Grada cruzada por el recorrido: se abre un paso por donde pasa el ciclista' : 'Grada del mapa encima del recorrido: no se levanta');
+      for (const [a, b] of parts) {
+        if (b - a < 4) continue;
+        const m = (a + b) / 2;
+        sports.grandstand({ ...R, cx: R.cx + R.ux * m, cz: R.cz + R.uz * m, L: b - a }, F, h, []);
+      }
       for (const b of own) special.add(b);
       this._note(-1, R.cx, R.cz, 'info', 'Grada dibujada según el mapa' + (st.name ? ': ' + st.name : ''));
     }
