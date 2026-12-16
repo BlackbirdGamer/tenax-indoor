@@ -7,12 +7,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=71';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=77';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=71';
-import { decodeMvt } from './mvt.js?v=71';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=71';
+import { RIDER_PARAMS } from './rider-params.js?v=77';
+import { decodeMvt } from './mvt.js?v=77';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=77';
 
 const Z = 14;           // nivel de tesela (≈ 2 km de lado en España)
 const SUB = 4;          // trozos por lado de tesela (≈ 500 m)
@@ -77,8 +77,17 @@ function windowTexture() {
 
 // Fachadas: atlas hecho en Blender (tools/build_facades.py), 4 módulos de planta baja y 4 de plantas altas.
 // u = metros a lo largo de la pared / 3,2 (+ semilla del edificio en miles), v = número de planta (v < 0: pared lisa).
+// Textura con reintentos: si la primera descarga falla (red del iPad, servidor ocupado), las fachadas salían negras
+function loadTex(url) {
+  const tex = new THREE.Texture();
+  const L = new THREE.ImageLoader();
+  const go = (a) => L.load(url, (img) => { tex.image = img; tex.needsUpdate = true; }, undefined, () => { if (a < 6) setTimeout(() => go(a + 1), 1000 * a); });
+  go(1);
+  return tex;
+}
+
 function facadeMaterial(grad) {
-  const tex = new THREE.TextureLoader().load('textures/facades.png?v=1');
+  const tex = loadTex('textures/facades.png?v=1');
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   const m = new THREE.MeshToonMaterial({ vertexColors: true, map: tex, gradientMap: grad });
@@ -108,7 +117,7 @@ function facadeMaterial(grad) {
 // Tejados: textura de teja árabe hecha en Blender (tools/build_roof_tiles.py), repetida cada 2 m.
 // v < -500: azotea lisa (sin teja).
 function roofMaterial(grad) {
-  const tex = new THREE.TextureLoader().load('textures/roof_tiles.png?v=1');
+  const tex = loadTex('textures/roof_tiles.png?v=1');
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 8;
@@ -999,6 +1008,16 @@ export class SceneCartoon {
       // Relieve de esta tesela y de las vecinas (para que los bordes encajen)
       const dems = [];
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) dems.push(this._demTile(tx + i, ty + j).p);
+      // En España, edificios del Catastro: llegan después (tarda) y cambian las casas de los trozos que aún no se ven
+      this._catastro(tx, ty, (c, parts) => {
+        const apply = () => {
+          if (gen !== this.gen || !t.data || !parts.length) return;
+          this._useCatastro(t.data, new Map([[c, parts]]));
+          const k = (tx * SUB + (c % SUB)) + ',' + (ty * SUB + Math.floor(c / SUB)), ch = this.chunks.get(k);
+          if (ch?.built) { this._disposeChunk(ch); this.chunks.delete(k); } // se vuelve a construir con ellos
+        };
+        if (t.ready) apply(); else t.p.then(apply);
+      });
       let mvt = null;
       if (this.mvtUrl) {
         for (let a = 1; a <= 3 && !mvt; a++) {
@@ -1023,6 +1042,94 @@ export class SceneCartoon {
       this.pendingTiles--;
     })();
     return t;
+  }
+
+  // ---------- Catastro (España) ----------
+  // Norma de fuentes oficiales: donde hay un registro público mejor que el mapa colaborativo, se usa ese. En España,
+  // el Catastro (servicio INSPIRE de edificios, abierto) da la planta exacta de cada edificio y su número de plantas
+  // sobre rasante; con eso las casas tienen su forma y su altura reales (3 m por planta). Se pide solo para los
+  // trozos de 500 m que bordean la ruta; si no responde, se sigue con OpenStreetMap.
+  _catastro(tx, ty, onChunk) {
+    const lonA = x2lon(tx), lonB = x2lon(tx + 1), latA = y2lat(ty + 1), latB = y2lat(ty);
+    // España peninsular, Baleares y Canarias (fuera, el servicio no devuelve nada y no se pregunta)
+    const inES = (latB > 35.9 && latA < 43.9 && lonB > -9.4 && lonA < 4.4) || (latB > 27.5 && latA < 29.5 && lonB > -18.3 && lonA < -13.3);
+    if (!inES || this.noCatastro) return;
+    const key = tx + '/' + ty;
+    for (let cy = 0; cy < SUB; cy++) for (let cx = 0; cx < SUB; cx++) {
+      const lo0 = x2lon(tx + cx / SUB), lo1 = x2lon(tx + (cx + 1) / SUB), la0 = y2lat(ty + (cy + 1) / SUB), la1 = y2lat(ty + cy / SUB);
+      const [mx, mz] = this.xz((la0 + la1) / 2, (lo0 + lo1) / 2);
+      const q = this.nearestRoute(mx, mz, 650);
+      if (!q) continue;
+      // en 4 cuadros de ~250 m: en el centro de un pueblo, un cuadro de 500 m tarda demasiado
+      const job = { key, c: cy * SUB + cx, d: q.i * this.route.step, left: 4, res: [], ok: true, onChunk };
+      for (const [a, b] of [[0, 0], [0, 1], [1, 0], [1, 1]]) {
+        (this._catJobs ||= []).push({ job, bbox: [la0 + (la1 - la0) * a / 2, lo0 + (lo1 - lo0) * b / 2, la0 + (la1 - la0) * (a + 1) / 2, lo0 + (lo1 - lo0) * (b + 1) / 2] });
+      }
+    }
+    const one = async (j) => {
+      const u = 'https://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx?service=WFS&version=2.0.0&request=GetFeature&typeNames=BU:BuildingPart&srsName=EPSG::4326&bbox=' +
+        j.bbox.map((v) => v.toFixed(6)).join(',') + ',urn:ogc:def:crs:EPSG::4326';
+      for (let a = 1; a <= 2; a++) {
+        const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 45000);
+        try {
+          const res = await fetch(u, { signal: ac.signal });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const txt = await res.text();
+          if (!/FeatureCollection/.test(txt)) throw new Error('respuesta sin edificios');
+          // cada edificio, en un solo trozo: el de su primer vértice (el servicio da también los que tocan el borde)
+          const [xa, za] = this.xz(j.bbox[2], j.bbox[1]), [xb, zb] = this.xz(j.bbox[0], j.bbox[3]);
+          return this._parseCatastro(txt).filter((b) => { const x = b.rings[0][0], z = b.rings[0][1]; return x >= xa && x < xb && z >= za && z < zb; });
+        } catch (e) { if (a === 2) console.warn('Catastro no disponible', j.bbox, e); }
+        finally { clearTimeout(tm); }
+      }
+      return null;
+    };
+    // 3 peticiones a la vez como mucho; primero lo que el ciclista tiene delante (no el orden de llegada)
+    const pump = async () => {
+      while (this._catJobs?.length) {
+        const cur = this._curD || 0;
+        let bi = 0, bv = Infinity;
+        this._catJobs.forEach((s, k) => { const dd = s.job.d - cur, v = dd >= -300 ? Math.abs(dd) : 1e6 - dd; if (v < bv) { bv = v; bi = k; } });
+        const s = this._catJobs.splice(bi, 1)[0], job = s.job;
+        if (!this.tiles.has(job.key) || !job.ok) { job.ok = false; continue; } // ese trozo ya no hace falta
+        const r = await one(s);
+        if (!r) job.ok = false; else job.res.push(...r);
+        if (--job.left === 0 && job.ok) job.onChunk(job.c, job.res);
+      }
+    };
+    this._catActive ||= 0;
+    while (this._catActive < 3) { this._catActive++; pump().finally(() => this._catActive--); }
+  }
+
+  _parseCatastro(txt) {
+    const parts = [];
+    for (const chunk of txt.split('<bu-ext2d:BuildingPart ').slice(1)) {
+      const fl = Number((/numberOfFloorsAboveGround>\s*(\d+)\s*</.exec(chunk) || [])[1] || 0);
+      if (fl < 1) continue; // patios, piscinas y sótanos: sin volumen sobre el suelo
+      for (const patch of chunk.split(/<gml:(?:PolygonPatch|Polygon)[ >]/).slice(1)) {
+        const rings = [];
+        for (const m of patch.matchAll(/<gml:(exterior|interior)>[\s\S]*?<gml:posList[^>]*>([^<]+)<\/gml:posList>/g)) {
+          const v = m[2].trim().split(/\s+/).map(Number);
+          if (v.length >= 4 && v[0] === v[v.length - 2] && v[1] === v[v.length - 1]) v.length -= 2; // sin repetir el primer punto al final (como el mapa)
+          const r = new Float32Array(v.length);
+          for (let k = 0; k + 1 < v.length; k += 2) { const [x, z] = this.xz(v[k], v[k + 1]); r[k] = x; r[k + 1] = z; }
+          if (m[1] === 'exterior') rings.unshift(r); else rings.push(r);
+        }
+        if (rings.length && rings[0].length >= 6) parts.push({ rings, h: fl * 3 + 0.4, min: 0, floors: fl, src: 'catastro' });
+      }
+    }
+    return parts;
+  }
+
+  _useCatastro(data, cat) {
+    if (!cat) return;
+    let n = 0;
+    for (const [c, parts] of cat) {
+      if (!parts.length) continue; // el Catastro no tiene nada ahí: se deja lo del mapa
+      this._markOnRoute(parts);
+      data.per[c].buildings = parts; n += parts.length;
+    }
+    if (n && !this._catNote) { this._catNote = true; this._note(0, this.rx[0], this.rz[0], 'info', 'Edificios del Catastro (planta exacta y número de plantas)'); }
   }
 
   // Pasa los rasgos del mapa a metros y los ordena por trozo
@@ -1359,11 +1466,17 @@ export class SceneCartoon {
     }
     // Regla: ningún edificio puede tapar la ruta. Si el mapa pone uno encima del recorrido (calle cubierta,
     // soportal, error del mapa o del GPS), no se levanta y se anota.
-    for (const per of data.per) for (const b of per.buildings) {
+    for (const per of data.per) this._markOnRoute(per.buildings);
+    // Puentes y túneles: el perfil viene del GPX; aquí solo se marcan para no aplanar el terreno debajo
+  }
+
+  _markOnRoute(list) {
+    const route = this.route;
+    for (const b of list) {
       const o = b.rings[0];
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
       for (let k = 0; k < o.length; k += 2) { x0 = Math.min(x0, o[k]); x1 = Math.max(x1, o[k]); z0 = Math.min(z0, o[k + 1]); z1 = Math.max(z1, o[k + 1]); }
-      const q = this.nearestRoute((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 2);
+      const q = this.nearestRoute((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 2 + (this._snapBig ? 25 : 0));
       if (!q) continue;
       for (let i = Math.max(0, q.i - 40); i < Math.min(route.n, q.i + 40); i++) {
         // por donde pasa el ciclista (ya en su calle), no el GPS crudo: si no, el GPS desviado borraba casas
@@ -1372,7 +1485,6 @@ export class SceneCartoon {
         if (inPoly(b.rings, x, z)) { b.onRoute = true; this._note(i, 0, 0, 'fix', 'Edificio del mapa encima del recorrido: no se levanta'); break; }
       }
     }
-    // Puentes y túneles: el perfil viene del GPX; aquí solo se marcan para no aplanar el terreno debajo
   }
 
   // ---------- Trozos ----------
@@ -2344,6 +2456,7 @@ export class SceneCartoon {
     this.frameNo = (this.frameNo || 0) + 1;
     if (route && this.frameNo % 20 === 1) this._manage(distance);
     this._buildSome(this.mobile ? 6 : 10);
+    if (distance != null) this._curD = distance;
     if (this.crowds.size) {
       const t = performance.now() / 1000, cp = this.camera.position;
       for (const cr of this.crowds.values()) {
