@@ -1,16 +1,16 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=47';
-import { BikePhysics } from './physics.js?v=47';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=47';
-import { SessionStats, fmtTime, POWER_ZONES } from './metrics.js?v=47';
-import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=47';
-import { readActivityFiles } from './activity.js?v=47';
-import { Scene3D } from './scene.js?v=47';
-import { Hud, toast } from './hud.js?v=47';
-import { buildTcx, download } from './tcx.js?v=47';
-import { Bridge } from './connect.js?v=47';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=49';
+import { BikePhysics } from './physics.js?v=49';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=49';
+import { SessionStats, fmtTime, POWER_ZONES } from './metrics.js?v=49';
+import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=49';
+import { readActivityFiles } from './activity.js?v=49';
+import { Scene3D } from './scene.js?v=49';
+import { Hud, toast } from './hud.js?v=49';
+import { buildTcx, download } from './tcx.js?v=49';
+import { Bridge } from './connect.js?v=49';
 
-const APP_VERSION = 'v0.7.2';
+const APP_VERSION = 'v0.8.0';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -181,10 +181,10 @@ async function pickRoute(key) {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
     setRouteStatus('Cargando ruta…');
-    const r = await fetch(x.file);
+    const r = await fetch(x.file + '?v=49');
     await loadText(await r.text(), x.label, x.label);
     // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=47';
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=49';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
@@ -447,7 +447,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=47');
+      const { SceneCartoon } = await import('./cartoon.js?v=49');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;

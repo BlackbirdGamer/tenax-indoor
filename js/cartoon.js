@@ -7,12 +7,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata } from './landmarks.js?v=47';
+import { fromCatalog, fromName, fromWikidata } from './landmarks.js?v=49';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=47';
-import { decodeMvt } from './mvt.js?v=47';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=47';
+import { RIDER_PARAMS } from './rider-params.js?v=49';
+import { decodeMvt } from './mvt.js?v=49';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=49';
 
 const Z = 14;           // nivel de tesela (≈ 2 km de lado en España)
 const SUB = 4;          // trozos por lado de tesela (≈ 500 m)
@@ -336,6 +336,7 @@ export class SceneCartoon {
     this.flag = new Uint8Array(n);             // 1 = puente, 2 = túnel (no se aplana el terreno)
     this.street = new Array(n).fill(undefined); // nombre de la calle o camino de cada punto
     this.surf = new Uint8Array(n); // por dónde va cada punto: 0 sin camino en el mapa, 1 calle o carretera, 2 tierra
+    this.snapX = new Float32Array(n); this.snapZ = new Float32Array(n); // desplazamiento hasta el eje de esa calle o camino
     this.places = new Map();                    // pueblos y ciudades vistos en el mapa
     this.routeDem = null;
     this.routeReady = false;
@@ -442,9 +443,22 @@ export class SceneCartoon {
     // Calle muy por encima del relieve sin puente en el mapa (el modelo de 30 m emborrona tajos y barrancos):
     // se levanta una meseta ancha, no un montículo estrecho
     if (!q && this.over) { const q2 = this.nearestRoute(x, z, 60); if (q2 && this.over[q2.i]) q = q2; }
-    if (q && !this.flag[q.i] && !isNaN(this.relev[q.i])) {
+    // en puentes y túneles el relieve no se toca, salvo si apenas se separa de la ruta (vados, puentecillos):
+    // si no, el suelo quedaba por encima del camino y tapaba al ciclista
+    if (q && !isNaN(this.relev[q.i]) && (!this.flag[q.i] || this.openCut?.[q.i] || Math.abs(h - this.relev[q.i]) < 4 || (this.flag[q.i] === 1 && h > this.relev[q.i]))) {
       const t = this.over?.[q.i] ? 1 - smooth(16, 60, q.d) : 1 - smooth(5, 16, q.d);
       h += (this._routeElevAt(q.i, x, z) - h) * t;
+    }
+    // cauce bajo los puentes de piedra (ver spans)
+    if (this.spans) for (const sp of this.spans) {
+      const dx = sp.bx - sp.ax, dz = sp.bz - sp.az, L2 = dx * dx + dz * dz || 1;
+      const t = ((x - sp.ax) * dx + (z - sp.az) * dz) / L2;
+      if (t <= 0.02 || t >= 0.98) continue;
+      const lat = Math.abs((x - sp.ax) * dz - (z - sp.az) * dx) / Math.sqrt(L2), W = Math.max(14, sp.len * 0.55);
+      if (lat > W) continue;
+      const deck = sp.ya + (sp.yb - sp.ya) * t;
+      const depth = sp.clear * Math.pow(Math.sin(Math.PI * t), 0.7) * (1 - smooth(W * 0.35, W, lat));
+      h = Math.min(h, deck - depth);
     }
     return h;
   }
@@ -472,6 +486,60 @@ export class SceneCartoon {
   }
 
   // Altura del ciclista: perfil del relieve a lo largo de la ruta (o GPX mientras no haya relieve)
+  // Desplazamiento (suavizado) del punto de la ruta hasta su calle o camino del mapa: el GPS suele ir
+  // 2–5 m a un lado y el ciclista acababa rodando por la hierba junto al camino
+  _snap(fi) {
+    if (!this.snapX) return [0, 0];
+    const n = this.route.n, i0 = Math.round(fi);
+    let sx = 0, sz = 0, w = 0;
+    for (let k = i0 - 3; k <= i0 + 3; k++) {
+      if (k < 0 || k >= n) continue;
+      const wk = 4 - Math.abs(k - fi) > 0 ? 4 - Math.abs(k - fi) : 0.1;
+      // en puentes de piedra (tablero propio) y donde no hay camino, sin desplazamiento
+      const on = this.surf[k] && !(this.flag[k] === 1 && this.spans?.some((p) => k >= p.i0 && k <= p.i1));
+      sx += (on ? this.snapX[k] : 0) * wk; sz += (on ? this.snapZ[k] : 0) * wk; w += wk;
+    }
+    return w ? [sx / w, sz / w] : [0, 0];
+  }
+
+  // Altura del suelo visible bajo el ciclista (calzada, acera, camino o tablero del puente):
+  // se lanza un rayo hacia abajo en cada punto de la ruta y se guarda; así las ruedas y el pie
+  // nunca quedan hundidos en el asfalto ni flotando sobre él.
+  _groundAt(i) {
+    const n = this.route.n;
+    if (!this.groundY || this.groundY.length !== n) this.groundY = new Float32Array(n).fill(NaN);
+    if (!isNaN(this.groundY[i])) return this.groundY[i];
+    const [ox, oz] = this._snap(i);
+    const y0 = this._routeY(i), x = this.rx[i] + ox, z = this.rz[i] + oz;
+    const meshes = [];
+    for (const c of this.chunks.values()) for (const o of c.ground || []) {
+      const b = o.geometry.boundingBox;
+      if (x >= b.min.x && x <= b.max.x && z >= b.min.z && z <= b.max.z) meshes.push(o);
+    }
+    if (!meshes.length) return y0; // aún sin construir: no se guarda
+    this._gray = this._gray || new THREE.Raycaster();
+    this._gray.set(new THREE.Vector3(x, y0 + 2.6, z), new THREE.Vector3(0, -1, 0));
+    this._gray.far = 9;
+    const hits = this._gray.intersectObjects(meshes, false);
+    // la superficie más alta cerca de la ruta; si todo queda por encima (suelo que tapa el camino) la más baja
+    // de esas, salvo que sea un paso elevado; sin nada debajo (barranco) se queda la altura de la ruta
+    let g = y0;
+    const inWin = hits.find((h) => h.point.y <= y0 + 1.2 && h.point.y > y0 - 1.5);
+    if (inWin) g = inWin.point.y;
+    else { const above = hits.filter((h) => h.point.y > y0 + 1.2 && h.point.y < y0 + 2.6); if (above.length) g = above[above.length - 1].point.y; }
+    this.groundY[i] = g;
+    return g;
+  }
+
+  _riderY(fi) {
+    const i = Math.max(0, Math.min(this.route.n - 2, Math.floor(fi))), t = fi - i;
+    // mediana de tres puntos: un hueco suelto entre dos tramos de calzada no hace botar al ciclista
+    const n = this.route.n, g = (k) => this._groundAt(Math.max(0, Math.min(n - 1, k)));
+    const med = (k) => { const p = g(k - 1), q = g(k), r = g(k + 1); return Math.max(Math.min(p, q), Math.min(Math.max(p, q), r)); };
+    const a = med(i), b = med(i + 1);
+    return a + (b - a) * t;
+  }
+
   _routeY(fi) {
     const n = this.route.n;
     const i = Math.max(0, Math.min(n - 2, Math.floor(fi))), t = fi - i;
@@ -558,6 +626,9 @@ export class SceneCartoon {
         const d = this.demAt(lon2x(route.lon[i]), lat2y(route.lat[i]));
         if (!isNaN(d) && d < this.relev[i] - 6) this.over[i] = 1;
       }
+      // Puentes de la ruta sobre un tajo o un valle (el relieve queda más de 6 m por debajo): el modelo de 30 m
+      // los rellena, así que bajo el vano se excava un cauce y luego se levanta un puente de piedra con arcos
+      this._computeSpans();
       // Regla del relieve: donde el terreno del mapa se separa más de 20 m de la carretera durante 60 m o más
       // (puente o túnel sin marcar, gran desmonte o error del modelo), se anota como dudoso. Las diferencias
       // menores son normales en carreteras de montaña (el modelo tiene celdas de 30 m) y el terreno junto a la
@@ -899,6 +970,33 @@ export class SceneCartoon {
     return { per, areas, bridges, tunnels, named, pois };
   }
 
+  _computeSpans() {
+    const { route } = this, n = route.n;
+    if (!this.over) return;
+    // Túneles cortos (pasos inferiores de menos de 80 m): se abre una trinchera para que el ciclista se vea
+    this.openCut = this.openCut || new Uint8Array(n);
+    this.openCut.fill(0);
+    for (let i = 0; i < n; ) {
+      if (this.flag[i] !== 2) { i++; continue; }
+      let j = i; while (j + 1 < n && this.flag[j + 1] === 2) j++;
+      if ((j - i + 1) * route.step <= 80) this.openCut.fill(1, i, j + 1);
+      i = j + 1;
+    }
+    this.spans = [];
+    for (let i = 0; i < n; ) {
+      if (this.flag[i] !== 1) { i++; continue; }
+      let j = i; while (j + 1 < n && this.flag[j + 1] === 1) j++;
+      let deep = 0; for (let k = i; k <= j; k++) deep += this.over[k];
+      const len = (j - i + 1) * route.step;
+      if (deep >= Math.max(2, (j - i + 1) * 0.4) && len >= 20 && len < 400 && !isNaN(this.relev[i]) && !isNaN(this.relev[j])) {
+        const a = Math.max(0, i - 1), b = Math.min(n - 1, j + 1);
+        this.spans.push({ i0: a, i1: b, ax: this.rx[a], az: this.rz[a], bx: this.rx[b], bz: this.rz[b], ya: this.relev[a], yb: this.relev[b],
+          len: Math.hypot(this.rx[b] - this.rx[a], this.rz[b] - this.rz[a]), clear: Math.min(90, 0.75 * len + 10) });
+      }
+      i = j + 1;
+    }
+  }
+
   // Perfil de altura de la ruta dentro de esta tesela, con puentes y túneles en línea recta
   _profile(tx, ty, data) {
     const { route } = this;
@@ -907,13 +1005,25 @@ export class SceneCartoon {
         const ax = pts[k], az = pts[k + 1], bx = pts[k + 2] - ax, bz = pts[k + 3] - az;
         const L = Math.hypot(bx, bz);
         for (let s = 0; s <= L; s += 5) {
-          const q = this.nearestRoute(ax + (bx * s) / L, az + (bz * s) / L, 7);
-          if (q) this.flag[q.i] = v;
+          // todos los pasos de la ruta por este puente o túnel (la ruta puede cruzarlo dos veces)
+          const px = ax + (bx * s) / L, pz = az + (bz * s) / L, cx = Math.floor(px / 40), cz = Math.floor(pz / 40);
+          for (let gi = -1; gi <= 1; gi++) for (let gj = -1; gj <= 1; gj++) {
+            const a = this.grid.get((cx + gi) * 100000 + cz + gj);
+            if (a) for (const k of a) {
+              if ((this.rx[k] - px) ** 2 + (this.rz[k] - pz) ** 2 >= 49) continue;
+              // solo si la ruta va a lo largo del puente o túnel; si lo cruza de través, pasa por debajo o por encima
+              const k0 = Math.max(0, k - 1), k1 = Math.min(this.route.n - 1, k + 1);
+              const rdx = this.rx[k1] - this.rx[k0], rdz = this.rz[k1] - this.rz[k0];
+              const cos = Math.abs(rdx * bx + rdz * bz) / ((Math.hypot(rdx, rdz) || 1) * L);
+              if (cos > 0.75) this.flag[k] = v;
+            }
+          }
         }
       }
     };
     mark(data.bridges, 1);
     mark(data.tunnels, 2);
+    this._computeSpans();
     // Nombre de la calle o camino por el que pasa cada punto de la ruta
     const sites = data.areas.filter((a) => a.cls === 'stadium' || a.cls === 'park');
     for (let i = 0; i < route.n; i++) {
@@ -940,7 +1050,7 @@ export class SceneCartoon {
       }
       this.street[i] = name;
       // Firme: la calle, camino o carretera del mapa más cercana (a menos de 7 m)
-      let bs = 7 * 7, surf = 0;
+      let bs = 7 * 7, surf = 0, sx = 0, sz = 0;
       for (const per of data.per) for (const rd of per.roads) {
         if (rd.cls === 'rail') continue;
         const p = rd.pts;
@@ -949,10 +1059,31 @@ export class SceneCartoon {
           if (Math.min(ax, ax + bx) - 7 > x || Math.max(ax, ax + bx) + 7 < x || Math.min(az, az + bz) - 7 > z || Math.max(az, az + bz) + 7 < z) continue;
           const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1)));
           const d = (x - ax - bx * t) ** 2 + (z - az - bz * t) ** 2;
-          if (d < bs) { bs = d; surf = (rd.cls === 'track' || rd.cls === 'path') && rd.surface !== 'paved' && !['cycleway', 'footway', 'pedestrian', 'steps'].includes(rd.sub) ? 2 : 1; }
+          if (d < bs) {
+            bs = d; surf = (rd.cls === 'track' || rd.cls === 'path') && rd.surface !== 'paved' && !['cycleway', 'footway', 'pedestrian', 'steps'].includes(rd.sub) ? 2 : 1;
+            // caminos y calles estrechas: al centro; calzadas anchas: se respeta el lado del GPS, pero dentro del asfalto
+            const px = ax + bx * t, pz = az + bz * t, dd = Math.sqrt(d) || 1;
+            const hw = rd.sub === 'cycleway' ? 1.1 : rd.sub === 'footway' ? 1 : rd.sub === 'pedestrian' ? 4.5 : (ROADS[rd.cls]?.[0] ?? 4) / 2;
+            const keep = hw >= 3 ? Math.min(dd, hw * 0.55) : 0;
+            sx = px + ((x - px) / dd) * keep - x; sz = pz + ((z - pz) / dd) * keep - z;
+          }
         }
       }
       this.surf[i] = surf;
+      this.snapX[i] = sx; this.snapZ[i] = sz;
+    }
+    // Tramos sueltos de firme (menos de 50 m) entre dos tramos iguales: son cruces, no un cambio de firme
+    // (si no, aparecía un trozo de tierra encima del asfalto o al revés)
+    {
+      const sf = this.surf, minRun = Math.max(2, Math.round(50 / route.step));
+      for (let pass = 0; pass < 2; pass++) {
+        let a0 = 0;
+        for (let i = 1; i <= route.n; i++) {
+          if (i < route.n && sf[i] === sf[a0]) continue;
+          if (i - a0 < minRun && a0 > 0 && i < route.n && sf[a0 - 1] === sf[i]) sf.fill(sf[i], a0, i);
+          a0 = i;
+        }
+      }
     }
     // Regla: ningún edificio puede tapar la ruta. Si el mapa pone uno encima del recorrido (calle cubierta,
     // soportal, error del mapa o del GPS), no se levanta y se anota.
@@ -1028,7 +1159,50 @@ export class SceneCartoon {
     }
   }
 
+  // Baja los vértices del terreno que asoman por encima de los pasillos (cuadriláteros La, Ra, Lb, Rb)
+  _lowerTerrain(tg, corr) {
+    if (!corr || !corr.length) return;
+    const P = tg.attributes.position.array, cell = 12;
+    let buck = tg.userData.buck;
+    if (!buck) {
+      buck = new Map();
+      for (let v = 0; v < P.length / 3; v++) {
+        const key = Math.floor(P[v * 3] / cell) + ',' + Math.floor(P[v * 3 + 2] / cell);
+        (buck.get(key) || buck.set(key, []).get(key)).push(v);
+      }
+      tg.userData.buck = buck;
+    }
+    let moved = 0;
+    // cada tramo es un cuadrilátero (La, Ra, Lb, Rb): se baja el terreno bajo su superficie, interpolando
+    // a lo largo y a lo ancho (con 1 m de margen a cada lado, a la altura del borde)
+    for (let k = 0; k < corr.length; k += 4) {
+      const La = corr[k], Ra = corr[k + 1], Lb = corr[k + 2], Rb = corr[k + 3];
+      const ax = (La[0] + Ra[0]) / 2, az = (La[2] + Ra[2]) / 2, bx = (Lb[0] + Rb[0]) / 2, bz = (Lb[2] + Rb[2]) / 2;
+      const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, Ld = Math.sqrt(L2);
+      const hw = Math.hypot(La[0] - Ra[0], La[2] - Ra[2]) / 2 || 0.5, mg = hw + 8;
+      for (let cx = Math.floor((Math.min(ax, bx) - mg) / cell); cx <= Math.floor((Math.max(ax, bx) + mg) / cell); cx++)
+        for (let cz = Math.floor((Math.min(az, bz) - mg) / cell); cz <= Math.floor((Math.max(az, bz) + mg) / cell); cz++) {
+          const list = buck.get(cx + ',' + cz); if (!list) continue;
+          for (const v of list) {
+            const x = P[v * 3], z = P[v * 3 + 2];
+            const t = ((x - ax) * dx + (z - az) * dz) / L2;
+            if (t < -0.02 || t > 1.02) continue;
+            const sd = ((x - ax) * -dz + (z - az) * dx) / Ld; // + hacia L
+            if (Math.abs(sd) > mg) continue;
+            const u = Math.max(0, Math.min(1, (sd / hw + 1) / 2)), tt = Math.max(0, Math.min(1, t));
+            const ya = Ra[1] + (La[1] - Ra[1]) * u, yb = Rb[1] + (Lb[1] - Rb[1]) * u;
+            // fuera de la calzada, talud: el terreno puede subir, pero no tanto que sus triángulos tapen el borde
+            const out = Math.max(0, Math.abs(sd) - hw - 0.5);
+            const top = ya + (yb - ya) * tt - 0.15 + out * 0.6;
+            if (P[v * 3 + 1] > top && P[v * 3 + 1] - top < 3 + out * 0.5) { P[v * 3 + 1] = top; moved++; }
+          }
+        }
+    }
+    if (moved) { tg.attributes.position.needsUpdate = true; tg.computeVertexNormals(); tg.computeBoundingBox(); tg.computeBoundingSphere(); }
+  }
+
   _disposeChunk(c) {
+    if (this.groundY) this.groundY.fill(NaN);
     this.crowds?.delete(c.key);
     if (!c.group) return;
     this.scene.remove(c.group);
@@ -1082,9 +1256,11 @@ export class SceneCartoon {
     const roads = new Mesher(), lines = new Mesher(), solid = new Mesher(), area = new Mesher(), walk = new Mesher(), rte = new Mesher();
     const sports = new Sports(this, { roads, lines, solid });
     const urban = sub.buildings.length >= 12;
+    // Pasillos de calzada/acera/camino: después se baja el terreno que asome por encima de ellos
+    const corr = []; this._corr = corr;
     const ribbon = (m, pts, w, dy, color, fixedY) => {
       const dense = densify(pts, 4);
-      const L = [], R = [];
+      const L = [], R = [], rows = [], S = Math.max(1, Math.ceil(w / 4)), fixed = [];
       for (let k = 0; k < dense.length; k += 2) {
         const p = k > 0 ? k - 2 : k, q = k + 2 < dense.length ? k + 2 : k;
         let dx = dense[q] - dense[p], dz = dense[q + 1] - dense[p + 1];
@@ -1092,15 +1268,35 @@ export class SceneCartoon {
         dx /= len; dz /= len;
         const nx = -dz * w / 2, nz = dx * w / 2;
         const lx = dense[k] + nx, lz = dense[k + 1] + nz, rx = dense[k] - nx, rz = dense[k + 1] - nz;
-        const fy = fixedY ? fixedY(k / 2, dense.length / 2 - 1) : null;
+        const fy = fixedY ? fixedY(k / 2, dense.length / 2 - 1, dense[k], dense[k + 1]) : null;
+        fixed.push(fy != null);
         // Peralte máximo: los bordes no se alejan de la altura del eje más de un 12 % de la media anchura
         // (si no, junto a un barranco o un muro la calzada se dobla en grandes láminas inclinadas)
         const yc = fy ?? this.surfaceAt(dense[k], dense[k + 1]), lim = 0.3 + 0.12 * w / 2;
         const ey = (x, z) => fy ?? Math.max(yc - lim, Math.min(yc + lim, this.surfaceAt(x, z)));
-        L.push([lx, ey(lx, lz) - h0 + dy, lz]);
-        R.push([rx, ey(rx, rz) - h0 + dy, rz]);
+        // de derecha a izquierda, un punto cada ~4 m a lo ancho
+        const row = [];
+        for (let j = 0; j <= S; j++) { const f = j / S, x = rx + (lx - rx) * f, z = rz + (lz - rz) * f; row.push([x, ey(x, z) - h0 + dy, z]); }
+        rows.push(row);
       }
-      for (let k = 0; k + 1 < L.length; k++) m.quad(R[k], R[k + 1], L[k + 1], L[k], color);
+      // La calzada no copia cada bache del relieve: se suaviza a lo largo (±8 m). Si no, sube y baja ~1 m
+      // cada pocos metros en las laderas y los triángulos del terreno asoman por encima
+      if (rows.length > 2) {
+        const ys = rows.map((r) => r.map((p) => p[1]));
+        for (let k = 0; k < rows.length; k++) {
+          if (fixed[k]) continue;
+          for (let j = 0; j <= S; j++) {
+            let sv = 0, sw = 0;
+            for (let d = -2; d <= 2; d++) { const kk = k + d; if (kk < 0 || kk >= rows.length) continue; const wk = 3 - Math.abs(d); sv += ys[kk][j] * wk; sw += wk; }
+            rows[k][j][1] = sv / sw;
+          }
+        }
+      }
+      for (const r of rows) { R.push(r[0]); L.push(r[S]); }
+      for (let k = 0; k + 1 < L.length; k++) {
+        for (let j = 0; j < S; j++) m.quad(rows[k][j], rows[k + 1][j], rows[k + 1][j + 1], rows[k][j + 1], color);
+        if (m !== area) corr.push(L[k], R[k], L[k + 1], R[k + 1]);
+      }
       return { L, R };
     };
     for (const rd of sub.roads) {
@@ -1111,9 +1307,19 @@ export class SceneCartoon {
       if (rd.sub === 'footway' || rd.sub === 'pedestrian') { w = rd.sub === 'pedestrian' ? 9 : 2; color = C(rd.sub === 'pedestrian' ? '#c7b49a' : '#cfc3ad'); }
       const isWalk = rd.sub === 'footway' || rd.sub === 'pedestrian';
       if (rd.bridge) {
+        // ¿Es el puente de la ruta sobre un tajo? Entonces, puente de piedra con arcos (como los puentes históricos)
+        const mi = (rd.pts.length >> 2) * 2, qm = this.nearestRoute(rd.pts[mi], rd.pts[mi + 1], w + 4);
+        const sp = qm && this.spans?.find((p) => qm.i >= p.i0 && qm.i <= p.i1);
+        if (sp) continue; // ese puente se dibuja siguiendo la propia ruta (más abajo)
         // Tablero recto entre los extremos del puente, con barandillas y pilares
-        const ya = this.surfaceAt(rd.pts[0], rd.pts[1]), yb = this.surfaceAt(rd.pts[rd.pts.length - 2], rd.pts[rd.pts.length - 1]);
-        const fixedY = (k, n) => ya + ((yb - ya) * k) / Math.max(1, n);
+        // si la ruta cruza este puente, el tablero va a la altura de la ruta (el relieve de 30 m no ve bien los tajos)
+        const endY = (x, z) => { const q = this.nearestRoute(x, z, 12); return q && !isNaN(this.relev[q.i]) ? this.relev[q.i] : this.surfaceAt(x, z); };
+        const ya = endY(rd.pts[0], rd.pts[1]), yb = endY(rd.pts[rd.pts.length - 2], rd.pts[rd.pts.length - 1]);
+        const fixedY = (k, n, x, z) => {
+          // por donde pasa la ruta, el tablero sigue exactamente su altura (sin escalones al entrar y salir)
+          const q = x != null && this.nearestRoute(x, z, w / 2 + 1.5);
+          return q && !isNaN(this.relev[q.i]) ? this.relev[q.i] : ya + ((yb - ya) * k) / Math.max(1, n);
+        };
         const { L, R } = ribbon(roads, rd.pts, w, 0.35, color, fixedY);
         ribbon(solid, rd.pts, w + 1.2, 0.05, C('#c9c3b8'), fixedY);
         for (const side of [L, R]) {
@@ -1131,7 +1337,7 @@ export class SceneCartoon {
         continue;
       }
       const unpaved = (rd.cls === 'track' || rd.cls === 'path') && rd.surface !== 'paved' && !['cycleway', 'footway', 'pedestrian', 'steps'].includes(rd.sub);
-      if (unpaved) { dirtRibbon(this, rte, rd.pts, rd.cls === 'track' ? 3.2 : 1.8, 0.2, rd.cls === 'track'); continue; }
+      if (unpaved) { dirtRibbon(this, rte, rd.pts, rd.cls === 'track' ? 3.2 : 1.8, 0.1, rd.cls === 'track'); continue; } // por debajo del asfalto en los cruces
       if (urban && ['minor', 'tertiary', 'secondary', 'primary', 'service'].includes(rd.cls) && !rd.sub) {
         ribbon(walk, rd.pts, w + 3.4, 0.16, C('#e4e0d8')); // acera, más clara que el suelo
       }
@@ -1140,6 +1346,37 @@ export class SceneCartoon {
       if (['primary', 'secondary', 'tertiary', 'trunk', 'motorway'].includes(rd.cls)) dashes(this, lines, rd.pts, 0.28);
     }
     for (const wv of sub.water) ribbon(area, wv.pts, wv.w, 0.12, GROUND.water);
+    // Puentes de piedra de la ruta: el tablero va exactamente por donde pasa la ruta
+    for (const [si, sp] of (this.spans || []).entries()) {
+      const mx = (sp.ax + sp.bx) / 2, mz = (sp.az + sp.bz) / 2;
+      if (mx < cX0 || mx >= cX1 || mz < cZ0 || mz >= cZ1) continue;
+      if (this.spans.slice(0, si).some((o) => Math.hypot((o.ax + o.bx) / 2 - mx, (o.az + o.bz) / 2 - mz) < 25)) continue; // segunda pasada
+      const pts = [];
+      for (let i = Math.max(0, sp.i0 - 1); i <= Math.min(this.route.n - 1, sp.i1 + 1); i++) pts.push(this.rx[i], this.rz[i]);
+      const fixedY = (k, n, x, z) => { const q = this.nearestRoute(x, z, 8); return q && !isNaN(this.relev[q.i]) ? this.relev[q.i] : sp.ya + (sp.yb - sp.ya) * (k / Math.max(1, n)); };
+      // si la ruta vuelve a cruzarlo (ida y vuelta), el tablero se ensancha para que las dos pasadas vayan por encima
+      let off = 0;
+      for (const o of this.spans.slice(si + 1)) {
+        if (Math.hypot((o.ax + o.bx) / 2 - mx, (o.az + o.bz) / 2 - mz) >= 25) continue;
+        for (let i = o.i0; i <= o.i1; i++) {
+          let best = Infinity; for (let k = 0; k + 3 < pts.length; k += 2) {
+            const ax = pts[k], az = pts[k + 1], bx = pts[k + 2] - ax, bz = pts[k + 3] - az, L2 = bx * bx + bz * bz || 1;
+            const t = Math.max(0, Math.min(1, ((this.rx[i] - ax) * bx + (this.rz[i] - az) * bz) / L2));
+            best = Math.min(best, Math.hypot(this.rx[i] - ax - bx * t, this.rz[i] - az - bz * t));
+          }
+          off = Math.max(off, Math.min(8, best));
+        }
+      }
+      const bw = 9 + 2 * off;
+      const { L, R } = ribbon(roads, pts, bw, 0.35, C('#8a8e93'), fixedY);
+      ribbon(solid, pts, bw + 1.2, 0.05, C('#c9c3b8'), fixedY);
+      for (const side of [L, R]) for (let k = 0; k + 1 < side.length; k++) {
+        const a = side[k], b = side[k + 1];
+        solid.quad(a, b, [b[0], b[1] + 1.0, b[2]], [a[0], a[1] + 1.0, a[2]], C('#cbb895'));
+        solid.quad(b, a, [a[0], a[1] + 1.0, a[2]], [b[0], b[1] + 1.0, b[2]], C('#cbb895'));
+      }
+      stoneBridge(this, solid, L, R, sp);
+    }
     // Pistas, campos y agua: polígonos nítidos encima del terreno (solo los pequeños y llanos)
     for (const a of areas) {
       if (!a.crisp) continue;
@@ -1232,7 +1469,10 @@ export class SceneCartoon {
     for (let i = 0; i < this.route.n; i++) {
       const gx = lon2x(this.route.lon[i]) * SUB, gy = lat2y(this.route.lat[i]) * SUB;
       const s0 = this.surf[i] ?? 0;
-      const want = Math.floor(gx) === c.gcx && Math.floor(gy) === c.gcy && s0 !== 1 ? (s0 === 2 || !urban ? 2 : 3) : 0;
+      // s0 = 1 o 2: va por una calle o un camino del mapa, que ya se dibuja (no se pone otra capa encima)
+      let want = Math.floor(gx) === c.gcx && Math.floor(gy) === c.gcy && s0 === 0 ? (!urban ? 2 : 3) : 0;
+      // sobre una pista de atletismo o un campo se rueda por ellos, sin otra capa encima
+      if (want && areas.some((a) => a.crisp && (a.cls === 'track' || a.cls === 'pitch') && this.rx[i] >= a.x0 && this.rx[i] <= a.x1 && this.rz[i] >= a.z0 && this.rz[i] <= a.z1 && inPoly(a.rings, this.rx[i], this.rz[i]))) want = 0;
       if (want !== kind || !want) {
         if (rp.length) { rp.push(this.rx[i], this.rz[i]); flush(); }
         kind = want;
@@ -1242,9 +1482,20 @@ export class SceneCartoon {
     }
     flush();
 
+    // El terreno nunca asoma por encima de una calzada, acera o camino: los vértices que quedan dentro
+    // de un pasillo y por encima de él se bajan (antes salían triángulos de tierra o hierba sobre el asfalto).
+    // Los pasillos de los trozos vecinos también cuentan (una calle puede cruzar el borde).
+    this._corr = null;
+    c.corr = corr; c.terrain = tg;
+    const near = [...this.chunks.values()].filter((o) => o !== c && o.terrain && Math.abs(o.gcx - c.gcx) <= 1 && Math.abs(o.gcy - c.gcy) <= 1);
+    this._lowerTerrain(tg, corr);
+    for (const o of near) { this._lowerTerrain(tg, o.corr); this._lowerTerrain(o.terrain, corr); if (o.areaGeo) this._lowerTerrain(o.areaGeo, corr); }
+
     for (const [m, mat, order] of [[area, this.mat.area, 1], [rte, this.mat.route, 2], [walk, this.mat.walk, 3], [roads, this.mat.road, 4], [lines, this.mat.line, 5], [solid, this.mat.solid, 0]]) {
       const g = m.geometry();
       if (!g) continue;
+      // agua, pistas y campos tampoco tapan una calzada o camino que pase por encima (vados, orillas)
+      if (m === area) { this._lowerTerrain(g, corr); for (const o of near) this._lowerTerrain(g, o.corr); c.areaGeo = g; }
       const mesh = new THREE.Mesh(g, mat);
       mesh.renderOrder = order;
       group.add(mesh);
@@ -1439,6 +1690,11 @@ export class SceneCartoon {
 
     this.scene.add(group);
     c.group = group;
+    // superficies sobre las que se rueda (para colocar al ciclista sobre lo que se ve)
+    const gm = new Set([this.mat.terrain, this.mat.area, this.mat.route, this.mat.walk, this.mat.road, this.mat.solid]);
+    c.ground = group.children.filter((o) => o.isMesh && gm.has(o.material));
+    for (const o of c.ground) o.geometry.computeBoundingBox();
+    if (this.groundY) this.groundY.fill(NaN);
   }
 
   // ---------- Ciclista ----------
@@ -1527,8 +1783,12 @@ export class SceneCartoon {
     if (!this.renderer || !this.route) return;
     const dt = anim?.dt ?? 1 / 30;
     const k = (tau) => 1 - Math.exp(-Math.max(dt, 1 / 120) / tau);
-    const { fi, x, z } = this._index(pos);
-    const y = this._routeY(fi);
+    const { fi, x: x0, z: z0 } = this._index(pos);
+    const [ox, oz] = this._snap(fi);
+    const x = x0 + ox, z = z0 + oz;
+    const yr = this._riderY(fi);
+    this._ry = this._ry == null || Math.abs(yr - this._ry) > 3 ? yr : this._ry + (yr - this._ry) * k(0.12);
+    const y = this._ry;
     const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
     const hdg = (p) => Math.atan2((p.lon - pos.lon) * Math.cos((pos.lat * Math.PI) / 180), p.lat - pos.lat);
     const target = hdg(ahead);
@@ -1751,7 +2011,10 @@ function dirtRibbon(sc, m, pts, w, dy, track) {
       const col = tmp.copy(DIRT[c]).offsetHSL(0, 0, (hash(Math.round(x * 4), Math.round(z * 4)) - 0.5) * 0.07).clone();
       return { v: [x, sc.surfaceAt(x, z) - sc.h0 + dy + o, z], col };
     });
-    if (prev) for (let j = 0; j + 1 < row.length; j++) m.quadC(prev[j].v, row[j].v, row[j + 1].v, prev[j + 1].v, prev[j].col, row[j].col, row[j + 1].col, prev[j + 1].col);
+    if (prev) {
+      for (let j = 0; j + 1 < row.length; j++) m.quadC(prev[j].v, row[j].v, row[j + 1].v, prev[j + 1].v, prev[j].col, row[j].col, row[j + 1].col, prev[j + 1].col);
+      sc._corr?.push(prev[row.length - 2].v, prev[1].v, row[row.length - 2].v, row[1].v);
+    }
     prev = row;
   }
 }
@@ -1776,8 +2039,62 @@ function pavers(sc, m, lines, pts, w, color) {
       const col = edge && (j === 0 || j === prof.length - 1) ? kerb : tmp.copy(color).offsetHSL(0, 0, ((Math.floor(along / 2) + j) % 2 ? 0.025 : -0.025)).clone();
       return { v: [x, Math.max(yc - lim, Math.min(yc + lim, sc.surfaceAt(x, z))) - sc.h0 + 0.2, z], col };
     });
-    if (prev) for (let j = 0; j + 1 < row.length; j++) m.quadC(prev[j].v, row[j].v, row[j + 1].v, prev[j + 1].v, row[j].col, row[j].col, row[j].col, row[j].col);
+    if (prev) {
+      for (let j = 0; j + 1 < row.length; j++) m.quadC(prev[j].v, row[j].v, row[j + 1].v, prev[j + 1].v, row[j].col, row[j].col, row[j].col, row[j].col);
+      sc._corr?.push(prev[6].v, prev[0].v, row[6].v, row[0].v);
+    }
     prev = row;
+  }
+}
+
+// Puente de piedra con un gran arco central y arcos menores a los lados. L y R: bordes del tablero.
+function stoneBridge(sc, m, L, R, sp) {
+  const n = L.length; if (n < 3) return;
+  const stone = new THREE.Color('#bfa985'), dark = new THREE.Color('#8f7b5c'), tmp = new THREE.Color();
+  const sAt = [0]; for (let k = 1; k < n; k++) sAt.push(sAt[k - 1] + Math.hypot(L[k][0] - L[k - 1][0], L[k][2] - L[k - 1][2]));
+  const S = sAt[n - 1];
+  const top = (k) => (L[k][1] + R[k][1]) / 2 - 0.1;
+  // arcos: uno central (55 % del vano) y, si cabe, dos más pequeños a cada lado
+  const arches = [{ c: S / 2, hw: S * 0.275, rise: 1 }];
+  const side = (S * 0.45 - 4) / 2;
+  if (side > 6) for (const sgn of [-1, 1]) { const hw = Math.min(7, side / 2 - 1); arches.push({ c: S / 2 + sgn * (S * 0.275 + 2 + hw), hw, rise: 0.8 }); }
+  const archY = (s, yTop, ground) => {
+    let y = -Infinity;
+    for (const a of arches) {
+      const u = (s - a.c) / a.hw; if (Math.abs(u) >= 1) continue;
+      const crown = yTop - 4, spring = Math.max(ground, crown - Math.max(a.hw * 1.6, (yTop - ground) * 0.75 * a.rise));
+      y = Math.max(y, spring + (crown - spring) * Math.sqrt(1 - u * u));
+    }
+    return y;
+  };
+  const off = (P, Q, f) => [P[0] + (P[0] - Q[0]) * f, P[1], P[2] + (P[2] - Q[2]) * f];
+  const bottoms = [];
+  for (let k = 0; k < n; k++) {
+    const yt = top(k);
+    const gL = sc.surfaceAt(L[k][0], L[k][2]) - sc.h0, gR = sc.surfaceAt(R[k][0], R[k][2]) - sc.h0, g = Math.min(gL, gR) - 1;
+    const ay = archY(sAt[k], yt, g);
+    bottoms.push(Math.max(g, ay));
+  }
+  for (let k = 0; k + 1 < n; k++) {
+    const shade = (hash(k, 7) - 0.5) * 0.06;
+    const col = tmp.copy(stone).offsetHSL(0, 0, shade).clone();
+    // muros laterales (un poco más anchos que el tablero) desde el arco o el suelo hasta el tablero
+    for (const [A, Bv] of [[L, R], [R, L]]) {
+      const a0 = off(A[k], Bv[k], 0.06), a1 = off(A[k + 1], Bv[k + 1], 0.06);
+      const p0 = [a0[0], bottoms[k], a0[2]], p1 = [a1[0], bottoms[k + 1], a1[2]], q0 = [a0[0], top(k), a0[2]], q1 = [a1[0], top(k + 1), a1[2]];
+      m.quad(p1, p0, q0, q1, col); m.quad(p0, p1, q1, q0, col); // por las dos caras
+    }
+    // intradós: superficie bajo el arco o base del muro
+    const l0 = off(L[k], R[k], 0.06), l1 = off(L[k + 1], R[k + 1], 0.06), r0 = off(R[k], L[k], 0.06), r1 = off(R[k + 1], L[k + 1], 0.06);
+    const u = (P, y) => [P[0], y, P[2]];
+    m.quad(u(l0, bottoms[k]), u(r0, bottoms[k]), u(r1, bottoms[k + 1]), u(l1, bottoms[k + 1]), dark);
+    m.quad(u(l1, bottoms[k + 1]), u(r1, bottoms[k + 1]), u(r0, bottoms[k]), u(l0, bottoms[k]), dark);
+  }
+  // remates en los extremos
+  for (const k of [0, n - 1]) {
+    const l = off(L[k], R[k], 0.06), r = off(R[k], L[k], 0.06);
+    m.quad([l[0], bottoms[k], l[2]], [r[0], bottoms[k], r[2]], [r[0], top(k), r[2]], [l[0], top(k), l[2]], stone);
+    m.quad([r[0], bottoms[k], r[2]], [l[0], bottoms[k], l[2]], [l[0], top(k), l[2]], [r[0], top(k), r[2]], stone);
   }
 }
 

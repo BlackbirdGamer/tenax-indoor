@@ -61,7 +61,8 @@ M = dict(
     stripe=mat("kit_stripe", "#ff6a13", 0.7),
     bibs=mat("kit_bibs", "#121315", 0.8),
     socks=mat("kit_socks", "#f4f4f2", 0.85),
-    shoes=mat("kit_shoes", "#1a1a1c", 0.45),
+    shoes=mat("kit_shoes", "#e9e9e6", 0.4),
+    sole=mat("kit_sole", "#1b1b1d", 0.6),
     shoe_acc=mat("kit_shoe_acc", "#ff6a13", 0.45),
     gloves=mat("kit_gloves", "#202226", 0.7),
     helmet=mat("kit_helmet", "#f4f4f4", 0.35),
@@ -363,6 +364,12 @@ def build_human():
     eyebrows = HS.add_mhclo_asset(os.path.join(D, "eyebrows", "eyebrow001", "eyebrow001.mhclo"), bm, asset_type="Eyebrows", subdiv_levels=0)
     shoes = HS.add_mhclo_asset(os.path.join(D, 'clothes', 'shoes06', 'shoes06.mhclo'), bm, asset_type='Clothes', subdiv_levels=0)
     shoes.data.materials.clear(); shoes.data.materials.append(M['shoes'])
+    # zapatilla blanca con suela y talonera oscuras (las negras se perdían contra la bici y la sombra)
+    shoes.data.materials.append(M['sole'])
+    mw = shoes.matrix_world
+    zmin = min((mw @ v.co).z for v in shoes.data.vertices)
+    for poly in shoes.data.polygons:
+        if (mw @ poly.center).z < zmin + 0.022: poly.material_index = 1
     # fijar las formas (shape keys de MPFB) en la malla y quitar la geometría auxiliar
     print("SHAPEKEYS", len(bm.data.shape_keys.key_blocks) if bm.data.shape_keys else 0)
     bpy.ops.object.select_all(action='DESELECT'); bm.select_set(True); bpy.context.view_layer.objects.active = bm
@@ -766,6 +773,9 @@ if DIAG:
     for f in ([] if 'norender' in ARGS else (0, 6, 12, 18)):
         render(f"diag_{KIND}_front{f:02d}.png", (0, -3.2, 0.7), (0, 0, 0.7), f, 50)
         render(f"diag_{KIND}_side{f:02d}.png", (-2.4, 0.0, 0.65), (0, 0.0, 0.65), f, 50)
+        render(f"diag_{KIND}_feet{f:02d}.png", (-0.9, -0.7, 0.45), (0, 0.05, 0.3), f, 40)
+    render(f"diag_{KIND}_hands.png", (-0.7, -1.2, 1.25), (0, -0.5, 0.95), 0, 50)
+    render(f"diag_{KIND}_rear.png", (0.5, 1.6, 0.6), (0, 0.1, 0.55), 6, 45)
 
 if PREVIEW:
     render(f"prev_{KIND}_side.png", (-3.4, -0.1, 1.0), (0, -0.1, 0.8), 1, 50)
@@ -775,9 +785,9 @@ if PREVIEW:
     g = bpy.data.objects.get('ground')
     if g: bpy.data.objects.remove(g, do_unlink=True)
 
-# exportar
+# exportar (sin el suelo, la cámara ni la luz de las vistas previas)
 for o in list(bpy.data.objects):
-    if o.type in ('CAMERA', 'LIGHT'): bpy.data.objects.remove(o, do_unlink=True)
+    if o.type in ('CAMERA', 'LIGHT') or o.name.startswith('ground'): bpy.data.objects.remove(o, do_unlink=True)
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, f"ciclista2_{KIND}.glb"), export_format='GLB', export_animations=True,
                           export_animation_mode='SCENE', export_skins=True, export_image_format='JPEG', export_jpeg_quality=85,
                           export_apply=False, export_yup=True, export_def_bones=True, export_optimize_animation_size=True)
