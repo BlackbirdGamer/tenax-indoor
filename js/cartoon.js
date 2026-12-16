@@ -7,17 +7,17 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=98';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=99';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=98';
-import { applyKit } from './kit.js?v=98';
-import { equipped } from './shop.js?v=98';
-import { decodeMvt } from './mvt.js?v=98';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=98';
-import { Ortho, orthoCovers } from './ortho.js?v=98';
-import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=98';
-import { Facades } from './facades.js?v=98';
+import { RIDER_PARAMS } from './rider-params.js?v=99';
+import { applyKit } from './kit.js?v=99';
+import { equipped } from './shop.js?v=99';
+import { decodeMvt } from './mvt.js?v=99';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=99';
+import { Ortho, orthoCovers } from './ortho.js?v=99';
+import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=99';
+import { Facades } from './facades.js?v=99';
 // Suelo del campo según la ortofoto (ver soilClass): verde, verde amarillento, rastrojo, arado, descampado, monte, roca
 const SOIL = ['#9cc56b', '#b2c274', '#d6c57c', '#c9a77c', '#d9cba6', '#8fae60', '#c6bfae'].map((h) => new THREE.Color(h));
 
@@ -373,6 +373,7 @@ export class SceneCartoon {
     this.flag = new Uint8Array(n);             // 1 = puente, 2 = túnel (no se aplana el terreno)
     this.street = new Array(n).fill(undefined); // nombre de la calle o camino de cada punto
     this.surf = new Uint8Array(n); // por dónde va cada punto: 0 sin camino en el mapa, 1 calle o carretera, 2 tierra
+    this._onTrack = null; // puntos que van por una pista de atletismo del mapa
     this.snapX = new Float32Array(n); this.snapZ = new Float32Array(n); // desplazamiento hasta el eje de esa calle o camino
     this.rbt = new Uint8Array(n); // 1 = punto desviado para rodear una rotonda (el GPS cortaba por el centro)
     this.places = new Map();                    // pueblos y ciudades vistos en el mapa
@@ -1078,6 +1079,53 @@ export class SceneCartoon {
     return false;
   }
 
+  // Ajusta un rectángulo del mapa al volumen que mide el LiDAR (alturas sobre el suelo): busca el desplazamiento que
+  // mejor encaja (hasta 12 m), luego el largo y el ancho reales y la altura (percentil 90). null si no hay datos claros.
+  _fitLidar(R, g) {
+    if (!g) return null;
+    const S = 1.5, M = 14, at = (u, v) => {
+      const [la, lo] = this.ll(R.cx + R.ux * u + R.vx * v, R.cz + R.uz * u + R.vz * v);
+      return lidarAt(g, la, lo);
+    };
+    const nu = Math.ceil((R.L / 2 + M) / S), nv = Math.ceil((R.W / 2 + M) / S), W = 2 * nu + 1, Hn = 2 * nv + 1;
+    const hgt = new Float32Array(W * Hn);
+    let unk = 0;
+    for (let j = 0; j < Hn; j++) for (let i = 0; i < W; i++) { const h = at((i - nu) * S, (j - nv) * S); if (!(h >= 0)) unk++; hgt[j * W + i] = h >= 0 ? h : NaN; }
+    if (unk > 0.3 * W * Hn) return null;
+    const on = (i, j) => hgt[j * W + i] >= 2.5;
+    const hu = Math.round(R.L / 2 / S), hv = Math.round(R.W / 2 / S), rng = Math.round(12 / S);
+    let best = -Infinity, bi = 0, bj = 0;
+    for (let dj = -rng; dj <= rng; dj++) for (let di = -rng; di <= rng; di++) {
+      let sc = 0;
+      for (let j = nv + dj - hv; j <= nv + dj + hv; j++) for (let i = nu + di - hu; i <= nu + di + hu; i++) sc += on(i, j) ? 1 : -1;
+      sc -= 0.01 * (di * di + dj * dj); // a igualdad, el menor desplazamiento
+      if (sc > best) { best = sc; bi = di; bj = dj; }
+    }
+    // Largo y ancho: filas y columnas (con 4 m de holgura) donde más de la mitad de las celdas tienen volumen
+    const ext = (along) => {
+      const [n0, nC, h0, h1, o0, o1] = along ? [W, nu + bi, hu, hv, nv + bj, 0] : [Hn, nv + bj, hv, hu, nu + bi, 0];
+      const pad = Math.round(4 / S), keep = [];
+      for (let a = nC - h0 - pad; a <= nC + h0 + pad; a++) {
+        if (a < 0 || a >= n0) continue;
+        let k = 0, t = 0;
+        for (let b = o0 - h1; b <= o0 + h1; b++) { const v = along ? on(a, b) : on(b, a); t++; if (v) k++; }
+        if (k > t / 2) keep.push(a);
+      }
+      return keep.length ? [keep[0], keep[keep.length - 1]] : null;
+    };
+    const eu = ext(true), ev = ext(false);
+    if (!eu || !ev) return null;
+    const u0 = (eu[0] - nu - 0.5) * S, u1 = (eu[1] - nu + 0.5) * S, v0 = (ev[0] - nv - 0.5) * S, v1 = (ev[1] - nv + 0.5) * S;
+    const L = u1 - u0, Wd = v1 - v0;
+    if (L < 5 || Wd < 3 || L > R.L * 1.5 + 8 || Wd > R.W * 1.5 + 8) return null;
+    const hs = [];
+    for (let j = ev[0]; j <= ev[1]; j++) for (let i = eu[0]; i <= eu[1]; i++) if (on(i, j)) hs.push(hgt[j * W + i]);
+    if (hs.length < 0.4 * (eu[1] - eu[0] + 1) * (ev[1] - ev[0] + 1)) return null;
+    hs.sort((a, b) => a - b);
+    const um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
+    return { R: { cx: R.cx + R.ux * um + R.vx * vm, cz: R.cz + R.uz * um + R.vz * vm, L, W: Wd }, h: hs[Math.floor(0.9 * (hs.length - 1))] };
+  }
+
   // Tramos a lo largo de un rectángulo (eje largo, u de −L/2 a L/2) por los que no pasa la trayectoria del ciclista,
   // dejando 'gap' metros libres a cada lado de por donde pasa
   _freeSpans(R, gap) {
@@ -1569,8 +1617,13 @@ export class SceneCartoon {
         }
         return [Math.sqrt(best), bx, bz];
       };
+      // Una pista de atletismo del mapa también es firme por el que se rueda (salidas y llegadas en estadios):
+      // el GPS que va por ella no se lleva a la calle de al lado
+      const tracks = (data.areas || []).filter((a) => a.cls === 'track');
+      const onTrack = (x, z) => tracks.some((a) => x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && inPoly(a.rings, x, z));
       for (let i = 0; i < route.n; i++) {
         if (this.surf[i] || !mr.has(i)) continue;
+        if (onTrack(this.rx[i], this.rz[i])) { this.surf[i] = 1; (this._onTrack ||= new Set()).add(i); continue; }
         let cand = [];
         for (let d = 1; d <= 8; d++) for (const k of [i - d, i + d]) { const r = mr.get(k); if (r && !cand.includes(r)) cand.push(r); }
         let best = null;
@@ -2271,11 +2324,26 @@ export class SceneCartoon {
       }
       if (!F) { this._note(-1, R.cx, R.cz, 'doubt', 'Grada en el mapa sin campo al lado: se deja como edificio'); continue; }
       const own = sub.buildings.filter((b) => covers(st.ring, b));
-      const h = own.reduce((m, b) => Math.max(m, b.h), 6);
+      let h = own.reduce((m, b) => Math.max(m, b.h), 6), hitRing = st.ring;
+      // Medidas reales: el contorno del mapa puede estar desplazado (se calcó sobre fotos inclinadas). Con el LiDAR del
+      // IGN se busca dónde está de verdad el volumen, su largo, su ancho y su altura, y se dibuja con esas medidas.
+      const fit = this._fitLidar(R, this.lidar?.grid(c.key));
+      if (fit) {
+        const moved = Math.hypot(fit.R.cx - R.cx, fit.R.cz - R.cz);
+        Object.assign(R, fit.R);
+        h = fit.h;
+        hitRing = [];
+        for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) hitRing.push(R.cx + (R.ux * a * R.L + R.vx * b * R.W) / 2, R.cz + (R.uz * a * R.L + R.vz * b * R.W) / 2);
+        this._note(-1, R.cx, R.cz, moved > 2 ? 'fix' : 'info', `Grada medida con LiDAR: ${R.L.toFixed(0)} × ${R.W.toFixed(0)} m y ${h.toFixed(0)} m de alto` + (moved > 2 ? `; el mapa la tenía desplazada ${moved.toFixed(0)} m` : ''));
+      }
       // Si el recorrido cruza la grada, se deja un pasillo de su anchura más 3 m a cada lado (como la puerta o el
       // vomitorio real por donde sale la carrera) y se dibujan los tramos que quedan a cada lado
-      const parts = this._routeHits(st.ring, R) ? this._freeSpans(R, 3) : [[-R.L / 2, R.L / 2]];
-      if (parts.length !== 1 || parts[0][1] - parts[0][0] < R.L - 0.01) this._note(-1, R.cx, R.cz, 'fix', parts.length ? 'Grada cruzada por el recorrido: se abre un paso por donde pasa el ciclista' : 'Grada del mapa encima del recorrido: no se levanta');
+      const parts = this._routeHits(hitRing, R) ? this._freeSpans(R, 3) : [[-R.L / 2, R.L / 2]];
+      // Si el recorrido solo roza un extremo (margen de medida del LiDAR) se recorta ese extremo; si la cruzase por el
+      // medio, se abre un paso y queda en la revisión como duda, porque eso solo pasa si hay una puerta real
+      const cut = parts.length !== 1 || parts[0][1] - parts[0][0] < R.L - 0.01;
+      const mid = parts.length !== 1 || (parts[0][0] > -R.L / 2 + 4 && parts[0][1] < R.L / 2 - 4);
+      if (cut) this._note(-1, R.cx, R.cz, mid ? 'doubt' : 'fix', !parts.length ? 'Grada del mapa encima del recorrido: no se levanta' : mid ? 'Grada cruzada por el recorrido por el medio: se abre un paso (revisar)' : 'El recorrido pasa rozando el extremo de la grada: se recorta ese extremo');
       for (const [a, b] of parts) {
         if (b - a < 4) continue;
         const m = (a + b) / 2;
@@ -2351,7 +2419,7 @@ export class SceneCartoon {
         const gx = lon2x(this.route.lon[i]) * SUB, gy = lat2y(this.route.lat[i]) * SUB;
         const mine = Math.floor(gx) === c.gcx && Math.floor(gy) === c.gcy && this.surf[i] && !this.flag[i] && !this.flag[i + 1];
         const rd = mine ? this._mroad?.get(i) : null;
-        const k = !mine ? null : this.surf[i] === 2 ? '#c9a878' : rd?.sub === 'cycleway' ? '#b0756a' : rd?.sub === 'footway' ? '#cfc3ad' : rd?.sub === 'pedestrian' ? '#c7b49a' : (ROADS[rd?.cls]?.[1] ?? '#8a8e93');
+        const k = !mine ? null : this._onTrack?.has(i) && !rd ? '#c4623f' : this.surf[i] === 2 ? '#c9a878' : rd?.sub === 'cycleway' ? '#b0756a' : rd?.sub === 'footway' ? '#cfc3ad' : rd?.sub === 'pedestrian' ? '#c7b49a' : (ROADS[rd?.cls]?.[1] ?? '#8a8e93');
         if (k !== key) { out(); key = k; if (k) { const [x, z] = this._pathXZ(i * 4); pts.push(x, z); } } // sin hueco al cambiar de firme
         if (!k) continue;
         for (let q = 1; q <= 4; q++) { const [x, z] = this._pathXZ(i * 4 + q); pts.push(x, z); }

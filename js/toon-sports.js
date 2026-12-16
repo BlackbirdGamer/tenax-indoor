@@ -165,7 +165,7 @@ export class Sports {
   grandstand(R, F, height, others) {
     const side = Math.sign((F.cx - R.cx) * R.vx + (F.cz - R.cz) * R.vz) || 1; // hacia el campo
     const depth = 0.85, rows = Math.max(3, Math.min(16, Math.floor((R.W - 1) / depth)));
-    const step = Math.min(0.5, Math.max(0.35, (Math.min(height, 14) - 1.5) / rows));
+    const step = Math.min(0.8, Math.max(0.3, (height - 4.1) / rows)); // la cubierta queda a la altura real (base + height)
     const seatA = new THREE.Color('#c8372f'), seatB = new THREE.Color('#e8e4da'), concrete = new THREE.Color('#bdb8ae');
     let base = Infinity;
     for (const u of [-R.L / 2, 0, R.L / 2]) for (const v of [-R.W / 2, R.W / 2]) base = Math.min(base, this.at(R, u, v, 0)[1]);
