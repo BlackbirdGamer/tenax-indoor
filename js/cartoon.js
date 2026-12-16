@@ -7,12 +7,15 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=77';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=86';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=77';
-import { decodeMvt } from './mvt.js?v=77';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=77';
+import { RIDER_PARAMS } from './rider-params.js?v=86';
+import { decodeMvt } from './mvt.js?v=86';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=86';
+import { Ortho, orthoCovers } from './ortho.js?v=86';
+// Suelo del campo según la ortofoto (ver soilClass): verde, verde amarillento, rastrojo, arado, descampado, monte, roca
+const SOIL = ['#9cc56b', '#b2c274', '#d6c57c', '#c9a77c', '#d9cba6', '#8fae60', '#c6bfae'].map((h) => new THREE.Color(h));
 
 const Z = 14;           // nivel de tesela (≈ 2 km de lado en España)
 const SUB = 4;          // trozos por lado de tesela (≈ 500 m)
@@ -22,6 +25,17 @@ const RADIUS = 340;     // anchura de la franja a cada lado de la ruta (m)
 const DEM_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 const OFM = 'https://tiles.openfreemap.org/planet';
 
+// Distancia de (x, z) a una polilínea [x0, z0, x1, z1…] y el punto más cercano
+function projPoly(p, x, z) {
+  let best = Infinity, bx = p[0], bz = p[1];
+  for (let k = 0; k + 3 < p.length; k += 2) {
+    const ax = p[k], az = p[k + 1], ex = p[k + 2] - ax, ez = p[k + 3] - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1)));
+    const qx = ax + ex * t, qz = az + ez * t, d = (x - qx) ** 2 + (z - qz) ** 2;
+    if (d < best) { best = d; bx = qx; bz = qz; }
+  }
+  return [Math.sqrt(best), bx, bz];
+}
 const lon2x = (lon) => ((lon + 180) / 360) * 2 ** Z;
 const lat2y = (lat) => { const r = (lat * Math.PI) / 180; return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 2 ** Z; };
 const x2lon = (x) => (x / 2 ** Z) * 360 - 180;
@@ -212,7 +226,7 @@ export class SceneCartoon {
     this.renderer = r;
     const credit = document.createElement('div');
     credit.className = 'toon-credit';
-    credit.innerHTML = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · OpenMapTiles · OpenFreeMap · Relieve: Mapzen/AWS';
+    credit.innerHTML = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · OpenMapTiles · OpenFreeMap · Relieve: Mapzen/AWS · En España: edificios © Dirección General del Catastro y ortofoto PNOA © <a href="https://www.ign.es" target="_blank" rel="noopener">IGN</a> (CC BY 4.0)';
     el.appendChild(credit);
 
     const scene = new THREE.Scene();
@@ -326,6 +340,8 @@ export class SceneCartoon {
     this.route = route;
     this.lat0 = route.lat[0];
     this.lon0 = route.lon[0];
+    // Regla 2 (ortofoto oficial): en España, PNOA del IGN para el suelo y los árboles junto a la ruta
+    this.ortho = !this.noOrtho && orthoCovers(route.lat[0], route.lon[0]) ? new Ortho() : null;
     this.kx = 111320 * Math.cos((this.lat0 * Math.PI) / 180);
     this.ky = 110574;
     this.h0 = route.ele[0];
@@ -471,26 +487,66 @@ export class SceneCartoon {
       const depth = sp.clear * Math.pow(Math.sin(Math.PI * t), 0.7) * (1 - smooth(W * 0.35, W, lat));
       h = Math.min(h, deck - depth);
     }
+    // Regla 1 (el ciclista siempre va sobre su calle o camino): ninguna celda del relieve por la que pase la
+    // franja de la trayectoria puede quedar por encima de ella. El relieve tiene celdas de 7,7 m y, con un
+    // camino de 3 m entre dos vértices altos, sus triángulos tapaban el camino y el ciclista rodaba sobre tierra.
+    // Y tampoco por debajo: esas celdas quedan justo a su nivel (si no, en las laderas el camino quedaba colgado
+    // 1 m sobre el relieve y había que poner taludes por todas partes). El relieve de alrededor ya sube o baja solo.
+    // (a la altura del perfil en el punto de la trayectoria más cercano a ese vértice, no la más baja de la celda)
+    const pc = this._pathCells?.(), key = gi * 8388608 + gj;
+    if (pc?.has(key)) {
+      let py = pc.get(key);
+      if (py === null) { py = this._pathY(x, z, 14); pc.set(key, py); }
+      if (!isNaN(py)) h = py - 0.05;
+    }
     return h;
+  }
+
+  // Altura del relieve en cada vértice tocado por la franja de la trayectoria (perfil de la ruta − 5 cm)
+  _pathCells() {
+    if (this._pcells && this._pcellsC === this._pathC && this._pathC) return this._pcells;
+    const n = this.route.n, m = new Map(); // vértice → altura del perfil más cercano (se calcula al pedirla)
+    if (!this.relev || !this.routeReady) return null;
+    for (let f4 = 0; f4 < (n - 1) * 4; f4++) {
+      const k = f4 >> 2, t = (f4 & 3) / 4;
+      if (this.flag[k] || this.flag[k + 1] || isNaN(this.relev[k]) || isNaN(this.relev[k + 1])) continue;
+      const [x, z] = this._pathXZ(f4), [x2, z2] = this._pathXZ(f4 + 1);
+      const rd = this.surf[k] ? this._mroad?.get(k) : null;
+      const hw = Math.min(3, rd ? (rd.cls === 'track' ? 1.6 : rd.cls === 'path' ? 1 : (ROADS[rd.cls]?.[0] ?? 4) / 2) : 1.5);
+      const L = Math.hypot(x2 - x, z2 - z) || 1, nx = -(z2 - z) / L, nz = (x2 - x) / L;
+      for (const s of [-1, -0.5, 0, 0.5, 1]) {
+        const [lat, lon] = this.ll(x + nx * hw * s, z + nz * hw * s);
+        const gx = Math.floor(lon2x(lon) * G), gy = Math.floor(lat2y(lat) * G);
+        for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+          m.set((gx + a) * 8388608 + (gy + b), null);
+        }
+      }
+    }
+    this._pcells = m; this._pcellsC = this._pathC;
+    return m;
   }
 
   // Como nearestRoute, pero midiendo hasta el camino YA AJUSTADO a la calle. Regla del GPS desviado (2.ª parte):
   // donde el GPS se aparta 8–25 m de su calle, el relieve se aplana bajo la calle de verdad, no bajo el GPS.
   // Si no, la calle quedaba a la altura del relieve (10 m más arriba en una garganta) y se veía como una
   // rampa gris enorme junto al ciclista, y el falso rellano quedaba sobre la ladera o el río.
+  // Ahora para cualquier ruta (no solo con GPS muy desviado): el relieve se aplana bajo la calle, siguiendo sus curvas.
   _nearestFlat(x, z, maxD) {
-    if (!this._snapBig) return this.nearestRoute(x, z, maxD);
-    const q = this.nearestRoute(x, z, maxD + 25);
+    if (!this.snapX) return this.nearestRoute(x, z, maxD);
+    const q = this.nearestRoute(x, z, maxD + (this._snapBig ? 25 : 10));
     if (!q) return null;
-    let best = Infinity, bi = -1;
-    for (let k = Math.max(0, q.i - 5); k < Math.min(this.route.n - 1, q.i + 5); k++) {
-      const ax = this.rx[k] + this.snapX[k], az = this.rz[k] + this.snapZ[k];
-      const bx = this.rx[k + 1] + this.snapX[k + 1] - ax, bz = this.rz[k + 1] + this.snapZ[k + 1] - az;
-      const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1)));
-      const d = Math.hypot(x - ax - bx * t, z - az - bz * t);
-      if (d < best) { best = d; bi = t < 0.5 ? k : k + 1; }
+    let best = Infinity, bi = -1, prev = null;
+    for (let f4 = Math.max(0, q.i - 5) * 4; f4 <= Math.min(this.route.n - 1, q.i + 5) * 4; f4++) {
+      const P = this._pathXZ(f4);
+      if (prev) {
+        const ax = prev[0], az = prev[1], bx = P[0] - ax, bz = P[1] - az;
+        const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1)));
+        const d = Math.hypot(x - ax - bx * t, z - az - bz * t);
+        if (d < best) { best = d; bi = Math.round((f4 - 1 + t) / 4); }
+      }
+      prev = P;
     }
-    return bi >= 0 && best <= maxD ? { i: bi, d: best } : null;
+    return bi >= 0 && best <= maxD ? { i: Math.min(this.route.n - 1, bi), d: best } : null;
   }
 
   _routeElevAt(i, x, z) {
@@ -542,7 +598,43 @@ export class SceneCartoon {
       const [bx, bz] = this._snapAvg(fi);
       return [bx + (ex - bx) * e, bz + (ez - bz) * e];
     }
-    return this._snapAvg(fi);
+    const a = Math.floor(fi), t = fi - a;
+    if (t < 1e-6 || a + 1 >= n) return this._snapAvg(fi);
+    return this._snapCurve(a, t);
+  }
+
+  // Regla de la trayectoria (vale para cualquier ruta): entre dos puntos del GPS (cada 10 m) el ciclista no va en
+  // línea recta, que corta las curvas y las esquinas y lo metía en casas, barandillas y tierra:
+  //  · en la misma calle, sigue la curva de la calle (se conserva su distancia al eje);
+  //  · al cambiar de calle, gira por el cruce (el punto donde se tocan las dos calles).
+  _snapCurve(a, t) {
+    const A = this._snapAvg(a), B = this._snapAvg(a + 1);
+    const ax = this.rx[a] + A[0], az = this.rz[a] + A[1], bx = this.rx[a + 1] + B[0], bz = this.rz[a + 1] + B[1];
+    const mx = ax + (bx - ax) * t, mz = az + (bz - az) * t;
+    const out = (x, z) => [x - (this.rx[a] + (this.rx[a + 1] - this.rx[a]) * t), z - (this.rz[a] + (this.rz[a + 1] - this.rz[a]) * t)];
+    const on = (k) => this.surf[k] && !(this.flag[k] === 1 && this.spans?.some((p) => k >= p.i0 && k <= p.i1));
+    const ra = on(a) ? this._mroad?.get(a) : null, rb = on(a + 1) ? this._mroad?.get(a + 1) : null;
+    if (!ra || !rb) return out(mx, mz);
+    if (ra === rb || ra.src === rb.src) {
+      const [, qmx, qmz] = projPoly(ra.pts, mx, mz), [, qax, qaz] = projPoly(ra.pts, ax, az), [, qbx, qbz] = projPoly(ra.pts, bx, bz);
+      const cx = qmx - (qax + (qbx - qax) * t), cz = qmz - (qaz + (qbz - qaz) * t);
+      return Math.hypot(cx, cz) < 6 ? out(mx + cx, mz + cz) : out(mx, mz);
+    }
+    this._junc ||= new Map();
+    let N = this._junc.get(a);
+    if (N === undefined) {
+      // el cruce: el punto de la calle B más cercano a la calle A (suelen compartir un nodo)
+      let best = 4, nx = 0, nz = 0;
+      const pb = rb.pts;
+      for (let k = 0; k < pb.length; k += 2) { const [d] = projPoly(ra.pts, pb[k], pb[k + 1]); if (d < best) { best = d; nx = pb[k]; nz = pb[k + 1]; } }
+      N = best < 4 && Math.hypot(nx - ax, nz - az) + Math.hypot(bx - nx, bz - nz) < 2.5 * Math.hypot(bx - ax, bz - az) + 4 ? [nx, nz] : null;
+      this._junc.set(a, N);
+    }
+    if (!N) return out(mx, mz);
+    const l1 = Math.hypot(N[0] - ax, N[1] - az), l2 = Math.hypot(bx - N[0], bz - N[1]), s = t * (l1 + l2);
+    if (s <= l1) { const u = l1 ? s / l1 : 1; return out(ax + (N[0] - ax) * u, az + (N[1] - az) * u); }
+    const u = l2 ? (s - l1) / l2 : 1;
+    return out(N[0] + (bx - N[0]) * u, N[1] + (bz - N[1]) * u);
   }
   _snapAvg(fi) {
     // Se promedian POSICIONES ya ajustadas a la calle (no desplazamientos): con el GPS zigzagueando a ambos lados
@@ -577,8 +669,8 @@ export class SceneCartoon {
     if (!q) return false;
     const n = this.route.n;
     let prev = null;
-    for (let k = Math.max(0, q.i - 10); k <= Math.min(n - 1, q.i + 10); k++) {
-      const [ox, oz] = this._snap(k), px = this.rx[k] + ox, pz = this.rz[k] + oz;
+    for (let f4 = Math.max(0, q.i - 10) * 4; f4 <= Math.min(n - 1, q.i + 10) * 4; f4++) {
+      const [px, pz] = this._pathXZ(f4);
       if (prev) {
         const bx = px - prev[0], bz = pz - prev[1], L = bx * bx + bz * bz || 1;
         const t = Math.max(0, Math.min(1, ((x - prev[0]) * bx + (z - prev[1]) * bz) / L));
@@ -587,6 +679,44 @@ export class SceneCartoon {
       prev = [px, pz];
     }
     return false;
+  }
+
+  // Regla del perfil (vale para cualquier ruta): donde pasa el ciclista, la calzada, la acera o el camino van a la
+  // altura del perfil de la ruta (el del GPX, suave), no a la del relieve de 30 m. Si no, la calle subía y bajaba
+  // 40–70 cm cada pocos metros y el ciclista daba saltos. Devuelve esa altura, o NaN si (x, z) no está en su camino.
+  _pathY(x, z, r) {
+    const q = this.nearestRoute(x, z, r + 12 + (this._snapBig ? 25 : 0));
+    if (!q) return NaN;
+    const n = this.route.n;
+    let best = r, bf = -1;
+    let prev = null;
+    for (let f4 = Math.max(0, q.i - 8) * 4; f4 <= Math.min(n - 1, q.i + 8) * 4; f4++) {
+      const P = this._pathXZ(f4);
+      if (prev) {
+        const bx = P[0] - prev[0], bz = P[1] - prev[1], L = bx * bx + bz * bz || 1;
+        const t = Math.max(0, Math.min(1, ((x - prev[0]) * bx + (z - prev[1]) * bz) / L));
+        const d = Math.hypot(x - prev[0] - bx * t, z - prev[1] - bz * t);
+        if (d < best) { best = d; bf = (f4 - 1 + t) / 4; }
+      }
+      prev = P;
+    }
+    if (bf < 0) return NaN;
+    const k = Math.min(n - 2, Math.floor(bf)), t = bf - k;
+    if (this.flag[k] === 2 || this.flag[k + 1] === 2 || isNaN(this.relev[k]) || isNaN(this.relev[k + 1])) return NaN; // túneles: lo de encima no baja
+    return this.relev[k] + (this.relev[k + 1] - this.relev[k]) * t;
+  }
+
+  // Posición absoluta del ciclista en el punto f4/4 de la ruta (cada 2,5 m), guardada
+  _pathXZ(f4) {
+    const n = this.route.n;
+    if (!this._pathC || this._pathC.length !== n * 8) this._pathC = new Float32Array(n * 8).fill(NaN);
+    const C = this._pathC;
+    if (isNaN(C[f4 * 2])) {
+      const f = f4 / 4, k = Math.floor(f), t = f - k, [ox, oz] = this._snap(f);
+      C[f4 * 2] = this.rx[k] + (k + 1 < n ? (this.rx[k + 1] - this.rx[k]) * t : 0) + ox;
+      C[f4 * 2 + 1] = this.rz[k] + (k + 1 < n ? (this.rz[k + 1] - this.rz[k]) * t : 0) + oz;
+    }
+    return [C[f4 * 2], C[f4 * 2 + 1]];
   }
 
   // Altura del suelo visible bajo el ciclista (calzada, acera, camino o tablero del puente):
@@ -1283,6 +1413,7 @@ export class SceneCartoon {
 
   // Perfil de altura de la ruta dentro de esta tesela, con puentes y túneles en línea recta
   _profile(tx, ty, data) {
+    this._pathC = null; this._junc = null; // la trayectoria cambia con cada zona que se ajusta a sus calles
     const { route } = this;
     const mark = (lines, v) => {
       for (const pts of lines) for (let k = 0; k + 3 < pts.length; k += 2) {
@@ -1478,11 +1609,12 @@ export class SceneCartoon {
       for (let k = 0; k < o.length; k += 2) { x0 = Math.min(x0, o[k]); x1 = Math.max(x1, o[k]); z0 = Math.min(z0, o[k + 1]); z1 = Math.max(z1, o[k + 1]); }
       const q = this.nearestRoute((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 2 + (this._snapBig ? 25 : 0));
       if (!q) continue;
-      for (let i = Math.max(0, q.i - 40); i < Math.min(route.n, q.i + 40); i++) {
-        // por donde pasa el ciclista (ya en su calle), no el GPS crudo: si no, el GPS desviado borraba casas
-        const x = this.rx[i] + this.snapX[i], z = this.rz[i] + this.snapZ[i];
+      // por donde pasa el ciclista (ya en su calle y siguiendo sus curvas, cada 2,5 m), no el GPS crudo: si no, el
+      // GPS desviado borraba casas; y con 40 cm de margen (medio ciclista), para que no roce las fachadas
+      for (let f4 = Math.max(0, q.i - 40) * 4; f4 < Math.min(route.n - 1, q.i + 40) * 4; f4++) {
+        const [x, z] = this._pathXZ(f4);
         if (x < x0 - 1 || x > x1 + 1 || z < z0 - 1 || z > z1 + 1) continue;
-        if (inPoly(b.rings, x, z)) { b.onRoute = true; this._note(i, 0, 0, 'fix', 'Edificio del mapa encima del recorrido: no se levanta'); break; }
+        if (inPoly(b.rings, x, z) || projPoly(o.length > 2 ? [...o, o[0], o[1]] : o, x, z)[0] < 0.4) { b.onRoute = true; this._note(Math.floor(f4 / 4), 0, 0, 'fix', 'Edificio del mapa encima del recorrido: no se levanta'); break; }
       }
     }
   }
@@ -1511,10 +1643,27 @@ export class SceneCartoon {
     for (const k of set) {
       if (this.chunks.has(k)) continue;
       const [gcx, gcy] = k.split(',').map(Number);
-      this.chunks.set(k, { key: k, gcx, gcy, built: false, group: null });
+      const ch = { key: k, gcx, gcy, built: false, group: null };
+      this.chunks.set(k, ch);
       this._tile(Math.floor(gcx / SUB), Math.floor(gcy / SUB));
+      if (this.ortho) this._orthoFor(ch);
       this.queue.push(k);
     }
+  }
+
+  // Ortofoto de la franja de 150 m a cada lado de la ruta que cae en este trozo (no de todo el trozo: así se
+  // descargan unos 17 MB por cada 100 km). El trozo espera a la foto como mucho 8 s; si no llega, se hace sin ella.
+  _orthoFor(ch) {
+    const R = this.route, x0 = ch.gcx / SUB, x1 = (ch.gcx + 1) / SUB, y0 = ch.gcy / SUB, y1 = (ch.gcy + 1) / SUB;
+    const ps = [], dlat = 150 / 110574, dlon = 150 / (111320 * Math.cos((this.lat0 * Math.PI) / 180));
+    for (let i = 0; i < R.n; i += 2) {
+      const fx = lon2x(R.lon[i]), fy = lat2y(R.lat[i]);
+      if (fx < x0 - 0.08 || fx > x1 + 0.08 || fy < y0 - 0.08 || fy > y1 + 0.08) continue;
+      ps.push(this.ortho.ensure(R.lat[i] - dlat, R.lon[i] - dlon, R.lat[i] + dlat, R.lon[i] + dlon, ch.key));
+    }
+    if (!ps.length) return;
+    ch.orthoT0 = performance.now();
+    ch.orthoP = Promise.all(ps).then(() => { ch.orthoOK = true; });
   }
 
   // Construye trozos pendientes cuyos datos ya han llegado, sin pasar de unos milisegundos por fotograma
@@ -1534,6 +1683,7 @@ export class SceneCartoon {
       if (!c) { this.queue.splice(q, 1); continue; }
       const t = this.tiles.get(Math.floor(c.gcx / SUB) + '/' + Math.floor(c.gcy / SUB));
       if (!t?.ready) { q++; continue; }
+      if (c.orthoP && !c.orthoOK && performance.now() - c.orthoT0 < 8000) { q++; continue; }
       try { this._buildChunk(c, t.data); } catch (e) {
         console.warn('Error al construir el trozo', k, e); this.failed++;
         const [x, z] = this.xz(y2lat((c.gcy + 0.5) / SUB), x2lon((c.gcx + 0.5) / SUB));
@@ -1616,6 +1766,7 @@ export class SceneCartoon {
   }
 
   _disposeChunk(c) {
+    this.ortho?.release(c.key);
     if (this.groundY) this.groundY.fill(NaN);
     this.crowds?.delete(c.key);
     if (!c.group) return;
@@ -1664,7 +1815,11 @@ export class SceneCartoon {
         if (a.cls === 'water' && pos[v * 3 + 1] + h0 > this.waterAt(x, z) + 2.5) { cl = GROUND.rock; continue; }
         cl = GROUND[a.cls] || cl;
       }
-      if (cl === GROUND.base && sub.buildings.length < 12) { cl = FIELDS[fieldOf(x, z)]; rural[v] = 1; }
+      if (cl === GROUND.base && sub.buildings.length < 12) {
+        // campo sin cartografiar: el tipo de suelo que se ve en la ortofoto (media de ~8 m); sin foto, parcelas
+        const so = this.ortho ? this.ortho.soil(y2lat(gj / G), x2lon(gi / G), 3) : -1;
+        if (so >= 0) { cl = SOIL[so]; rural[v] = 2; } else { cl = FIELDS[fieldOf(x, z)]; rural[v] = 1; }
+      }
       // Regla de cortados: donde el relieve es muy empinado (> 40°: tajos, gargantas, peñas) se ve roca, nunca
       // hierba, cultivo ni suelo de pueblo pegado a la pared
       {
@@ -1706,7 +1861,8 @@ export class SceneCartoon {
         dx /= len; dz /= len;
         const nx = -dz * w / 2, nz = dx * w / 2;
         const lx = dense[k] + nx, lz = dense[k + 1] + nz, rx = dense[k] - nx, rz = dense[k + 1] - nz;
-        const fy = fixedY ? fixedY(k / 2, dense.length / 2 - 1, dense[k], dense[k + 1]) : null;
+        let fy = fixedY ? fixedY(k / 2, dense.length / 2 - 1, dense[k], dense[k + 1]) : null;
+        if (fy == null && m !== area) { const py = this._pathY(dense[k], dense[k + 1], w / 2 + 0.5); if (!isNaN(py)) fy = py; }
         fixed.push(fy != null);
         // Peralte máximo: los bordes no se alejan de la altura del eje más de un 12 % de la media anchura
         // (si no, junto a un barranco o un muro la calzada se dobla en grandes láminas inclinadas)
@@ -1733,7 +1889,7 @@ export class SceneCartoon {
       // Regla de pendiente máxima: ninguna calle sube más de un 25 % desde donde toca la ruta. En gargantas y
       // tajos el relieve de 30 m pone la calle 10 m más arriba a pocos pasos del ciclista y se veía como una
       // rampa gris casi vertical; ahora sube con una pendiente posible y el terreno se rebaja debajo.
-      if (m === roads && rows.length > 1 && !fixed.some(Boolean)) {
+      if (m === roads && rows.length > 1 && !fixedY) {
         const n = rows.length, cy = rows.map((r) => r.reduce((a, p) => a + p[1], 0) / r.length);
         const anc = rows.map((r) => { const c = r[S >> 1]; return this._nearPath(c[0], c[2], w / 2 + 1); });
         if (anc.some(Boolean)) {
@@ -1751,6 +1907,32 @@ export class SceneCartoon {
         }
       }
       for (const r of rows) { R.push(r[0]); L.push(r[S]); }
+      // Regla del terraplén (cualquier ruta): donde el borde de una calzada o camino queda más de 50 cm por encima
+      // del relieve (calle a media ladera, curvas de herradura, terraplenes que el relieve de 30 m no ve), baja un
+      // talud de tierra desde el borde hasta el suelo. Así nunca se ve una calzada colgada en el aire.
+      if (!fixedY && (m === roads || m === rte) && rows.length > 1) {
+        const foot = (side, k, sgn) => {
+          const E = side[k], o = L[k], r = R[k], wx = (o[0] - r[0]) * sgn, wz = (o[2] - r[2]) * sgn, wl = Math.hypot(wx, wz) || 1;
+          const nx = wx / wl, nz = wz / wl, g = this.surfaceAt(E[0] + nx, E[2] + nz) - h0, drop = E[1] - g;
+          if (!(drop > 0.5)) return null;
+          const out = Math.min(10, drop + 0.5), fx = E[0] + nx * out, fz = E[2] + nz * out;
+          return [fx, Math.min(E[1] - 0.3, this.surfaceAt(fx, fz) - h0 - 0.1), fz];
+        };
+        const TALUD = C('#bdb48c'); // tierra con hierba seca: que no parezca parte del camino
+        for (const [side, sgn] of [[L, 1], [R, -1]]) {
+          let pf = foot(side, 0, sgn);
+          for (let k = 0; k + 1 < side.length; k++) {
+            const nf = foot(side, k + 1, sgn);
+            if (pf || nf) {
+              const a = side[k], b = side[k + 1], fa = pf || [a[0], a[1] - 0.3, a[2]], fb = nf || [b[0], b[1] - 0.3, b[2]];
+              // el talud de otra calle nunca se mete en la trayectoria del ciclista
+              if (this._nearPath((fa[0] + fb[0]) / 2, (fa[2] + fb[2]) / 2, 1.2) || this._nearPath((fa[0] + a[0]) / 2, (fa[2] + a[2]) / 2, 0.9)) { pf = nf; continue; }
+              if (sgn > 0) solid.quad(a, b, fb, fa, TALUD); else solid.quad(b, a, fa, fb, TALUD);
+            }
+            pf = nf;
+          }
+        }
+      }
       for (let k = 0; k + 1 < L.length; k++) {
         for (let j = 0; j < S; j++) m.quad(rows[k][j], rows[k + 1][j], rows[k + 1][j + 1], rows[k][j + 1], color);
         if (m !== area) corr.push(L[k], R[k], L[k + 1], R[k + 1]);
@@ -1800,6 +1982,8 @@ export class SceneCartoon {
         for (const side of [L, R]) {
           for (let k = 0; k + 1 < side.length; k++) {
             const a = side[k], b = side[k + 1];
+            // Regla de barandillas: abiertas por donde entra o sale la ruta (si no, el ciclista las atravesaba)
+            if (this._nearPath(a[0], a[2], 0.8) || this._nearPath(b[0], b[2], 0.8) || this._nearPath((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, 0.8)) continue;
             solid.quad(a, b, [b[0], b[1] + 1.0, b[2]], [a[0], a[1] + 1.0, a[2]], C('#e9e5dd'));
             solid.quad(b, a, [a[0], a[1] + 1.0, a[2]], [b[0], b[1] + 1.0, b[2]], C('#e9e5dd'));
           }
@@ -1957,6 +2141,31 @@ export class SceneCartoon {
       if (want) rp.push(this.rx[i], this.rz[i]);
     }
     flush();
+    // Regla 1 (el ciclista siempre va sobre su calle o camino): bajo su trayectoria exacta hay siempre una franja de
+    // 2,6 m del mismo firme que su calle, justo por debajo de la calle del mapa. No se ve donde la calle del mapa
+    // ya está, y tapa los huecos: cruces, curvas cerradas, finales de un tramo del mapa y cambios de calle.
+    {
+      let pts = [], key = null;
+      // y nada que se cruce (otra calle, acera, tierra) queda por encima del nivel de su calzada en esa franja
+      const out = () => {
+        if (pts.length >= 4) {
+          const { L, R } = ribbon(rte, pts, 2.6, 0.06, C(key));
+          const up = (p) => [p[0], p[1] + 0.16, p[2]];
+          for (let k = 0; k + 1 < L.length; k++) rcorr.push(up(L[k]), up(R[k]), up(L[k + 1]), up(R[k + 1]));
+        }
+        pts = [];
+      };
+      for (let i = 0; i < this.route.n - 1; i++) {
+        const gx = lon2x(this.route.lon[i]) * SUB, gy = lat2y(this.route.lat[i]) * SUB;
+        const mine = Math.floor(gx) === c.gcx && Math.floor(gy) === c.gcy && this.surf[i] && !this.flag[i] && !this.flag[i + 1];
+        const rd = mine ? this._mroad?.get(i) : null;
+        const k = !mine ? null : this.surf[i] === 2 ? '#c9a878' : rd?.sub === 'cycleway' ? '#b0756a' : rd?.sub === 'footway' ? '#cfc3ad' : rd?.sub === 'pedestrian' ? '#c7b49a' : (ROADS[rd?.cls]?.[1] ?? '#8a8e93');
+        if (k !== key) { out(); key = k; if (k) { const [x, z] = this._pathXZ(i * 4); pts.push(x, z); } } // sin hueco al cambiar de firme
+        if (!k) continue;
+        for (let q = 1; q <= 4; q++) { const [x, z] = this._pathXZ(i * 4 + q); pts.push(x, z); }
+      }
+      out();
+    }
 
     // El terreno nunca asoma por encima de una calzada, acera o camino: los vértices que quedan dentro
     // de un pasillo y por encima de él se bajan (antes salían triángulos de tierra o hierba sobre el asfalto).
@@ -2172,6 +2381,29 @@ export class SceneCartoon {
           if (!ruralAt(x, z) || this.nearestRoute(x, z, 6) || this._nearPath(x, z, 4)) continue;
           trees.push([x, z, 0.7 + r, hash(z, x), r < 0.18 ? 0 : 2]);
         }
+      }
+    }
+    // Regla 2: árboles donde la ortofoto muestra copas (olivos en sus filas, encinas sueltas, arboledas de ribera),
+    // en el campo junto a la ruta que el mapa no marca como bosque o parque. Celdas de 4 m: árbol si al menos 4 de
+    // 9 muestras (cada 1,3 m) son copa verde oscura.
+    if (this.ortho) {
+      const treed = (x, z) => areas.some((a) => (a.cls === 'wood' || a.cls === 'park' || a.cls === 'orchard' || a.cls === 'scrub') && x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && inPoly(a.rings, x, z));
+      const orthoRural = (x, z) => {
+        const i = Math.round(((x - X0) / (X1 - X0)) * N), j = Math.round(((z - Z0) / (Z1 - Z0)) * N);
+        return i >= 0 && j >= 0 && i <= N && j <= N && rural[j * (N + 1) + i] === 2;
+      };
+      for (let x = Math.ceil(X0 / 4) * 4; x < X1; x += 4) for (let z = Math.ceil(Z0 / 4) * 4; z < Z1; z += 4) {
+        if (trees.length > 3800) break;
+        if (!orthoRural(x, z) || !free(x, z) || !this.nearestRoute(x, z, 150)) continue;
+        let cnt = 0, sx = 0, sz = 0;
+        for (const a of [-1.3, 0, 1.3]) for (const b of [-1.3, 0, 1.3]) {
+          const [la, lo] = this.ll(x + a, z + b);
+          if (this.ortho.tree(la, lo)) { cnt++; sx += a; sz += b; }
+        }
+        if (cnt < 4) continue;
+        const px = x + sx / cnt, pz = z + sz / cnt;
+        if (this.nearestRoute(px, pz, 6) || this._nearPath(px, pz, 4) || treed(px, pz)) continue;
+        trees.push([px, pz, cnt >= 8 ? 1 + hash(px, pz) * 0.5 : 0.55 + cnt * 0.04, hash(pz, px), cnt >= 8 ? 0 : 1]);
       }
     }
     if (trees.length) {
@@ -2570,10 +2802,11 @@ function dirtRibbon(sc, m, pts, w, dy, track) {
     let dx = dense[q] - dense[p], dz = dense[q + 1] - dense[p + 1];
     const len = Math.hypot(dx, dz) || 1;
     dx /= len; dz /= len;
+    const py = sc._pathY(dense[k], dense[k + 1], w / 2 + 0.5); // regla del perfil: por donde pasa el ciclista
     const row = prof.map(([t, c, o]) => {
       const x = dense[k] - dz * (t * w) / 2, z = dense[k + 1] + dx * (t * w) / 2;
       const col = tmp.copy(DIRT[c]).offsetHSL(0, 0, (hash(Math.round(x * 4), Math.round(z * 4)) - 0.5) * 0.07).clone();
-      return { v: [x, sc.surfaceAt(x, z) - sc.h0 + dy + o, z], col };
+      return { v: [x, (isNaN(py) ? sc.surfaceAt(x, z) : py) - sc.h0 + dy + o, z], col };
     });
     if (prev) {
       for (let j = 0; j + 1 < row.length; j++) m.quadC(prev[j].v, row[j].v, row[j + 1].v, prev[j + 1].v, prev[j].col, row[j].col, row[j + 1].col, prev[j + 1].col);
@@ -2595,13 +2828,14 @@ function pavers(sc, m, lines, pts, w, color) {
     const len = Math.hypot(dx, dz) || 1;
     dx /= len; dz /= len;
     if (k > 0) along += Math.hypot(dense[k] - dense[k - 2], dense[k + 1] - dense[k - 1]);
-    const yc = sc.surfaceAt(dense[k], dense[k + 1]);
+    const py = sc._pathY(dense[k], dense[k + 1], w / 2 + 0.5);
+    const yc = isNaN(py) ? sc.surfaceAt(dense[k], dense[k + 1]) : py;
     const row = prof.map((t, j) => {
       const x = dense[k] - dz * t * w, z = dense[k + 1] + dx * t * w;
       const lim = 0.3 + 0.12 * Math.abs(t) * w;
       const edge = j === 0 || j === prof.length - 1 || j === 1 || j === prof.length - 2;
       const col = edge && (j === 0 || j === prof.length - 1) ? kerb : tmp.copy(color).offsetHSL(0, 0, ((Math.floor(along / 2) + j) % 2 ? 0.025 : -0.025)).clone();
-      return { v: [x, Math.max(yc - lim, Math.min(yc + lim, sc.surfaceAt(x, z))) - sc.h0 + 0.2, z], col };
+      return { v: [x, (isNaN(py) ? Math.max(yc - lim, Math.min(yc + lim, sc.surfaceAt(x, z))) : yc) - sc.h0 + 0.2, z], col };
     });
     if (prev) {
       for (let j = 0; j + 1 < row.length; j++) m.quadC(prev[j].v, row[j].v, row[j + 1].v, prev[j + 1].v, row[j].col, row[j].col, row[j].col, row[j].col);
