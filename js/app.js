@@ -1,13 +1,13 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=9';
-import { BikePhysics } from './physics.js?v=9';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=9';
-import { SessionStats, fmtTime } from './metrics.js?v=9';
-import { Scene3D } from './scene.js?v=9';
-import { Hud, toast } from './hud.js?v=9';
-import { buildTcx, download } from './tcx.js?v=9';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=10';
+import { BikePhysics } from './physics.js?v=10';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=10';
+import { SessionStats, fmtTime } from './metrics.js?v=10';
+import { Scene3D } from './scene.js?v=10';
+import { Hud, toast } from './hud.js?v=10';
+import { buildTcx, download } from './tcx.js?v=10';
 
-const APP_VERSION = 'v0.2.1';
+const APP_VERSION = 'v0.3.0';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025 (101 km)' },
@@ -15,9 +15,9 @@ const SAMPLES = [
 ];
 
 // ---------- Ajustes ----------
-const DEFAULTS = { riderKg: 75, bikeKg: 9, ftp: 220, difficulty: 100, googleKey: '', ionToken: '' };
+const DEFAULTS = { riderKg: 75, bikeKg: 9, ftp: 220, difficulty: 100, googleKey: '', ionToken: '', bikeType: 'auto' };
 const settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}') };
-const SETTING_FIELDS = ['riderKg', 'bikeKg', 'ftp', 'difficulty', 'googleKey', 'ionToken'];
+const SETTING_FIELDS = ['riderKg', 'bikeKg', 'ftp', 'difficulty', 'googleKey', 'ionToken', 'bikeType'];
 for (const k of SETTING_FIELDS) $('set-' + k).value = settings[k];
 function readSettings() {
   for (const k of SETTING_FIELDS) {
@@ -35,6 +35,7 @@ const physics = new BikePhysics();
 const stats = new SessionStats();
 const hud = new Hud();
 const scene = new Scene3D('cesium');
+window.rodillo = { scene }; // para depurar desde la consola
 let sceneReady = false;
 const live = { power: 0, cadence: 0, hr: 0, tPower: 0, tHr: 0 };
 let simWatts = 150;
@@ -66,12 +67,13 @@ async function loadSample(i) {
 async function loadText(text, fallbackName) {
   try {
     setRouteStatus('Procesando ruta…');
-    const { name, pts } = parseGpx(text);
+    const { name, pts, type } = parseGpx(text);
     await fillMissingElevation(pts, (p) => setRouteStatus(`Obteniendo altitudes… ${Math.round(p * 100)} %`));
     route = buildRoute(name && name !== 'Ruta' ? name : fallbackName, pts);
+    route.type = type;
     const climbs = route.climbs.length;
     setRouteStatus(
-      `${route.name}: ${(route.total / 1000).toFixed(1)} km · +${Math.round(route.gain)} m · ${climbs} subida${climbs === 1 ? '' : 's'}`
+      `${route.name}: ${(route.total / 1000).toFixed(1)} km · +${Math.round(route.gain)} m · ${climbs} subida${climbs === 1 ? '' : 's'} · bici de ${bikeKind() === 'montana' ? 'montaña' : 'carretera'}`
     );
     $('btn-start').disabled = false;
   } catch (e) {
@@ -184,6 +186,18 @@ let mode = 'ride'; // 'ride' = pedalear, 'viewer' = visor de terreno
 $('btn-start').onclick = () => startSession('ride');
 $('btn-viewer').onclick = () => startSession('viewer');
 
+// Bici del ciclista: la de Ajustes, o automática según el tipo/nombre del GPX
+function bikeKind() {
+  const t = $('set-bikeType')?.value || settings.bikeType;
+  if (t === 'carretera' || t === 'montana') return t;
+  const txt = `${route?.type || ''} ${route?.name || ''}`;
+  return /mountain|mtb|btt|monta|trail|enduro|xc\b|gravel|sender/i.test(txt) ? 'montana' : 'carretera';
+}
+let rideCam = 'rider';
+const CAM_LABEL = { rider: 'Personaje', chase: 'Detrás alto', drone: 'Pájaro' };
+function setRideCam(c) { rideCam = c; scene.setCameraMode(c); $('btn-cam').textContent = '🎥 ' + CAM_LABEL[c]; }
+$('btn-cam').onclick = () => setRideCam({ rider: 'chase', chase: 'drone', drone: 'rider' }[rideCam]);
+
 async function startSession(m) {
   if (!route) return;
   mode = m;
@@ -205,9 +219,9 @@ async function startSession(m) {
   }
   $('hud').classList.toggle('viewer', mode === 'viewer');
   $('viewer-bar').hidden = mode !== 'viewer';
-  scene.setCameraMode('chase');
   viewer.target = 0; viewer.playing = false; updatePlayBtn();
-  scene.setRoute(route);
+  scene.setRoute(route, bikeKind());
+  if (mode === 'viewer') scene.setCameraMode($('vw-cam').value); else setRideCam(rideCam);
   hud.setRoute(route);
   distance = 0; physics.v = 0; stats.reset();
   running = true; paused = false; finished = false;
@@ -264,7 +278,8 @@ function frame(now) {
 
   const pos = sampleAt(route, distance);
   const ahead = sampleAt(route, Math.min(route.total, distance + 40));
-  if (!finished) scene.update(pos, ahead.lat === pos.lat && ahead.lon === pos.lon ? sampleAt(route, distance - 40) : ahead);
+  if (!finished) scene.update(pos, ahead.lat === pos.lat && ahead.lon === pos.lon ? sampleAt(route, distance - 40) : ahead,
+    { dt: paused ? 0 : dt, speed: physics.v, cadence: paused ? 0 : cadence }, sampleAt(route, Math.min(route.total, distance + 6)));
 
   if (now - lastHud > 250) {
     hud.update({
@@ -284,11 +299,14 @@ function viewerFrame(now, dt) {
     if (viewer.target >= route.total) { viewer.playing = false; updatePlayBtn(); }
   }
   const diff = viewer.target - distance;
+  const before = distance;
   if (Math.abs(diff) > 0.05) distance += diff * Math.min(1, dt * (viewer.playing ? 8 : 3));
   else distance = viewer.target;
   const pos = sampleAt(route, distance);
   const ahead = sampleAt(route, Math.min(route.total, distance + 40));
-  scene.update(pos, ahead.lat === pos.lat && ahead.lon === pos.lon ? sampleAt(route, distance - 40) : ahead);
+  const vis = dt > 0 ? Math.min(14, Math.abs(distance - before) / dt) : 0; // velocidad para la animación
+  scene.update(pos, ahead.lat === pos.lat && ahead.lon === pos.lon ? sampleAt(route, distance - 40) : ahead,
+    { dt, speed: vis, cadence: vis > 0.5 ? 60 + vis * 2 : 0 }, sampleAt(route, Math.min(route.total, distance + 6)));
   if (now - lastHud > 200) {
     hud.updateTrack(distance, pos.grade);
     $('vw-km').textContent = `${(distance / 1000).toFixed(2)} / ${(route.total / 1000).toFixed(1)} km`;

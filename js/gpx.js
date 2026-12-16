@@ -38,7 +38,8 @@ export function parseGpx(text) {
     const ele = eleNode ? parseFloat(eleNode.textContent) : NaN;
     if (Number.isFinite(lat) && Number.isFinite(lon)) pts.push({ lat, lon, ele });
   }
-  return { name, pts };
+  const type = doc.querySelector('trk > type')?.textContent?.trim() || '';
+  return { name, pts, type };
 }
 
 // Pide altitudes a Open-Meteo cuando el GPX no las trae.

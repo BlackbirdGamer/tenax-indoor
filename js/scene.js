@@ -1,5 +1,6 @@
 // Vista 3D con CesiumJS: Google Photorealistic 3D Tiles (si hay clave) o relieve + satélite.
 /* global Cesium */
+import { Rider } from './rider.js?v=10';
 
 export class Scene3D {
   constructor(containerId) {
@@ -11,13 +12,17 @@ export class Scene3D {
     this.camRange = 60;
     this.camPitch = -14;
     this.mode = 'none';
-    this.camMode = 'chase';
+    this.camMode = 'rider';
+    this.riderObj = null;
     this.failed = 0;
   }
 
-  // chase = detrás del ciclista, drone = alto y lejos, free = cámara libre con el ratón o el dedo
+  // rider = detrás del ciclista a su altura, chase = detrás y en alto, drone = vista de pájaro,
+  // free = cámara libre con el ratón o el dedo
   setCameraMode(m) {
     this.camMode = m;
+    if (m === 'rider') { this.camRange = 5.6; this.camPitch = -11; }
+    if (this.rider) this.rider.point.show = m === 'drone' || m === 'chase' || m === 'free';
     if (m === 'chase') { this.camRange = 60; this.camPitch = -14; }
     if (m === 'drone') { this.camRange = 450; this.camPitch = -38; }
     if (m === 'free' && this.viewer) {
@@ -103,8 +108,14 @@ export class Scene3D {
     return this.mode;
   }
 
-  setRoute(route) {
+  setRoute(route, bikeKind = 'carretera') {
     const v = this.viewer;
+    // Luz de día: hora solar de las 11:00 en la zona de la ruta
+    const lon0 = route.lon[0];
+    v.clock.shouldAnimate = false;
+    v.clock.currentTime = Cesium.JulianDate.fromDate(new Date(Date.UTC(2025, 5, 21, 11) - (lon0 / 15) * 3600e3));
+    if (!this.riderObj) this.riderObj = new Rider(v);
+    this.riderReady = this.riderObj.load(bikeKind).catch((e) => console.warn('No se pudo cargar el ciclista 3D', e));
     if (this.routeEntity) v.entities.remove(this.routeEntity);
     const positions = [];
     const every = Math.max(1, Math.round(20 / route.step));
@@ -132,8 +143,13 @@ export class Scene3D {
         },
       });
     }
+    this.rider.point.show = this.camMode !== 'rider';
     this.heading = null;
+    this.bikeHeading = null;
+    this.camHeading = null;
+    this.camLift = 0;
     this.heightOffset = null;
+    this.groundPos = new Cesium.Cartesian3();
   }
 
   // Altura del suelo bajo el punto (malla 3D o relieve)
@@ -141,7 +157,7 @@ export class Scene3D {
     const s = this.viewer.scene;
     const c = Cesium.Cartographic.fromDegrees(lon, lat);
     if (this.mode === 'google' && s.sampleHeightSupported) {
-      const h = s.sampleHeight(c, [this.rider, this.routeEntity]);
+      const h = s.sampleHeight(c, [this.rider, this.routeEntity, this.riderObj?.model].filter(Boolean));
       if (h !== undefined) return h;
     } else if (this.mode === 'terrain') {
       const h = s.globe.getHeight(c);
@@ -151,35 +167,73 @@ export class Scene3D {
   }
 
   // pos = punto actual; ahead = punto unos metros más adelante (para el rumbo)
-  update(pos, ahead) {
+  // anim = { dt, speed (m/s), cadence (rpm) } para animar el ciclista
+  update(pos, ahead, anim, near) {
     if (!this.viewer) return;
+    const dt = anim?.dt ?? 1 / 30;
+    const k = (tau) => 1 - Math.exp(-Math.max(dt, 1 / 120) / tau);
     let h = this._groundHeight(pos.lat, pos.lon);
+    let ground;
     if (h !== undefined) {
       const off = h - pos.ele;
-      this.heightOffset = this.heightOffset === null ? off : this.heightOffset * 0.9 + off * 0.1;
+      const prev = this.heightOffset;
+      // Con la malla de Google, un salto grande suele ser un árbol, coche o tejado: se ignora
+      const outlier = this.mode === 'google' && prev !== null && Math.abs(off - prev) > 4;
+      if (!outlier) this.heightOffset = prev === null ? off : prev + (off - prev) * k(0.25);
+      ground = outlier ? pos.ele + prev : (this.mode === 'google' ? pos.ele + this.heightOffset : h);
+    } else {
+      ground = pos.ele + (this.heightOffset ?? (this.mode === 'flat' ? -pos.ele : 50));
     }
-    const height = pos.ele + (this.heightOffset ?? (this.mode === 'flat' ? -pos.ele : 50)) + 1.2;
-    Cesium.Cartesian3.fromDegrees(pos.lon, pos.lat, height, undefined, this.riderPos);
+    Cesium.Cartesian3.fromDegrees(pos.lon, pos.lat, ground + 1.2, undefined, this.riderPos);
+    Cesium.Cartesian3.fromDegrees(pos.lon, pos.lat, ground + 0.02, undefined, this.groundPos);
 
     const target = Math.atan2(
       (ahead.lon - pos.lon) * Math.cos((pos.lat * Math.PI) / 180),
       ahead.lat - pos.lat
     );
+    const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
     if (this.heading === null) this.heading = target;
-    let d = target - this.heading;
-    while (d > Math.PI) d -= 2 * Math.PI;
-    while (d < -Math.PI) d += 2 * Math.PI;
-    this.heading += d * 0.04;
+    this.heading += wrap(target - this.heading) * k(0.7);
+    // El ciclista mira hacia el tramo inmediato (unos metros por delante) para seguir bien las curvas
+    const n = near && (near.lat !== pos.lat || near.lon !== pos.lon) ? near : ahead;
+    const bikeTarget = Math.atan2((n.lon - pos.lon) * Math.cos((pos.lat * Math.PI) / 180), n.lat - pos.lat);
+    if (this.bikeHeading == null) this.bikeHeading = bikeTarget;
+    this.bikeHeading += wrap(bikeTarget - this.bikeHeading) * k(0.25);
+    const ro = this.riderObj;
+    if (ro?.model) {
+      ro.place(this.groundPos, this.bikeHeading, pos.grade || 0);
+      if (anim) ro.animate(anim.dt, anim.speed, anim.cadence);
+    }
     if (this.camMode === 'free') return; // el usuario mueve la cámara
 
-    this.viewer.camera.lookAt(
+    const cam = this.viewer.camera;
+    // Vista de personaje: la cámara sigue la dirección de la bici (suavizada); en las demás, la del tramo de 40 m
+    if (this.camHeading == null) this.camHeading = this.bikeHeading;
+    this.camHeading += wrap(this.bikeHeading - this.camHeading) * k(0.5);
+    const camH = this.camMode === 'rider' ? this.camHeading : this.heading;
+    const look = (extra) => cam.lookAt(
       this.riderPos,
-      new Cesium.HeadingPitchRange(this.heading, Cesium.Math.toRadians(this.camPitch), this.camRange)
+      new Cesium.HeadingPitchRange(camH, Cesium.Math.toRadians(this.camPitch - extra), this.camRange)
     );
+    look(this.camLift || 0);
+    // Que la cámara no se meta bajo el terreno (cuestas, taludes): se eleva lo justo
+    if (this.camMode === 'rider') {
+      const cc = cam.positionCartographic;
+      const gh = this.mode === 'google'
+        ? this.viewer.scene.sampleHeight(cc, [this.rider, this.routeEntity, ro?.model].filter(Boolean))
+        : this.viewer.scene.globe.getHeight(cc);
+      let lift = this.camLift || 0;
+      if (gh !== undefined && cc.height < gh + 0.9) lift = Math.min(60, lift + 4);
+      else lift = Math.max(0, lift - 20 * dt);
+      if (lift !== this.camLift) { this.camLift = lift; look(lift); }
+    }
   }
 
-  zoom(delta) { this.camRange = Math.max(20, Math.min(400, this.camRange * (delta > 0 ? 1.15 : 0.87))); }
-  tilt(delta) { this.camPitch = Math.max(-80, Math.min(-5, this.camPitch + delta)); }
+  zoom(delta) {
+    const min = this.camMode === 'rider' ? 2.5 : 20;
+    this.camRange = Math.max(min, Math.min(this.camMode === 'rider' ? 40 : 600, this.camRange * (delta > 0 ? 1.15 : 0.87)));
+  }
+  tilt(delta) { this.camPitch = Math.max(-80, Math.min(this.camMode === 'rider' ? 5 : -5, this.camPitch + delta)); }
 
   flyOverview(route) {
     const rect = Cesium.Rectangle.fromDegrees(
