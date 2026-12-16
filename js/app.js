@@ -1,22 +1,22 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=96';
-import { BikePhysics } from './physics.js?v=96';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=96';
-import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=96';
-import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=96';
-import { readActivityFiles } from './activity.js?v=96';
-import { Scene3D } from './scene.js?v=96';
-import { Hud, toast } from './hud.js?v=96';
-import { buildTcx, download } from './tcx.js?v=96';
-import { Bridge } from './connect.js?v=96';
-import { PlaceNamer } from './places.js?v=96';
-import { ViewerSim } from './viewsim.js?v=96';
-import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, blockStars } from './workouts.js?v=96';
-import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=96';
-import { TrainerDiag } from './diag.js?v=96';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=97';
+import { BikePhysics } from './physics.js?v=97';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=97';
+import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=97';
+import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=97';
+import { readActivityFiles } from './activity.js?v=97';
+import { Scene3D } from './scene.js?v=97';
+import { Hud, toast } from './hud.js?v=97';
+import { buildTcx, download } from './tcx.js?v=97';
+import { Bridge } from './connect.js?v=97';
+import { PlaceNamer } from './places.js?v=97';
+import { ViewerSim } from './viewsim.js?v=97';
+import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, blockStars } from './workouts.js?v=97';
+import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=97';
+import { TrainerDiag } from './diag.js?v=97';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=96';
-import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState } from './shop.js?v=96';
+import { MiniEarth } from './minimap3d.js?v=97';
+import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState } from './shop.js?v=97';
 const mini = new MiniEarth('minimap3d');
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
 async function setupMini(toon) {
@@ -36,7 +36,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.17';
+const APP_VERSION = 'v0.9.18';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -218,10 +218,10 @@ async function pickRoute(key) {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
     setRouteStatus('Cargando ruta…');
-    const r = await fetch(x.file + '?v=96');
+    const r = await fetch(x.file + '?v=97');
     await loadText(await r.text(), x.label, x.label);
     // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=96';
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=97';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
@@ -285,7 +285,7 @@ function filterWorld() {
     (!$('wr-km').value || (r.km != null && r.km >= lo && r.km <= hi)) &&
     (!q || wr.search || norm(`${r.name} ${r.ref} ${r.from} ${r.to}`).includes(q)));
   const country = CONTINENTS.flatMap((c) => c.countries).find(([iso]) => iso === wr.iso)?.[1] || wr.iso;
-  $('wr-status').textContent = wr.search ? `Todo el mundo, «${wr.search}»: ${fmtN(wr.items.length)} rutas.` : `${country}: ${fmtN(wr.items.length)} rutas${wr.items.length !== wr.list.length ? ` de ${fmtN(wr.list.length)}` : ''}. ¿No está la que buscas? Escribe su nombre y pulsa Intro para buscar en todo el mundo.`;
+  $('wr-status').textContent = wr.search ? `${fmtN(wr.items.length)} ${wr.items.length === 1 ? 'ruta' : 'rutas'}: ${wr.search}${wr.items.length !== wr.list.length ? ` (${fmtN(wr.list.length)} sin filtros)` : ''}.` : `${country}: ${fmtN(wr.items.length)} rutas${wr.items.length !== wr.list.length ? ` de ${fmtN(wr.list.length)}` : ''}. ¿Buscas una zona? Escribe un pueblo, provincia o nombre de ruta y pulsa Intro.`;
   $('wr-list').innerHTML = wr.items.slice(0, wr.shown).map((r) => {
     const sub = [r.netName, r.km ? `${fmtN(r.km, r.km < 10 ? 1 : 0)} km` : null, r.from && r.to ? `${r.from} – ${r.to}` : r.ref].filter(Boolean).join(' · ');
     return routeCard('w' + r.id, r.name, sub);
@@ -302,8 +302,8 @@ $('wr-q').addEventListener('keydown', async (e) => {
   if (e.key !== 'Enter') return;
   const q = $('wr-q').value.trim();
   if (q.length < 3) return;
-  $('wr-status').textContent = 'Buscando en todo el mundo…';
-  try { wr.list = await searchWorld(q); wr.search = q; wr.shown = 30; filterWorld(); }
+  $('wr-status').textContent = 'Buscando rutas por esa zona y por nombre…';
+  try { const r = await searchWorld(q, wr.iso); wr.list = r.list; wr.search = r.place ? `por la zona de ${r.place}, o con «${q}» en el nombre` : `«${q}» en el nombre`; wr.shown = 30; filterWorld(); }
   catch (err) { $('wr-status').textContent = 'No se pudo buscar: ' + (err.message || err); }
 });
 $('wr-more').onclick = () => { wr.shown += 30; filterWorld(); };
@@ -729,7 +729,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=96');
+      const { SceneCartoon } = await import('./cartoon.js?v=97');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;

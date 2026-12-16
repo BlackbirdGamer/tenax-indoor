@@ -57,7 +57,7 @@ const rowToRoute = (x) => {
   const km = parseFloat(String(x[3] || '').replace(',', '.'));
   return { id: x[0], name: x[1], net, netName: NETWORK[net] || 'Local', km: Number.isFinite(km) && km > 0 ? km : null, ref: x[4] || '', from: x[5] || '', to: x[6] || '', mtb: net === 'mtb' };
 };
-const sortRoutes = (list) => list.sort((a, b) => (LEVEL[a.net] ?? 4) - (LEVEL[b.net] ?? 4) || a.name.localeCompare(b.name, 'es'));
+const sortRoutes = (list) => list.sort((a, b) => (LEVEL[a.net] ?? 4) - (LEVEL[b.net] ?? 4) || String(a.name).localeCompare(String(b.name), 'es'));
 export function cachedCountry(iso) {
   try {
     const c = JSON.parse(localStorage.getItem(CACHE + iso) || 'null');
@@ -73,13 +73,63 @@ export async function countryRoutes(iso, { refresh = false } = {}) {
   return sortRoutes(rows.map(rowToRoute));
 }
 
-// Búsqueda por nombre en todo el mundo (Waymarked Trails, también datos de OpenStreetMap): responde al momento
-export async function searchWorld(q) {
-  const r = await fetch(`https://cycling.waymarkedtrails.org/api/v1/list/search?query=${encodeURIComponent(q)}&limit=50`);
-  if (!r.ok) throw new Error('el buscador respondió ' + r.status);
-  const j = await r.json();
-  const G = { INT: 'icn', NAT: 'ncn', REG: 'rcn', LOC: 'lcn' };
-  return (j.results || []).filter((x) => x.type === 'relation').map((x) => rowToRoute([x.id, x.name, G[x.group] || 'lcn', '', x.ref || '', x.itinerary?.[0] || '', x.itinerary?.[x.itinerary.length - 1] || '']));
+// Búsqueda (Waymarked Trails y Nominatim, también datos de OpenStreetMap; responden al momento):
+// - por lugar: pueblo, comarca o provincia → rutas de carretera y de BTT que pasan por esa zona
+// - por nombre de la ruta, en todo el mundo
+const WMT = { road: 'https://cycling.waymarkedtrails.org/api/v1', mtb: 'https://mtb.waymarkedtrails.org/api/v1' };
+const GROUP = { INT: 'icn', NAT: 'ncn', REG: 'rcn', LOC: 'lcn' };
+const wmtRow = (x, kind) => {
+  const r = rowToRoute([x.id, x.name || x.local_name || x.ref || 'Ruta sin nombre', kind === 'mtb' ? 'mtb' : GROUP[x.group] || 'lcn', '', x.ref || '', x.itinerary?.[0] || '', x.itinerary?.[x.itinerary.length - 1] || '']);
+  if (kind === 'mtb') r.netName = 'BTT ' + ({ INT: 'internacional', NAT: 'nacional', REG: 'regional', LOC: 'local' }[x.group] || 'local');
+  return r;
+};
+const mx = (lon) => (lon * 20037508.34) / 180;
+const my = (lat) => Math.log(Math.tan(((90 + lat) * Math.PI) / 360)) * 6378137;
+async function wmtArea(kind, [s, n, w, e], depth = 0) {
+  const r = await fetch(`${WMT[kind]}/list/by_area?bbox=${mx(w)},${my(s)},${mx(e)},${my(n)}&limit=100`);
+  if (!r.ok) return [];
+  const res = (await r.json()).results || [];
+  // Lleno (100): se parte la zona en cuatro una vez para no perder rutas
+  if (res.length >= 100 && depth < 1) {
+    const ml = (s + n) / 2, mo = (w + e) / 2;
+    const parts = await Promise.all([[s, ml, w, mo], [s, ml, mo, e], [ml, n, w, mo], [ml, n, mo, e]].map((b) => wmtArea(kind, b, depth + 1)));
+    return [res, ...parts].flat();
+  }
+  return res;
+}
+export async function searchWorld(q, iso) {
+  const out = new Map();
+  const add = (x, kind) => { if (x.type === 'relation' && !out.has(x.id)) out.set(x.id, wmtRow(x, kind)); };
+  // 1) ¿Es un lugar? (se prefiere el país elegido)
+  let place = null;
+  const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  try {
+    const u = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=6&accept-language=es${iso ? '&countrycodes=' + iso.toLowerCase() : ''}`;
+    let j = await (await fetch(u)).json();
+    if (!j.length && iso) j = await (await fetch(u.replace(/&countrycodes=\w+/, ''))).json();
+    // Si hay pueblo y provincia con el mismo nombre (Badajoz, Cádiz…), se coge la zona más grande
+    const area = (p) => { const b = p.boundingbox.map(Number); return (b[1] - b[0]) * (b[3] - b[2]); };
+    const same = j.filter((p) => norm(p.name) === norm(q.replace(/^provincia de /i, '')) && p.boundingbox);
+    place = (same.length ? same.sort((a, b) => area(b) - area(a))[0] : j[0]) || null;
+  } catch { /* sin geocodificador */ }
+  const tasks = [];
+  if (place?.boundingbox) {
+    let [s, n, w, e] = place.boundingbox.map(Number);
+    // Pueblo pequeño: se amplía a unos 30 × 30 km para ver las rutas de alrededor
+    const lat = (s + n) / 2, lon = (w + e) / 2, minDeg = 0.14;
+    if (n - s < minDeg * 2) { s = lat - minDeg; n = lat + minDeg; }
+    const minLon = minDeg / Math.cos((lat * Math.PI) / 180);
+    if (e - w < minLon * 2) { w = lon - minLon; e = lon + minLon; }
+    for (const kind of ['road', 'mtb']) tasks.push(wmtArea(kind, [s, n, w, e]).then((l) => l.forEach((x) => add(x, kind))).catch(() => {}));
+  }
+  // 2) Por nombre de la ruta
+  for (const kind of ['road', 'mtb']) {
+    tasks.push(fetch(`${WMT[kind]}/list/search?query=${encodeURIComponent(q)}&limit=50`).then((r) => (r.ok ? r.json() : { results: [] }))
+      // el buscador es «aproximado»: solo se quedan las que de verdad llevan el texto en el nombre
+      .then((j) => (j.results || []).filter((x) => norm(`${x.name} ${x.local_name || ''} ${x.ref || ''}`).includes(norm(q))).forEach((x) => add(x, kind))).catch(() => {}));
+  }
+  await Promise.all(tasks);
+  return { list: sortRoutes([...out.values()]), place: place ? place.display_name.split(',').slice(0, 3).join(',') : null };
 }
 
 // Geometría de una relación desde la API oficial de OpenStreetMap (rápida); si falla, desde Overpass.
