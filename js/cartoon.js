@@ -7,12 +7,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata } from './landmarks.js?v=52';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=54';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=52';
-import { decodeMvt } from './mvt.js?v=52';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=52';
+import { RIDER_PARAMS } from './rider-params.js?v=54';
+import { decodeMvt } from './mvt.js?v=54';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=54';
 
 const Z = 14;           // nivel de tesela (≈ 2 km de lado en España)
 const SUB = 4;          // trozos por lado de tesela (≈ 500 m)
@@ -337,6 +337,7 @@ export class SceneCartoon {
     this.street = new Array(n).fill(undefined); // nombre de la calle o camino de cada punto
     this.surf = new Uint8Array(n); // por dónde va cada punto: 0 sin camino en el mapa, 1 calle o carretera, 2 tierra
     this.snapX = new Float32Array(n); this.snapZ = new Float32Array(n); // desplazamiento hasta el eje de esa calle o camino
+    this.rbt = new Uint8Array(n); // 1 = punto desviado para rodear una rotonda (el GPS cortaba por el centro)
     this.places = new Map();                    // pueblos y ciudades vistos en el mapa
     this.routeDem = null;
     this.routeReady = false;
@@ -491,15 +492,50 @@ export class SceneCartoon {
   _snap(fi) {
     if (!this.snapX) return [0, 0];
     const n = this.route.n, i0 = Math.round(fi);
+    // rotonda rodeada: el desplazamiento exacto de cada punto, interpolado (sin promediar, que lo metería en la isleta)
+    const arc = this.rbt?.[Math.floor(fi)] && this.rbtArcs?.find((r) => fi >= r.i0 && fi <= r.i1);
+    if (arc) {
+      // sobre el arco de la rotonda: posición exacta en la circunferencia de la calzada
+      const a = Math.floor(fi), b = Math.min(n - 1, a + 1), t = fi - a;
+      const x = this.rx[a] + (this.rx[b] - this.rx[a]) * t, z = this.rz[a] + (this.rz[b] - this.rz[a]) * t;
+      const ang = arc.a0 - arc.delta * ((fi - arc.i0) / (arc.i1 - arc.i0));
+      const e = Math.min(1, (fi - arc.i0) * 3, (arc.i1 - fi) * 3); // entrada y salida suaves
+      const ex = arc.cx + arc.R * Math.cos(ang) - x, ez = arc.cz + arc.R * Math.sin(ang) - z;
+      const [bx, bz] = this._snapAvg(fi);
+      return [bx + (ex - bx) * e, bz + (ez - bz) * e];
+    }
+    return this._snapAvg(fi);
+  }
+  _snapAvg(fi) {
+    const n = this.route.n, i0 = Math.round(fi);
     let sx = 0, sz = 0, w = 0;
     for (let k = i0 - 3; k <= i0 + 3; k++) {
-      if (k < 0 || k >= n) continue;
+      if (k < 0 || k >= n || this.rbt?.[k] === 2) continue;
       const wk = 4 - Math.abs(k - fi) > 0 ? 4 - Math.abs(k - fi) : 0.1;
       // en puentes de piedra (tablero propio) y donde no hay camino, sin desplazamiento
       const on = this.surf[k] && !(this.flag[k] === 1 && this.spans?.some((p) => k >= p.i0 && k <= p.i1));
       sx += (on ? this.snapX[k] : 0) * wk; sz += (on ? this.snapZ[k] : 0) * wk; w += wk;
     }
     return w ? [sx / w, sz / w] : [0, 0];
+  }
+
+  // ¿(x, z) está a menos de r metros de por donde pasa de verdad el ciclista (la ruta ya ajustada a su calle)?
+  // Regla: nada (farolas, bancos, árboles, monumentos) puede quedar en su trayectoria.
+  _nearPath(x, z, r) {
+    const q = this.nearestRoute(x, z, r + 12);
+    if (!q) return false;
+    const n = this.route.n;
+    let prev = null;
+    for (let k = Math.max(0, q.i - 8); k <= Math.min(n - 1, q.i + 8); k++) {
+      const [ox, oz] = this._snap(k), px = this.rx[k] + ox, pz = this.rz[k] + oz;
+      if (prev) {
+        const bx = px - prev[0], bz = pz - prev[1], L = bx * bx + bz * bz || 1;
+        const t = Math.max(0, Math.min(1, ((x - prev[0]) * bx + (z - prev[1]) * bz) / L));
+        if (Math.hypot(x - prev[0] - bx * t, z - prev[1] - bz * t) < r) return true;
+      }
+      prev = [px, pz];
+    }
+    return false;
   }
 
   // Altura del suelo visible bajo el ciclista (calzada, acera, camino o tablero del puente):
@@ -692,6 +728,15 @@ export class SceneCartoon {
         }
       }
       const o = { ok: !!data, stands: [], fields: [], fuels: [], roofs: [], art: [] };
+      // Datos abiertos de los elementos con nombre: se piden a la vez (de 4 en 4) para no retrasar la carga
+      const pre = new Map(), cand = (data || []).filter((e) => (e.t.name || e.t.wikidata) && (e.t.tourism === 'artwork' || e.t.historic || e.t.amenity === 'place_of_worship' || e.t.amenity === 'fountain' || e.t.man_made));
+      {
+        const near = cand.filter((e) => { const [x, z] = this.xz(e.p[0][0], e.p[0][1]); return this.nearestRoute(x, z, 150); });
+        let next = 0;
+        const run = async () => { while (next < near.length) { const e = near[next++]; const la = e.p.reduce((a, q) => a + q[0], 0) / e.p.length, lo = e.p.reduce((a, q) => a + q[1], 0) / e.p.length; pre.set(e, await autoLandmark(e.t, la, lo)); } };
+        // como mucho 20 s: lo que no llegue se dibuja con la plantilla de su tipo (y la próxima vez ya estará guardado)
+        await Promise.race([Promise.all([run(), run(), run(), run()]), new Promise((r) => setTimeout(r, 20000))]);
+      }
       for (const e of data || []) {
         const xz = e.p.map(([la, lo]) => this.xz(la, lo));
         { let cx = 0, cz = 0; for (const p of xz) { cx += p[0] / xz.length; cz += p[1] / xz.length; } if (!this.nearestRoute(cx, cz, 150)) continue; }
@@ -713,12 +758,17 @@ export class SceneCartoon {
             : mem === 'obelisk' || t.historic === 'monument' || at === 'obelisk' ? 'monument' : null;
           const plain = /plaque|graffiti|mural|street_art|blue_plaque/i.test(at + mem) || t.tourism === 'information';
           // Norma de elementos con nombre: mapa → catálogo de fotos → Wikidata → palabras del nombre (ver landmarks.js)
+          // Catálogo a mano (si lo hay) → mapa → datos abiertos automáticos (Wikidata y su foto) → nombre
           const cat = fromCatalog(t.name);
-          const found = cat || (kind ? { kind, opts: {}, how: 'mapa' } : null) ||
+          let auto = null;
+          if (!cat && !plain) auto = pre.get(e) || null;
+          let found = cat || (kind ? { kind, opts: {}, how: 'mapa' } : null) || (auto?.kind ? { kind: auto.kind, opts: {}, how: 'Wikidata' } : null) ||
             (!plain && (t.name || t.wikidata) ? (await fromWikidata(t.wikidata)) || fromName(t.name) || fromName(t.historic === 'wayside_cross' ? 'cruz' : t.historic === 'wayside_shrine' ? 'ermita' : t.man_made || '') : null);
+          if (found && auto && Object.keys(auto.opts).length) found = { ...found, opts: { ...auto.opts, ...found.opts } };
           if (found && !plain) {
             o.art.push({ kind: found.kind, opts: found.opts, x: c[0], z: c[1], name: t.name || '', ring: xz.length >= 4 ? ring : null });
-            if (found.how !== 'mapa') this._note(-1, c[0], c[1], 'info', `«${t.name || 'Sin nombre'}»: el mapa no dice su forma; modelado según ${found.how === 'fotos' ? 'fotos del sitio' : found.how === 'Wikidata' ? 'su ficha de Wikidata' : 'su nombre'} (${KIND_ES[found.kind] || found.kind})`);
+            const extra = auto?.src?.length ? ` · ajustado con ${auto.src.join(', ')}${auto.opts.h ? ` (alto ${auto.opts.h} m)` : ''}` : '';
+            if (found.how !== 'mapa' || extra) this._note(-1, c[0], c[1], 'info', `«${t.name || 'Sin nombre'}»: ${found.how === 'mapa' ? 'forma según el mapa' : 'el mapa no dice su forma; modelado según ' + (found.how === 'fotos' ? 'fotos del sitio' : found.how === 'Wikidata' ? 'su ficha de Wikidata' : 'su nombre')} (${KIND_ES[found.kind] || found.kind})${extra}`);
           } else if ((t.tourism === 'artwork' || t.historic || t.amenity === 'place_of_worship') && !plain && !/stone/.test(at + mem)) {
             // Con nombre pero sin forma conocida ni pistas: no se inventa, se marca para comprobarla
             this._note(-1, c[0], c[1], t.name ? 'doubt' : 'info', (t.name ? `«${t.name}»` : 'Obra o recuerdo') + ': ni el mapa, ni las fotos del catálogo, ni Wikidata, ni el nombre dicen qué forma tiene; no se dibuja');
@@ -1072,6 +1122,68 @@ export class SceneCartoon {
       }
       this.surf[i] = surf;
       this.snapX[i] = sx; this.snapZ[i] = sz;
+    }
+    // Regla de rotondas: el GPS suele cortar por el centro de la isleta. Si un tramo corto sin calle (≤ 90 m)
+    // cruza el interior de un anillo de calzada, el ciclista rodea la rotonda por la calzada, en sentido
+    // antihorario (se circula por la derecha), en vez de atravesar la isleta.
+    {
+      const ring = [];
+      for (const per of data.per) for (const rd of per.roads) {
+        if (rd.cls === 'rail' || rd.cls === 'path' || rd.cls === 'track' || rd.sub) continue;
+        const d = densify(rd.pts, 3);
+        for (let k = 0; k < d.length; k += 2) ring.push(d[k], d[k + 1]);
+      }
+      const inTile = (i) => Math.floor(lon2x(route.lon[i])) === tx && Math.floor(lat2y(route.lat[i])) === ty;
+      const sf = this.surf;
+      for (let i = 1; i < route.n - 1; i++) {
+        if (sf[i] !== 0 || sf[i - 1] === 0 || !inTile(i)) continue;
+        let j = i; while (j + 1 < route.n && sf[j + 1] === 0 && j - i < 9) j++;
+        if (j + 1 >= route.n || sf[j + 1] === 0) { i = j; continue; }
+        // centro y radio del anillo de calzada alrededor del tramo
+        let cx = 0, cz = 0;
+        for (let k = i; k <= j; k++) { cx += this.rx[k]; cz += this.rz[k]; }
+        cx /= j - i + 1; cz /= j - i + 1;
+        let R = 0, ok = false;
+        for (let it = 0; it < 4; it++) {
+          const ds = [];
+          for (let k = 0; k < ring.length; k += 2) { const d = Math.hypot(ring[k] - cx, ring[k + 1] - cz); if (d > 4 && d < 45) ds.push([d, k]); }
+          if (ds.length < 8) break;
+          const sorted = ds.map((v) => v[0]).sort((a, b) => a - b);
+          R = sorted[Math.floor(sorted.length * 0.3)];
+          const on = ds.filter(([d]) => Math.abs(d - R) < 3.5);
+          if (on.length < 8) break;
+          let mx = 0, mz = 0; for (const [, k] of on) { mx += ring[k]; mz += ring[k + 1]; }
+          mx /= on.length; mz /= on.length;
+          const bins = new Set(on.map(([, k]) => Math.floor(((Math.atan2(ring[k + 1] - cz, ring[k] - cx) + Math.PI) / (2 * Math.PI)) * 12) % 12));
+          const err = Math.sqrt(on.reduce((s2, [d]) => s2 + (d - R) ** 2, 0) / on.length);
+          // una isleta de verdad: anillo completo y regular, y ninguna calzada dentro
+          const inner = ds.filter(([d]) => d < R * 0.65).length + ring.filter((v, k) => k % 2 === 0 && Math.hypot(v - cx, ring[k + 1] - cz) <= 4).length;
+          ok = bins.size >= 11 && R >= 7 && R <= 35 && err < 1.6 && inner === 0;
+          if (Math.hypot(mx - cx, mz - cz) < 0.5) break;
+          cx = mx; cz = mz;
+        }
+        const mid = (i + j) >> 1;
+        if (ok) {
+          if (Math.hypot(this.rx[mid] - cx, this.rz[mid] - cz) > R - 3) ok = false; // el GPS no pasa por la isleta
+        }
+        if (ok) {
+          const ang = (k) => Math.atan2(this.rz[k] + this.snapZ[k] - cz, this.rx[k] + this.snapX[k] - cx);
+          const a0 = ang(i - 1), a1 = ang(j + 1);
+          // antihorario visto desde arriba: en (x, z) con z hacia el sur, el ángulo decrece
+          let delta = a0 - a1; while (delta <= 0.15) delta += 2 * Math.PI; while (delta > 2 * Math.PI) delta -= 2 * Math.PI;
+          const steps = j - i + 2;
+          for (let k = i; k <= j; k++) {
+            const a = a0 - (delta * (k - i + 1)) / steps;
+            this.snapX[k] = cx + R * Math.cos(a) - this.rx[k];
+            this.snapZ[k] = cz + R * Math.sin(a) - this.rz[k];
+            sf[k] = sf[i - 1]; this.rbt[k] = 2;
+          }
+          this.rbt[i - 1] = this.rbt[j + 1] = 1;
+          if (!(this.rbtArcs ||= []).some((r) => r.i0 === i - 1)) this.rbtArcs.push({ i0: i - 1, i1: j + 1, cx, cz, R, a0, delta });
+          this._note(mid, 0, 0, 'fix', `Rotonda: el GPS cortaba por la isleta; el ciclista la rodea por la calzada`);
+        }
+        i = j;
+      }
     }
     // Tramos sueltos de firme (menos de 50 m) entre dos tramos iguales: son cruces, no un cambio de firme
     // (si no, aparecía un trozo de tierra encima del asfalto o al revés)
@@ -1446,7 +1558,7 @@ export class SceneCartoon {
     }
     for (const ar of osm.art) {
       if (!inChunk(ar.x, ar.z)) continue;
-      if (this.nearestRoute(ar.x, ar.z, 3)) { this._note(-1, ar.x, ar.z, 'fix', 'Monumento del mapa encima del recorrido: no se dibuja'); continue; }
+      if (this._nearPath(ar.x, ar.z, 3)) { this._note(-1, ar.x, ar.z, 'fix', 'Monumento del mapa encima del recorrido: no se dibuja'); continue; }
       const opts = { ...(ar.opts || {}) };
       if (ar.kind === 'chapel') {
         // La ermita sustituye al edificio genérico del mapa que hay en ese punto y toma su planta y orientación
@@ -1591,7 +1703,7 @@ export class SceneCartoon {
           const px = x + (r1 - 0.5) * jit, pz = z + (r2 - 0.5) * jit;
           if (!inPoly(a.rings, px, pz)) continue;
           const q = this.nearestRoute(px, pz, 7);
-          if (q) continue;
+          if (q || this._nearPath(px, pz, 4)) continue;
           const kind = a.cls === 'orchard' ? 1 : a.cls === 'scrub' || (a.cls === 'wood' && r2 < 0.2) ? 2 : 0;
           trees.push([px, pz, a.cls === 'orchard' ? 0.55 + r1 * 0.2 : 0.85 + r1 * 0.5, r2, kind]);
           if (trees.length > 2600) break;
@@ -1613,7 +1725,7 @@ export class SceneCartoon {
       const f = fieldOf(x, z), r = hash(x * 5, z * 9);
       const olive = f === 3;
       if (!olive && r > 0.13) continue; // árboles y matorrales sueltos
-      if (this.nearestRoute(x, z, 7)) continue;
+      if (this.nearestRoute(x, z, 7) || this._nearPath(x, z, 4)) continue;
       const kind = olive ? 1 : r < 0.06 ? 0 : 2;
       trees.push([x + (olive ? 0 : (r - 0.5) * 6), z + (olive ? 0 : (hash(z, x * 3) - 0.5) * 6), olive ? 0.5 + r * 0.15 : 0.8 + r * 6, hash(z, x), kind]);
     }
@@ -1628,7 +1740,7 @@ export class SceneCartoon {
           if (r > 0.42) continue;
           const off = 4.5 + r * 4;
           const x = d[k] - (dz / L) * off * side, z = d[k + 1] + (dx / L) * off * side;
-          if (!ruralAt(x, z) || this.nearestRoute(x, z, 6)) continue;
+          if (!ruralAt(x, z) || this.nearestRoute(x, z, 6) || this._nearPath(x, z, 4)) continue;
           trees.push([x, z, 0.7 + r, hash(z, x), r < 0.18 ? 0 : 2]);
         }
       }
@@ -1661,6 +1773,22 @@ export class SceneCartoon {
     if (urban && this.props.lamp) {
       const lamps = [], benches = [];
       const bb = sub.buildings.map((q) => { const r0 = q.rings[0]; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (let k = 0; k < r0.length; k += 2) { x0 = Math.min(x0, r0[k]); x1 = Math.max(x1, r0[k]); z0 = Math.min(z0, r0[k + 1]); z1 = Math.max(z1, r0[k + 1]); } return [x0, x1, z0, z1, q]; });
+      // Regla: ninguna farola ni banco sobre una calzada (de esta calle o de otra que se cruce, rotondas incluidas)
+      const segs = [];
+      for (const rd of sub.roads) {
+        if (rd.cls === 'rail' || rd.sub === 'footway' || rd.sub === 'steps') continue;
+        const hw = (rd.sub === 'pedestrian' ? 4.5 : rd.sub === 'cycleway' ? 1.1 : (ROADS[rd.cls]?.[0] ?? 4) / 2) + 0.4;
+        for (let k = 0; k + 3 < rd.pts.length; k += 2) segs.push(rd.pts[k], rd.pts[k + 1], rd.pts[k + 2], rd.pts[k + 3], hw);
+      }
+      const onAnyRoad = (x, z) => {
+        for (let k = 0; k < segs.length; k += 5) {
+          const ax = segs[k], az = segs[k + 1], bx = segs[k + 2] - ax, bz = segs[k + 3] - az, hw = segs[k + 4];
+          if (Math.min(ax, ax + bx) - hw > x || Math.max(ax, ax + bx) + hw < x || Math.min(az, az + bz) - hw > z || Math.max(az, az + bz) + hw < z) continue;
+          const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1)));
+          if (Math.hypot(x - ax - bx * t, z - az - bz * t) < hw) return true;
+        }
+        return false;
+      };
       const inBuilding = (x, z) => bb.some(([x0, x1, z0, z1, q]) => x > x0 - 0.5 && x < x1 + 0.5 && z > z0 - 0.5 && z < z1 + 0.5 && inPoly(q.rings, x, z));
       for (const rd of sub.roads) {
         const street = ['minor', 'tertiary', 'secondary', 'primary'].includes(rd.cls) && !rd.sub && !rd.bridge;
@@ -1673,7 +1801,7 @@ export class SceneCartoon {
           const dx = d[k] - d[k - 2], dz = d[k + 1] - d[k - 1], L = Math.hypot(dx, dz) || 1;
           const side = (n / 2) % 2 ? 1 : -1, off = ped ? w / 2 - 0.6 : w / 2 + 1.2;
           const x = d[k] - (dz / L) * off * side, z = d[k + 1] + (dx / L) * off * side;
-          if (!inChunk(x, z) || inBuilding(x, z) || this.nearestRoute(x, z, 2.5)) continue;
+          if (!inChunk(x, z) || inBuilding(x, z) || this._nearPath(x, z, 2.5) || onAnyRoad(x, z)) continue;
           if (ped && n % 4 === 2) benches.push([x, z, Math.atan2(dx, dz) + (side > 0 ? Math.PI / 2 : -Math.PI / 2)]);
           else lamps.push([x, z]);
         }

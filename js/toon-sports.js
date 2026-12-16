@@ -221,8 +221,25 @@ export class Sports {
     const sc = this.sc;
     if (sc.nearestRoute(x, z, 3)) return; // nunca encima del recorrido
     const y = sc.surfaceAt(x, z) - sc.h0;
-    const stone = new THREE.Color('#d9d2c3'), R = { cx: x, cz: z, ux: 1, uz: 0, vx: 0, vz: 1 };
-    if (kind === 'chapel') return this.chapel(x, z, opts);
+    const figure = /^(statue|bust|lady|animal|sculpture)$/.test(kind);
+    // color sacado de una foto: en figuras solo si es oscuro (bronce, hierro); uno claro suele ser el fondo o el pedestal
+    if (figure && opts.colorFromPhoto && opts.color) { const c = new THREE.Color(opts.color); if ((c.r + c.g + c.b) / 3 > 0.5) opts = { ...opts, color: undefined }; }
+    // color con datos (material o foto): en figuras, el del bronce o metal; en el resto, el de la piedra
+    const stone = new THREE.Color(!figure && opts.color && kind !== 'chapel' ? opts.color : '#d9d2c3'), R = { cx: x, cz: z, ux: 1, uz: 0, vx: 0, vz: 1 };
+    if (kind === 'chapel') return this.chapel(x, z, opts.color && !opts.colorFromPhoto && !opts.wall ? { ...opts, wall: opts.color } : opts);
+    // alto real (mapa o Wikidata): la pieza se escala sobre su pedestal
+    const DEF_H = { statue: 5.8, bust: 3.5, lady: 4.3, animal: 4.3, sculpture: 5.2, monument: 9.2, windmill: 10.4, fountain: 3.0 };
+    const n0 = this.meshes.length;
+    const done = () => {
+      if (!opts.h || !DEF_H[kind]) return;
+      const base = figure || kind === 'monument' ? 2.2 : 0;
+      const s = Math.max(0.5, Math.min(4, (opts.h - base) / (DEF_H[kind] - base)));
+      for (let k = n0; k < this.meshes.length; k++) {
+        const m = this.meshes[k];
+        m.position.set(x + (m.position.x - x) * s, y + base + (m.position.y - y - base) * s, z + (m.position.z - z) * s);
+        m.scale.multiplyScalar(s);
+      }
+    };
     if (kind === 'heart') return this.heart(x, z, y, opts);
     if (kind === 'monolith') { this.obox(R, -0.7, 0.7, -0.35, 0.35, y - 0.3, y + (opts.h || 1.1), stone); this.obox(R, -0.5, 0.5, 0.35, 0.38, y + 0.3, y + (opts.h || 1.1) - 0.2, new THREE.Color('#5d6a5a')); return; }
     if (kind === 'cross') {
@@ -245,7 +262,7 @@ export class Sports {
         const sail = new THREE.Mesh(new THREE.BoxGeometry(0.4, 6, 0.1), new THREE.MeshLambertMaterial({ color: '#7a5a3a' }));
         sail.geometry.translate(0, 3, 0); sail.position.set(x, y + 8.6, z + 3.1); sail.rotation.z = k * Math.PI / 2 + 0.4; this.meshes.push(sail);
       }
-      return;
+      return done();
     }
     if (kind === 'fountain') {
       const basin = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.4, 0.7, 20), new THREE.MeshLambertMaterial({ color: stone }));
@@ -257,7 +274,7 @@ export class Sports {
       const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 0.4, 0.4, 14), new THREE.MeshLambertMaterial({ color: stone }));
       bowl.position.set(x, y + 1.6, z);
       this.meshes.push(basin, water, jet, bowl);
-      return;
+      return done();
     }
     this.obox(R, -1.3, 1.3, -1.3, 1.3, y - 0.3, y + 0.5, stone);
     this.obox(R, -0.9, 0.9, -0.9, 0.9, y + 0.5, y + 2.2, stone);
@@ -265,33 +282,33 @@ export class Sports {
       const ob = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.7, 7, 4), new THREE.MeshLambertMaterial({ color: stone }));
       ob.position.set(x, y + 2.2 + 3.5, z); ob.rotation.y = Math.PI / 4;
       this.meshes.push(ob);
-      return;
+      return done();
     }
     const metal = (c) => new THREE.MeshLambertMaterial({ color: c });
     const put = (geo, mat, px, py, pz, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x + px, y + 2.2 + py, z + pz); m.rotation.set(rx, ry, rz); this.meshes.push(m); };
     if (kind === 'animal') { // toro (u otro animal) de bronce oscuro, a cuatro patas
-      const b = metal('#3b332b');
+      const b = metal(opts.color || '#3b332b');
       put(new THREE.CapsuleGeometry(0.55, 1.4, 4, 10), b, 0, 1.35, 0, 0, 0, Math.PI / 2);
       put(new THREE.SphereGeometry(0.42, 10, 8), b, 1.15, 1.6, 0);
       for (const sz of [-1, 1]) put(new THREE.ConeGeometry(0.07, 0.5, 6), metal('#d9cfb8'), 1.2, 2.0, sz * 0.3, sz * 0.6, 0, 0.3);
       for (const [lx, lz] of [[0.6, 0.3], [0.6, -0.3], [-0.6, 0.3], [-0.6, -0.3]]) put(new THREE.CylinderGeometry(0.11, 0.09, 1.0, 6), b, lx, 0.5, lz);
-      return;
+      return done();
     }
     if (kind === 'bust') { // busto sobre columna
-      const b = metal('#6f5d43');
+      const b = metal(opts.color || '#6f5d43');
       put(new THREE.CylinderGeometry(0.5, 0.6, 0.6, 10), b, 0, 0.3, 0);
       put(new THREE.SphereGeometry(0.38, 12, 10), b, 0, 0.95, 0);
-      return;
+      return done();
     }
     if (kind === 'sculpture') { // escultura abstracta: volúmenes de metal
-      const b = metal('#9aa3ab');
+      const b = metal(opts.color || '#9aa3ab');
       put(new THREE.BoxGeometry(0.5, 2.6, 0.5), b, -0.3, 1.3, 0, 0, 0.4, 0.12);
       put(new THREE.BoxGeometry(0.4, 1.8, 0.4), b, 0.35, 0.9, 0.1, 0, -0.3, -0.18);
       put(new THREE.TorusGeometry(0.55, 0.12, 6, 14), b, 0, 2.5, 0, 0, 0.8, 0);
-      return;
+      return done();
     }
     if (kind === 'lady') { // dama de bronce con traje de época: falda larga acampanada, mangas abullonadas, pelo recogido
-      const b = metal(opts.bronze || '#5b4a36');
+      const b = metal(opts.bronze || opts.color || '#5b4a36');
       put(new THREE.CylinderGeometry(0.28, 0.62, 1.15, 16), b, 0, 0.58, 0);              // falda
       put(new THREE.CylinderGeometry(0.2, 0.27, 0.55, 12), b, 0, 1.42, 0);               // cuerpo
       for (const sz of [-1, 1]) {
@@ -303,16 +320,17 @@ export class Sports {
       put(new THREE.SphereGeometry(0.13, 12, 10), b, 0, 1.92, 0);                        // cabeza
       put(new THREE.SphereGeometry(0.1, 10, 8), b, -0.1, 2.0, 0);                        // moño
       for (const sz of [-1, 1]) put(new THREE.SphereGeometry(0.06, 8, 6), b, -0.02, 1.86, sz * 0.12); // rizos
-      return;
+      return done();
     }
     // Estatua de bronce: figura humana sencilla con un brazo en alto
-    const bronze = new THREE.MeshLambertMaterial({ color: '#6f5d43' });
+    const bronze = new THREE.MeshLambertMaterial({ color: opts.color || '#6f5d43' });
     const add = (geo, px, py, pz, rz = 0) => { const m = new THREE.Mesh(geo, bronze); m.position.set(x + px, y + 2.2 + py, z + pz); m.rotation.z = rz; this.meshes.push(m); };
     add(new THREE.CylinderGeometry(0.22, 0.28, 1.6, 8), 0, 0.8, 0);
     add(new THREE.CapsuleGeometry(0.38, 0.9, 3, 8), 0, 2.15, 0);
     add(new THREE.SphereGeometry(0.3, 10, 8), 0, 3.15, 0);
     add(new THREE.CapsuleGeometry(0.11, 0.9, 2, 6), 0.55, 3.0, 0, -0.5);
     add(new THREE.CapsuleGeometry(0.11, 0.8, 2, 6), -0.45, 1.95, 0, 0.25);
+    done();
   }
 
   // Ermita andaluza de una nave: muros encalados, zócalo de piedra, tejado de teja a dos aguas, portada con

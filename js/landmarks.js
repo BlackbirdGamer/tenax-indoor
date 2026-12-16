@@ -42,7 +42,7 @@ const WIKIDATA_KIND = {
   Q17505024: 'chapel', Q1088552: 'chapel', Q56242215: 'chapel',
   Q179700: 'statue', Q860861: 'sculpture', Q241045: 'bust', Q4989906: 'monument', Q5003624: 'monument',
   Q170980: 'monument', Q483453: 'fountain', Q40540: 'cross', Q2309609: 'cross', Q2972371: 'cross',
-  Q12518: 'tower', Q1440300: 'tower', Q38720: 'windmill', Q721747: 'monolith', Q11666766: 'monolith',
+  Q1497364: 'statue', Q245117: 'statue', Q17489160: 'statue', Q12518: 'tower', Q1440300: 'tower', Q38720: 'windmill', Q721747: 'monolith', Q11666766: 'monolith',
 };
 
 // Palabras del nombre → forma
@@ -90,4 +90,122 @@ export async function fromWikidata(qid) {
   }
   for (const q of types) if (WIKIDATA_KIND[q]) return { kind: WIKIDATA_KIND[q], opts: {}, how: 'Wikidata' };
   return null;
+}
+
+// ===== Modelado automático de cualquier elemento con nombre (rutas que suba cualquier usuario) =====
+// Sustituye al catálogo hecho a mano: para cada elemento con nombre cerca del recorrido, la app busca sola,
+// en este orden, datos abiertos y gratuitos (sin claves) y los guarda en este navegador:
+//   1. Las etiquetas del mapa (OSM): altura, material, color.
+//   2. Su ficha de Wikidata: la que enlaza el mapa o, si no la enlaza, la que está a menos de 150 m con el
+//      mismo nombre. De ella: qué es (tipo y descripción), altura, material y color.
+//   3. Su foto en Wikimedia Commons (licencia libre): de la foto solo se saca el color dominante de la
+//      pieza (no se copia la imagen ni se dibuja con ella).
+// Con eso se ajusta la plantilla de su tipo (estatua, busto, ermita, cruz, torre, fuente…): forma, alto y color.
+const MATERIAL = { // Wikidata P186 / OSM material → color
+  Q34095: '#6f5d43', bronze: '#6f5d43', Q40861: '#e9e6df', marble: '#e9e6df', Q22731: '#cfc6b4', stone: '#cfc6b4',
+  Q41177: '#a8a39b', granite: '#a8a39b', Q23757: '#ddd3bd', limestone: '#ddd3bd', Q677: '#4a4a4a', iron: '#4a4a4a',
+  Q11427: '#9aa3ab', steel: '#9aa3ab', Q172587: '#c9ccd0', stainless_steel: '#c9ccd0', Q287: '#8a6a45', wood: '#8a6a45',
+  Q22657: '#bdbab3', concrete: '#bdbab3', Q40858: '#b5633f', brick: '#b5633f', Q1490: '#d2b48c', sandstone: '#d2b48c',
+  Q753: '#b87333', copper: '#b87333', Q11426: '#d4d6d8', aluminium: '#d4d6d8', Q82580: '#efe9dc', plaster: '#efe9dc',
+};
+const COLOR = { Q23444: '#f2f2f2', Q23445: '#222222', Q3133: '#c0392b', Q1088: '#2f6fd8', Q3142: '#3a9a4a', Q943: '#e6c229', Q39338: '#e67e22', Q42519: '#8a8f94', Q47071: '#7a5233', Q208045: '#c9a227' };
+const FIGURE = new Set(['statue', 'bust', 'lady', 'animal', 'sculpture']);
+const cacheGet = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+const cacheSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+async function getJson(url, ms = 7000) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+  try { const r = await fetch(url, { signal: ctl.signal }); return r.ok ? await r.json() : null; } catch { return null; } finally { clearTimeout(t); }
+}
+const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+
+// Ficha de Wikidata cercana con el mismo nombre (si el mapa no la enlaza)
+async function nearbyQid(name, lat, lon) {
+  const q = `SELECT ?it ?l WHERE { SERVICE wikibase:around { ?it wdt:P625 ?c. bd:serviceParam wikibase:center "Point(${lon.toFixed(6)} ${lat.toFixed(6)})"^^geo:wktLiteral . bd:serviceParam wikibase:radius "0.15" . } ?it rdfs:label ?l. FILTER(LANG(?l) IN ("es","en","fr","it","de","pt","ca")) } LIMIT 60`;
+  const j = await getJson('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), 9000);
+  const want = norm(name);
+  if (!j) return undefined; // sin respuesta (red): no se da por buscado
+  if (!want) return null;
+  let best = null;
+  for (const b of j.results?.bindings || []) {
+    const l = norm(b.l?.value), id = b.it?.value?.split('/').pop();
+    if (!l || !id) continue;
+    const score = l === want ? 3 : (l.includes(want) || want.includes(l)) && Math.min(l.length, want.length) >= 6 ? 2 : 0;
+    if (score && (!best || score > best.score)) best = { id, score };
+  }
+  return best?.id || null;
+}
+
+// Color dominante de la pieza en su foto de Commons (centro de la imagen, sin cielo ni vegetación)
+async function photoColor(file) {
+  const j = await getJson(`https://commons.wikimedia.org/w/api.php?action=query&titles=${encodeURIComponent('File:' + file)}&prop=imageinfo&iiprop=url&iiurlwidth=80&format=json&origin=*`);
+  const page = j && Object.values(j.query?.pages || {})[0];
+  const url = page?.imageinfo?.[0]?.thumburl;
+  if (!url) return null;
+  const img = new Image(); img.crossOrigin = 'anonymous';
+  const ok = await new Promise((res) => { img.onload = () => res(true); img.onerror = () => res(false); img.src = url; setTimeout(() => res(false), 7000); });
+  if (!ok) return null;
+  const cv = document.createElement('canvas'); cv.width = 40; cv.height = 40;
+  const g = cv.getContext('2d'); g.drawImage(img, 0, 0, 40, 40);
+  let d; try { d = g.getImageData(10, 8, 20, 26).data; } catch { return null; }
+  const px = [];
+  for (let k = 0; k < d.length; k += 4) {
+    const r = d[k], gg = d[k + 1], b = d[k + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+    const sky = b > r + 15 && b > gg && mx > 120, leaf = gg > r + 12 && gg > b + 12;
+    if (!sky && !leaf && mx > 25) px.push([r, gg, b, (r + gg + b) / 3]);
+  }
+  if (px.length < 40) return null;
+  px.sort((a, b) => a[3] - b[3]);
+  const mid = px.slice(Math.floor(px.length * 0.3), Math.ceil(px.length * 0.7));
+  const avg = [0, 1, 2].map((c) => Math.round(mid.reduce((s, p) => s + p[c], 0) / mid.length));
+  return '#' + avg.map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+
+export async function autoLandmark(t, lat, lon) {
+  const name = t.name || '';
+  const key = 'rodillo3d.lm2.' + (t.wikidata || norm(name)) + '.' + lat.toFixed(3) + ',' + lon.toFixed(3);
+  const hit = cacheGet(key);
+  if (hit) return hit;
+  const out = { kind: null, opts: {}, src: [] };
+  // 1. etiquetas del mapa
+  const h = parseFloat(t.height);
+  if (h > 0.3 && h < 120) out.opts.h = h;
+  const mat = (t.material || '').split(/[;,]/)[0].trim();
+  if (MATERIAL[mat]) out.opts.color = MATERIAL[mat];
+  if (/^#[0-9a-f]{6}$/i.test(t.colour || '')) out.opts.color = t.colour;
+  if (out.opts.h || out.opts.color) out.src.push('mapa');
+  // 2. Wikidata
+  let qid = /^Q\d+$/.test(t.wikidata || '') ? t.wikidata : null;
+  let lookedUp = false;
+  if (!qid && name && navigator.onLine !== false) { qid = await nearbyQid(name, lat, lon); lookedUp = qid !== undefined; }
+  let image = (t.wikimedia_commons || '').replace(/^File:/, '') || null;
+  if (qid) {
+    const j = await getJson(`https://www.wikidata.org/wiki/Special:EntityData/${qid}.json`);
+    const e = j?.entities?.[qid];
+    if (e) {
+      const cl = e.claims || {}, ids = (p) => (cl[p] || []).map((c) => c.mainsnak?.datavalue?.value?.id).filter(Boolean);
+      // si es varias cosas a la vez, gana la más concreta (una estatua que también es mirador es una estatua)
+      const PRI = ['statue', 'bust', 'animal', 'sculpture', 'chapel', 'cross', 'fountain', 'windmill', 'monument', 'monolith', 'tower'];
+      const ks = ids('P31').map((q) => WIKIDATA_KIND[q]).filter(Boolean).sort((a, b) => PRI.indexOf(a) - PRI.indexOf(b));
+      out.kind = ks[0] || null;
+      if (!out.kind) {
+        const desc = ['es', 'en', 'fr', 'it', 'de', 'pt'].map((l) => e.descriptions?.[l]?.value || '').join(' ');
+        out.kind = fromName(desc)?.kind || null;
+      }
+      const hv = cl.P2048?.[0]?.mainsnak?.datavalue?.value;
+      if (hv && !out.opts.h) { const unit = (hv.unit || '').split('/').pop(); const v = parseFloat(hv.amount) * (unit === 'Q174728' ? 0.01 : unit === 'Q11573' || unit === '1' ? 1 : NaN); if (v > 0.3 && v < 120) out.opts.h = v; }
+      const m = ids('P186').find((q) => MATERIAL[q]);
+      if (m && !out.opts.color) out.opts.color = MATERIAL[m];
+      const c = ids('P462').find((q) => COLOR[q]);
+      if (c && !out.opts.color) out.opts.color = COLOR[c];
+      image = image || cl.P18?.[0]?.mainsnak?.datavalue?.value || null;
+      out.src.push('Wikidata');
+    }
+  }
+  // 3. foto de Commons → color (si ni el mapa ni Wikidata lo dicen)
+  if (image && !out.opts.color) {
+    const col = await photoColor(image);
+    if (col) { out.opts.color = col; out.opts.colorFromPhoto = true; out.src.push('foto de Wikimedia Commons'); }
+  }
+  if (out.src.length || out.kind || lookedUp) cacheSet(key, out); // un fallo de red no se guarda
+  return out;
 }

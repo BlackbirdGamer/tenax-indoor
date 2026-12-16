@@ -1,23 +1,24 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=52';
-import { BikePhysics } from './physics.js?v=52';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=52';
-import { SessionStats, fmtTime, POWER_ZONES } from './metrics.js?v=52';
-import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=52';
-import { readActivityFiles } from './activity.js?v=52';
-import { Scene3D } from './scene.js?v=52';
-import { Hud, toast } from './hud.js?v=52';
-import { buildTcx, download } from './tcx.js?v=52';
-import { Bridge } from './connect.js?v=52';
-import { PlaceNamer } from './places.js?v=52';
-import { ViewerSim } from './viewsim.js?v=52';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=54';
+import { BikePhysics } from './physics.js?v=54';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=54';
+import { SessionStats, fmtTime, POWER_ZONES } from './metrics.js?v=54';
+import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=54';
+import { readActivityFiles } from './activity.js?v=54';
+import { Scene3D } from './scene.js?v=54';
+import { Hud, toast } from './hud.js?v=54';
+import { buildTcx, download } from './tcx.js?v=54';
+import { Bridge } from './connect.js?v=54';
+import { PlaceNamer } from './places.js?v=54';
+import { ViewerSim } from './viewsim.js?v=54';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=52';
+import { MiniEarth } from './minimap3d.js?v=54';
 const mini = new MiniEarth('minimap3d');
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
 async function setupMini(toon) {
-  const want = toon && !!settings.ionToken;
-  if (want) { $('minimap3d').hidden = false; await mini.init(settings.ionToken); } // visible antes de crearlo (tamaño)
+  // En cartoon, el minimapa es siempre la vista realista en pequeño (con o sin claves en este dispositivo)
+  const want = toon;
+  if (want) { $('minimap3d').hidden = false; await mini.init({ googleKey: settings.googleKey, ionToken: settings.ionToken }); } // visible antes de crearlo (tamaño)
   const on = want && mini.active;
   $('minimap3d').hidden = !on;
   $('minimap').hidden = on;
@@ -31,7 +32,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.1';
+const APP_VERSION = 'v0.9.2';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -202,10 +203,10 @@ async function pickRoute(key) {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
     setRouteStatus('Cargando ruta…');
-    const r = await fetch(x.file + '?v=52');
+    const r = await fetch(x.file + '?v=54');
     await loadText(await r.text(), x.label, x.label);
     // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=52';
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=54';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
@@ -468,7 +469,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=52');
+      const { SceneCartoon } = await import('./cartoon.js?v=54');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
