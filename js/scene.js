@@ -1,7 +1,7 @@
 // Vista 3D con CesiumJS: Google Photorealistic 3D Tiles (si hay clave) o relieve + satélite.
 /* global Cesium */
-import { Rider } from './rider.js?v=49';
-import { sampleAt } from './gpx.js?v=49';
+import { Rider } from './rider.js?v=50';
+import { sampleAt } from './gpx.js?v=50';
 
 const TOUCH = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
 
@@ -218,7 +218,8 @@ export class Scene3D {
       // un rato; si se mantiene, se acepta (era el suelo de verdad).
       let outlier = this.mode === 'google' && prev !== null && off - prev > 4;
       if (outlier) { this.spikes = (this.spikes || 0) + 1; if (this.spikes > 45) outlier = false; } else this.spikes = 0;
-      if (!outlier) this.heightOffset = prev === null ? off : prev + (off - prev) * k(this.mode === 'google' ? 0.3 : 0.15);
+      // (desde la vista de pájaro se suaviza mucho más: los tejados y árboles bajo el punto hacían botar la imagen)
+      if (!outlier) this.heightOffset = prev === null ? off : prev + (off - prev) * k(this.camMode === 'drone' ? 1.5 : this.mode === 'google' ? 0.3 : 0.15);
       ground = this.mode === 'google' ? pos.ele + this.heightOffset : h;
     } else {
       ground = pos.ele + (this.heightOffset ?? (this.mode === 'flat' ? -pos.ele : 50));
@@ -318,8 +319,13 @@ export class Scene3D {
     if (!v) return;
     this._keepRequests();
     this.frameNo = (this.frameNo || 0) + 1;
+    // Vista de pájaro: la pasada de exploración (un segundo dibujado completo) se comía uno de cada tres
+    // fotogramas en el iPad y la imagen avanzaba a tirones: «vibraciones». Desde tan alto la propia vista
+    // ya carga cientos de metros por delante, así que solo se explora con el ciclista parado (precarga, pausa).
+    const moving = this._lastDist != null && Math.abs(distance - this._lastDist) > 0.005;
+    this._lastDist = distance;
     if (scout && route && this.camMode !== 'free' && this.mode !== 'flat' && this.frameNo % 3 === 0 &&
-        this.heightOffset !== null && this._lastHpr) {
+        this.heightOffset !== null && this._lastHpr && !(this.camMode === 'drone' && moving)) {
       this._scout(route, distance);
     }
     v.render();
@@ -343,7 +349,8 @@ export class Scene3D {
     const target = Cesium.Cartesian3.fromDegrees(pos.lon, pos.lat, ground + 1.2);
     const cam = this.viewer.camera;
     const s = this.viewer.scene;
-    cam.lookAt(target, new Cesium.HeadingPitchRange(hd, Cesium.Math.toRadians(-9), 5.6));
+    cam.lookAt(target, this.camMode === 'drone' ? new Cesium.HeadingPitchRange(this._lastHpr.heading, this._lastHpr.pitch, this._lastHpr.range)
+      : new Cesium.HeadingPitchRange(hd, Cesium.Math.toRadians(-9), 5.6));
     s.render(this.viewer.clock.currentTime);
     this._keepRequests();
     let pending;

@@ -7,12 +7,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata } from './landmarks.js?v=49';
+import { fromCatalog, fromName, fromWikidata } from './landmarks.js?v=50';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=49';
-import { decodeMvt } from './mvt.js?v=49';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=49';
+import { RIDER_PARAMS } from './rider-params.js?v=50';
+import { decodeMvt } from './mvt.js?v=50';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=50';
 
 const Z = 14;           // nivel de tesela (≈ 2 km de lado en España)
 const SUB = 4;          // trozos por lado de tesela (≈ 500 m)
@@ -789,8 +789,9 @@ export class SceneCartoon {
   }
 
   // Calle (o lugar) y pueblo por donde va el ciclista
-  placeLabel() {
-    if (this.idx == null || !this.route) return '';
+  placeLabel() { const p = this.placeParts(); return p ? [p.street, p.town].filter(Boolean).join(' · ') : ''; }
+  placeParts() {
+    if (this.idx == null || !this.route) return null;
     const i = Math.round(this.idx);
     const street = this.street[i] || '';
     const x = this.rx[i], z = this.rz[i];
@@ -806,7 +807,7 @@ export class SceneCartoon {
       }
     }
     const where = town ? town.name : near ? `Cerca de ${near.name}` : '';
-    return [street, where].filter(Boolean).join(' · ');
+    return { town: where, street: street || (where ? 'Campo abierto' : '') };
   }
 
   // ---------- Datos por tesela ----------

@@ -13,7 +13,7 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=49" rel="stylesheet" />
+  <link href="css/style.css?v=50" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -279,7 +279,7 @@
       </div>
     </div>
 
-    <div id="place-tag" class="place-tag" hidden></div>
+    <div id="place-tag" class="place-tag" hidden><div class="pt-event" id="pt-event"></div><div class="pt-town" id="pt-town"></div><div class="pt-street" id="pt-street"></div></div>
 
     <div class="panel right">
       <div class="box" id="grade-tile" data-min="Pendiente"><span class="label">PENDIENTE</span><b class="grade"><span id="v-grade">0</span> %</b></div>
@@ -363,6 +363,6 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=49"></script>
+  <script type="module" src="js/app.js?v=50"></script>
 </body>
 </html>
