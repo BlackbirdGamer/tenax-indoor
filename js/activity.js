@@ -2,7 +2,7 @@
 // sueltos, comprimidos (.gz) o dentro del ZIP de exportación de Garmin o Strava.
 // Todo se lee en este dispositivo: los archivos no se envían a ningún sitio.
 
-import { WINDOWS } from './store.js?v=65';
+import { WINDOWS } from './store.js?v=71';
 
 const FIT_EPOCH = 631065600; // 31-12-1989 en segundos Unix
 

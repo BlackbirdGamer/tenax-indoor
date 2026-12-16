@@ -7,12 +7,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=65';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=71';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=65';
-import { decodeMvt } from './mvt.js?v=65';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=65';
+import { RIDER_PARAMS } from './rider-params.js?v=71';
+import { decodeMvt } from './mvt.js?v=71';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=71';
 
 const Z = 14;           // nivel de tesela (≈ 2 km de lado en España)
 const SUB = 4;          // trozos por lado de tesela (≈ 500 m)
@@ -440,7 +440,7 @@ export class SceneCartoon {
     let h = this.demAt(fx, fy);
     const lat = y2lat(fy), lon = x2lon(fx);
     const [x, z] = this.xz(lat, lon);
-    let q = this.nearestRoute(x, z, 18);
+    let q = this._nearestFlat(x, z, 18);
     if (isNaN(h)) h = q && !isNaN(this.relev[q.i]) ? this.relev[q.i] : this.h0;
     // Calle muy por encima del relieve sin puente en el mapa (el modelo de 30 m emborrona tajos y barrancos):
     // se levanta una meseta ancha, no un montículo estrecho
@@ -463,6 +463,25 @@ export class SceneCartoon {
       h = Math.min(h, deck - depth);
     }
     return h;
+  }
+
+  // Como nearestRoute, pero midiendo hasta el camino YA AJUSTADO a la calle. Regla del GPS desviado (2.ª parte):
+  // donde el GPS se aparta 8–25 m de su calle, el relieve se aplana bajo la calle de verdad, no bajo el GPS.
+  // Si no, la calle quedaba a la altura del relieve (10 m más arriba en una garganta) y se veía como una
+  // rampa gris enorme junto al ciclista, y el falso rellano quedaba sobre la ladera o el río.
+  _nearestFlat(x, z, maxD) {
+    if (!this._snapBig) return this.nearestRoute(x, z, maxD);
+    const q = this.nearestRoute(x, z, maxD + 25);
+    if (!q) return null;
+    let best = Infinity, bi = -1;
+    for (let k = Math.max(0, q.i - 5); k < Math.min(this.route.n - 1, q.i + 5); k++) {
+      const ax = this.rx[k] + this.snapX[k], az = this.rz[k] + this.snapZ[k];
+      const bx = this.rx[k + 1] + this.snapX[k + 1] - ax, bz = this.rz[k + 1] + this.snapZ[k + 1] - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1)));
+      const d = Math.hypot(x - ax - bx * t, z - az - bz * t);
+      if (d < best) { best = d; bi = t < 0.5 ? k : k + 1; }
+    }
+    return bi >= 0 && best <= maxD ? { i: bi, d: best } : null;
   }
 
   _routeElevAt(i, x, z) {
@@ -517,26 +536,39 @@ export class SceneCartoon {
     return this._snapAvg(fi);
   }
   _snapAvg(fi) {
-    const n = this.route.n, i0 = Math.round(fi);
-    let sx = 0, sz = 0, w = 0;
-    for (let k = i0 - 3; k <= i0 + 3; k++) {
-      if (k < 0 || k >= n || this.rbt?.[k] === 2) continue;
-      const wk = 4 - Math.abs(k - fi) > 0 ? 4 - Math.abs(k - fi) : 0.1;
-      // en puentes de piedra (tablero propio) y donde no hay camino, sin desplazamiento
-      const on = this.surf[k] && !(this.flag[k] === 1 && this.spans?.some((p) => k >= p.i0 && k <= p.i1));
-      sx += (on ? this.snapX[k] : 0) * wk; sz += (on ? this.snapZ[k] : 0) * wk; w += wk;
-    }
-    return w ? [sx / w, sz / w] : [0, 0];
+    // Se promedian POSICIONES ya ajustadas a la calle (no desplazamientos): con el GPS zigzagueando a ambos lados
+    // de una calle estrecha, promediar desplazamientos devolvía al ciclista al GPS, fuera de la calle.
+    // Regla de cruces: solo se mezclan puntos de la MISMA calle (al cambiar de calle o cruzar un puente, no se
+    // queda entre las dos).
+    const n = this.route.n;
+    const at = (i) => {
+      i = Math.max(0, Math.min(n - 1, i));
+      const on = (k) => this.surf[k] && !(this.flag[k] === 1 && this.spans?.some((p) => k >= p.i0 && k <= p.i1));
+      const own = on(i) ? this._mroad?.get(i) : null;
+      let sx = 0, sz = 0, w = 0;
+      for (let k = i - 1; k <= i + 1; k++) {
+        if (k < 0 || k >= n || (k !== i && this.rbt?.[k] === 2)) continue;
+        const mk = this._mroad?.get(k);
+        if (k !== i && (!!on(k) !== !!own || (own && mk && mk.src !== own.src))) continue;
+        const wk = k === i ? 2 : 1;
+        sx += (this.rx[k] + (on(k) ? this.snapX[k] : 0)) * wk; sz += (this.rz[k] + (on(k) ? this.snapZ[k] : 0)) * wk; w += wk;
+      }
+      return [sx / w - this.rx[i], sz / w - this.rz[i]];
+    };
+    const a = Math.floor(fi), t = fi - a;
+    if (t < 1e-6) return at(a);
+    const A = at(a), B = at(a + 1);
+    return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
   }
 
   // ¿(x, z) está a menos de r metros de por donde pasa de verdad el ciclista (la ruta ya ajustada a su calle)?
   // Regla: nada (farolas, bancos, árboles, monumentos) puede quedar en su trayectoria.
   _nearPath(x, z, r) {
-    const q = this.nearestRoute(x, z, r + 12);
+    const q = this.nearestRoute(x, z, r + 12 + (this._snapBig ? 25 : 0)); // con GPS desviado, la calle puede estar a 25 m
     if (!q) return false;
     const n = this.route.n;
     let prev = null;
-    for (let k = Math.max(0, q.i - 8); k <= Math.min(n - 1, q.i + 8); k++) {
+    for (let k = Math.max(0, q.i - 10); k <= Math.min(n - 1, q.i + 10); k++) {
       const [ox, oz] = this._snap(k), px = this.rx[k] + ox, pz = this.rz[k] + oz;
       if (prev) {
         const bx = px - prev[0], bz = pz - prev[1], L = bx * bx + bz * bz || 1;
@@ -1246,6 +1278,7 @@ export class SceneCartoon {
         this.surf[i] = (rd.cls === 'track' || rd.cls === 'path') && rd.surface !== 'paved' && !['cycleway', 'footway', 'pedestrian', 'steps'].includes(rd.sub) ? 2 : 1;
         this.snapX[i] = best[1] - this.rx[i]; this.snapZ[i] = best[2] - this.rz[i];
         mr.set(i, rd);
+        if (best[0] > 10) this._snapBig = true;
         if (best[0] > 10) this._note(i, 0, 0, 'fix', 'GPS desviado de la calle (garganta o calle estrecha): el ciclista va por la calle');
       }
     }
@@ -1585,6 +1618,26 @@ export class SceneCartoon {
           }
         }
       }
+      // Regla de pendiente máxima: ninguna calle sube más de un 25 % desde donde toca la ruta. En gargantas y
+      // tajos el relieve de 30 m pone la calle 10 m más arriba a pocos pasos del ciclista y se veía como una
+      // rampa gris casi vertical; ahora sube con una pendiente posible y el terreno se rebaja debajo.
+      if (m === roads && rows.length > 1 && !fixed.some(Boolean)) {
+        const n = rows.length, cy = rows.map((r) => r.reduce((a, p) => a + p[1], 0) / r.length);
+        const anc = rows.map((r) => { const c = r[S >> 1]; return this._nearPath(c[0], c[2], w / 2 + 1); });
+        if (anc.some(Boolean)) {
+          const g = 0.25, ds = (k) => Math.hypot(rows[k][0][0] - rows[k - 1][0][0], rows[k][0][2] - rows[k - 1][0][2]);
+          const up = new Array(n).fill(Infinity), lo = new Array(n).fill(-Infinity);
+          for (let k = 0; k < n; k++) {
+            if (anc[k]) { up[k] = lo[k] = cy[k]; continue; }
+            if (k > 0) { up[k] = Math.min(up[k], up[k - 1] + g * ds(k)); lo[k] = Math.max(lo[k], lo[k - 1] - g * ds(k)); }
+          }
+          for (let k = n - 2; k >= 0; k--) { if (anc[k]) continue; up[k] = Math.min(up[k], up[k + 1] + g * ds(k + 1)); lo[k] = Math.max(lo[k], lo[k + 1] - g * ds(k + 1)); }
+          for (let k = 0; k < n; k++) {
+            const d = Math.max(lo[k], Math.min(up[k], cy[k])) - cy[k];
+            if (d) for (const p of rows[k]) p[1] += d;
+          }
+        }
+      }
       for (const r of rows) { R.push(r[0]); L.push(r[S]); }
       for (let k = 0; k + 1 < L.length; k++) {
         for (let j = 0; j < S; j++) m.quad(rows[k][j], rows[k + 1][j], rows[k + 1][j + 1], rows[k][j + 1], color);
@@ -1610,11 +1663,24 @@ export class SceneCartoon {
         if (sp) continue; // ese puente se dibuja siguiendo la propia ruta (más abajo)
         // Tablero recto entre los extremos del puente, con barandillas y pilares
         // si la ruta cruza este puente, el tablero va a la altura de la ruta (el relieve de 30 m no ve bien los tajos)
-        const endY = (x, z) => { const q = this.nearestRoute(x, z, 12); return q && !isNaN(this.relev[q.i]) ? this.relev[q.i] : this.surfaceAt(x, z); };
-        const ya = endY(rd.pts[0], rd.pts[1]), yb = endY(rd.pts[rd.pts.length - 2], rd.pts[rd.pts.length - 1]);
+        const endQ = (x, z) => { const q = this._nearestFlat(x, z, 12); return q && !isNaN(this.relev[q.i]) ? q : null; };
+        const ea = endQ(rd.pts[0], rd.pts[1]), eb = endQ(rd.pts[rd.pts.length - 2], rd.pts[rd.pts.length - 1]);
+        let ya = ea ? this.relev[ea.i] : this.surfaceAt(rd.pts[0], rd.pts[1]), yb = eb ? this.relev[eb.i] : this.surfaceAt(rd.pts[rd.pts.length - 2], rd.pts[rd.pts.length - 1]);
+        // Regla de puentes: el tablero nunca pasa del 10 % de pendiente. El extremo que toca la ruta manda; si no
+        // toca ninguno, manda el más bajo (en gargantas el relieve de 30 m sube las orillas y el puente salía como
+        // una rampa inclinada sobre el río).
+        {
+          let blen = 0; for (let k = 0; k + 3 < rd.pts.length; k += 2) blen += Math.hypot(rd.pts[k + 2] - rd.pts[k], rd.pts[k + 3] - rd.pts[k + 1]);
+          const lim = 0.1 * blen;
+          if (Math.abs(yb - ya) > lim) {
+            if (ea && !eb) yb = ya + Math.sign(yb - ya) * lim;
+            else if (eb && !ea) ya = yb + Math.sign(ya - yb) * lim;
+            else if (ya > yb) ya = yb + lim; else yb = ya + lim;
+          }
+        }
         const fixedY = (k, n, x, z) => {
           // por donde pasa la ruta, el tablero sigue exactamente su altura (sin escalones al entrar y salir)
-          const q = x != null && this.nearestRoute(x, z, w / 2 + 1.5);
+          const q = x != null && this._nearestFlat(x, z, w / 2 + 1.5);
           return q && !isNaN(this.relev[q.i]) ? this.relev[q.i] : ya + ((yb - ya) * k) / Math.max(1, n);
         };
         const { L, R } = ribbon(roads, rd.pts, w, 0.35, color, fixedY);
