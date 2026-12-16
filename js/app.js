@@ -1,13 +1,13 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=4';
-import { BikePhysics } from './physics.js?v=4';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=4';
-import { SessionStats, fmtTime } from './metrics.js?v=4';
-import { Scene3D } from './scene.js?v=4';
-import { Hud, toast } from './hud.js?v=4';
-import { buildTcx, download } from './tcx.js?v=4';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=5';
+import { BikePhysics } from './physics.js?v=5';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=5';
+import { SessionStats, fmtTime } from './metrics.js?v=5';
+import { Scene3D } from './scene.js?v=5';
+import { Hud, toast } from './hud.js?v=5';
+import { buildTcx, download } from './tcx.js?v=5';
 
-const APP_VERSION = 'v0.1.4';
+const APP_VERSION = 'v0.1.5';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025 (101 km)' },
@@ -136,8 +136,13 @@ const logBox = $('ble-log');
 bleLog.addEventListener('line', (e) => { logBox.textContent += e.detail + '\n'; logBox.scrollTop = logBox.scrollHeight; });
 $('btn-copy-log').onclick = async (e) => {
   e.preventDefault();
-  try { await navigator.clipboard.writeText(logText()); toast('Registro copiado'); }
-  catch { toast('No se pudo copiar: haz una captura de pantalla'); }
+  const text = logText();
+  try { await navigator.clipboard.writeText(text); toast('Registro copiado: pégalo en el chat'); return; } catch { /* probar compartir */ }
+  try { if (navigator.share) { await navigator.share({ title: 'Registro Bluetooth', text }); return; } } catch { /* nada */ }
+  // Último recurso: seleccionar el texto para copiarlo a mano
+  const r = document.createRange(); r.selectNodeContents(logBox);
+  const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  toast('Texto seleccionado: mantén pulsado y elige Copiar');
 };
 log(`Rodillo 3D ${APP_VERSION} · ${navigator.userAgent}`);
 log(`Bluetooth web: ${bleSupported() ? 'disponible' : 'NO disponible'}`);
