@@ -62,46 +62,80 @@ async function writeChar(ch, bytes) {
   return ch.writeValue(data);
 }
 
-// Reconexión automática: hasta 5 intentos tras una desconexión no pedida
+// Reconexión automática tras una desconexión no pedida: reintenta durante unos 3 minutos (cada vez con más espera, hasta 15 s)
 function autoReconnect(dev, who, setup) {
   dev.userClosed = false;
   if (dev.device._rodilloAuto) return; // ya escuchando (mismo dispositivo elegido otra vez)
   dev.device._rodilloAuto = true;
   dev.device.addEventListener('gattserverdisconnected', async () => {
+    if (dev.diag) dev.diag.disconnects++;
     dev.dispatchEvent(new Event('disconnected'));
-    if (dev.userClosed) return;
+    if (dev.userClosed || dev._reconnecting) return;
+    dev._reconnecting = true;
     log(`${who}: desconectado. Reintentando…`);
-    for (let i = 1; i <= 5 && !dev.userClosed; i++) {
-      await sleep(1500 * i);
-      try {
-        log(`${who}: reconectando (intento ${i})…`);
-        const server = await withTimeout(dev.device.gatt.connect(), 10000, 'conexión');
-        await withTimeout(setup(server), 10000, 'preparación');
-        log(`${who}: reconectado`);
-        dev.dispatchEvent(new Event('connected'));
-        return;
-      } catch (e) {
-        log(`${who}: reconexión ${i} fallida · ${errText(e)}`);
+    const t0 = Date.now();
+    try {
+      for (let i = 1; Date.now() - t0 < 180000 && !dev.userClosed; i++) {
+        await sleep(Math.min(15000, 1000 * i));
+        if (dev.device.gatt.connected) return;
+        try {
+          log(`${who}: reconectando (intento ${i})…`);
+          const server = await withTimeout(dev.device.gatt.connect(), 10000, 'conexión');
+          await withTimeout(setup(server), 12000, 'preparación');
+          log(`${who}: reconectado`);
+          dev.dispatchEvent(new Event('connected'));
+          return;
+        } catch (e) {
+          log(`${who}: reconexión ${i} fallida · ${errText(e)}`);
+        }
       }
-    }
-    log(`${who}: no se pudo reconectar. Pulsa conectar otra vez.`);
+      if (!dev.userClosed) { log(`${who}: no se pudo reconectar. Pulsa conectar otra vez.`); dev.dispatchEvent(new Event('lost')); }
+    } finally { dev._reconnecting = false; }
   });
 }
 
+// Códigos de respuesta del punto de control FTMS
+const CP_RESULT = { 1: 'aceptada', 2: 'no soportada', 3: 'parámetro no válido', 4: 'fallida', 5: 'sin permiso de control' };
+const CP_NAME = { 0x00: 'pedir control', 0x01: 'reiniciar', 0x05: 'potencia objetivo (ERG)', 0x07: 'iniciar', 0x08: 'parar/pausa', 0x11: 'pendiente (simulación)' };
+const FEATURE_CHAR = 0x2acc;
+const POWER_RANGE = 0x2ad8;
+const MACHINE_STATUS = 0x2ada;
+
+// Rodillo FTMS: lee potencia, cadencia y velocidad, y manda la pendiente (simulación) o la potencia objetivo (ERG).
+// Cada orden espera la confirmación del rodillo (indicación 0x80) y se mide cuánto tarda.
+// Solo hay una orden de «objetivo» pendiente: si llega una nueva antes de enviar la anterior, gana la última (sin colas ni retraso acumulado).
 export class Trainer extends EventTarget {
   constructor() {
     super();
     this.device = null;
     this.cp = null;
-    this.queue = Promise.resolve();
     this.hasControl = false;
-    this.lastGrade = null;
+    this.mode = null; // 'ftms' | 'power'
     this.lastCrankRevs = null;
     this.lastCrankTime = null;
+    this.features = null; // { sim, erg, resistance, power, cadence, speed }
+    this.powerRange = null;
+    // Objetivo actual: { kind: 'sim', grade } | { kind: 'erg', watts }
+    this.target = null;
+    this._pendingTarget = null;
+    this._busy = false;
+    this._waiter = null;
+    this._sentKey = null; // último objetivo confirmado por el rodillo
+    this._lastSendAt = 0;
+    this.diag = this._freshDiag();
+  }
+
+  _freshDiag() {
+    return {
+      packets: 0, packetTimes: [], lastPacketAt: 0, power: null, cadence: null, speed: null, resistance: null,
+      sent: null, sentAt: 0, acked: null, ackAt: 0, ackMs: null, ackSamples: [], rejected: 0, timeouts: 0,
+      reconnects: 0, disconnects: 0, status: '', statusAt: 0, controlLost: 0,
+    };
   }
 
   get connected() { return !!this.device?.gatt?.connected; }
   get name() { return this.device?.name || 'Rodillo'; }
+  get canErg() { return this.hasControl && (this.features ? this.features.erg !== false : true); }
 
   async connect(showAll = false) {
     log(`Rodillo: buscando${showAll ? ' (todos los dispositivos)' : ''}…`);
@@ -127,16 +161,19 @@ export class Trainer extends EventTarget {
     }
     if (!this.device) throw last;
     log(`Rodillo: elegido «${this.device.name || 'sin nombre'}»`);
+    this.diag = this._freshDiag();
     const server = await connectGatt(this.device, 'Rodillo');
     await this._setup(server);
-    autoReconnect(this, 'Rodillo', (s) => this._setup(s));
+    autoReconnect(this, 'Rodillo', (s) => this._setup(s).then(() => { this.diag.reconnects++; }));
     this.dispatchEvent(new Event('connected'));
   }
 
   async _setup(server) {
     this.hasControl = false;
-    this.lastGrade = null;
-    this.queue = Promise.resolve();
+    this._sentKey = null;
+    this._busy = false;
+    this._waiter = null;
+    this._cmdChain = Promise.resolve();
     let ftms = null;
     try {
       ftms = await server.getPrimaryService(FTMS);
@@ -146,6 +183,22 @@ export class Trainer extends EventTarget {
     }
 
     if (ftms) {
+      // Qué sabe hacer el rodillo (no todos lo publican: si falla, se prueba igualmente)
+      try {
+        const f = await (await ftms.getCharacteristic(FEATURE_CHAR)).readValue();
+        const m = f.getUint32(0, true), t = f.getUint32(4, true);
+        this.features = {
+          cadence: !!(m & 0x02), resistanceRead: !!(m & 0x80), power: !!(m & 0x4000),
+          resistance: !!(t & 0x04), erg: !!(t & 0x08), sim: !!(t & 0x2000),
+        };
+        const yes = (b) => (b ? 'sí' : 'no');
+        log(`Rodillo: funciones · pendiente ${yes(this.features.sim)} · ERG ${yes(this.features.erg)} · resistencia ${yes(this.features.resistance)} · potencia ${yes(this.features.power)}`);
+      } catch (e) { log(`Rodillo: no publica sus funciones (${errText(e)}); se prueban igualmente`); }
+      try {
+        const r = await (await ftms.getCharacteristic(POWER_RANGE)).readValue();
+        this.powerRange = { min: r.getInt16(0, true), max: r.getInt16(2, true), step: r.getUint16(4, true) };
+        log(`Rodillo: rango ERG ${this.powerRange.min}–${this.powerRange.max} W`);
+      } catch { /* opcional */ }
       try {
         const data = await ftms.getCharacteristic(INDOOR_BIKE_DATA);
         if (!data._rodilloListener) {
@@ -162,19 +215,26 @@ export class Trainer extends EventTarget {
     }
     if (ftms) {
       try {
+        const st = await ftms.getCharacteristic(MACHINE_STATUS);
+        if (!st._rodilloListener) {
+          st.addEventListener('characteristicvaluechanged', (e) => this._onStatus(e.target.value));
+          st._rodilloListener = true;
+        }
+        await st.startNotifications();
+      } catch { /* opcional: no todos lo tienen */ }
+      try {
         this.cp = await ftms.getCharacteristic(FTMS_CONTROL_POINT);
         if (!this.cp._rodilloListener) {
           this.cp.addEventListener('characteristicvaluechanged', (e) => this._onCpResponse(e.target.value));
           this.cp._rodilloListener = true;
         }
         await this.cp.startNotifications();
-        await this._write([0x00]); // pedir control
-        await this._write([0x07]); // iniciar / reanudar
-        this.hasControl = true;
-        log('Rodillo: control concedido, la pendiente se enviará al rodillo');
+        await this._requestControl();
       } catch (e) {
         log(`Rodillo: sin control de resistencia · ${errText(e)}`);
       }
+      // Tras conectar o reconectar, se vuelve a aplicar lo último que se pidió (pendiente o ERG)
+      if (this.hasControl && this.target) this._kick();
       return;
     }
 
@@ -190,39 +250,140 @@ export class Trainer extends EventTarget {
     log('Rodillo: recibiendo potencia (sin control de pendiente)');
   }
 
+  async _requestControl() {
+    const r1 = await this._command([0x00]);
+    if (r1 !== 1) throw new Error(`el rodillo no concede el control (${CP_RESULT[r1] || 'código ' + r1})`);
+    const r2 = await this._command([0x07]).catch(() => 0); // iniciar: algunos rodillos no lo necesitan
+    if (r2 && r2 !== 1) log(`Rodillo: «iniciar» respondió ${CP_RESULT[r2] || r2} (no es grave)`);
+    this.hasControl = true;
+    log('Rodillo: control concedido, la app manda la resistencia');
+  }
+
   disconnect() { this.userClosed = true; this.device?.gatt?.disconnect(); }
 
-  _write(bytes) {
-    this.queue = this.queue
-      .catch(() => {})
-      .then(() => writeChar(this.cp, bytes))
-      .then(() => sleep(80));
-    return this.queue;
+  // Envía una orden y espera la confirmación del rodillo. Devuelve el código de resultado (1 = aceptada).
+  _command(bytes, timeoutMs = 2500) {
+    // Una orden detrás de otra: el rodillo solo atiende una a la vez
+    const run = () => this._commandNow(bytes, timeoutMs);
+    const p = (this._cmdChain || Promise.resolve()).then(run, run);
+    this._cmdChain = p.catch(() => {});
+    return p;
+  }
+  async _commandNow(bytes, timeoutMs) {
+    if (!this.cp) throw new Error('sin punto de control');
+    const op = bytes[0];
+    const t0 = performance.now();
+    const answer = new Promise((resolve) => { this._waiter = { op, resolve }; });
+    await writeChar(this.cp, bytes);
+    const res = await Promise.race([answer, sleep(timeoutMs).then(() => 0)]);
+    this._waiter = null;
+    const ms = Math.round(performance.now() - t0);
+    if (res === 0) { this.diag.timeouts++; log(`Rodillo: «${CP_NAME[op] || op}» sin confirmación en ${timeoutMs / 1000} s`); return 0; }
+    if (res !== 1) { this.diag.rejected++; log(`Rodillo: «${CP_NAME[op] || op}» rechazada · ${CP_RESULT[res] || 'código ' + res}`); }
+    return res === 1 ? (this._lastAckMs = ms, 1) : res;
   }
 
   _onCpResponse(v) {
     // 0x80, opcode, resultado (1 = éxito)
-    if (v.getUint8(0) === 0x80) {
-      const op = v.getUint8(1), res = v.getUint8(2);
-      if (res !== 1) log(`Rodillo: orden 0x${op.toString(16)} rechazada (código ${res})`);
-      else if (op !== 0x11) log(`Rodillo: orden 0x${op.toString(16)} aceptada`);
+    if (v.byteLength < 3 || v.getUint8(0) !== 0x80) return;
+    const op = v.getUint8(1), res = v.getUint8(2);
+    if (this._waiter && this._waiter.op === op) this._waiter.resolve(res);
+  }
+
+  _onStatus(v) {
+    const code = v.getUint8(0);
+    const d = this.diag;
+    const txt = {
+      0x01: 'reiniciado', 0x02: 'parado o en pausa desde el rodillo', 0x04: 'en marcha', 0x07: 'resistencia cambiada',
+      0x08: v.byteLength >= 3 ? `potencia objetivo ${v.getInt16(1, true)} W` : 'potencia objetivo cambiada',
+      0x12: v.byteLength >= 5 ? `pendiente ${(v.getInt16(3, true) / 100).toFixed(1)} %` : 'pendiente cambiada',
+      0xff: 'control perdido (otra app o el propio rodillo)',
+    }[code] || `estado 0x${code.toString(16)}`;
+    d.status = txt; d.statusAt = performance.now();
+    if (code === 0xff || code === 0x01) {
+      d.controlLost++;
+      log(`Rodillo: ${txt}. Recuperando el control…`);
+      this.hasControl = false;
+      this._sentKey = null;
+      this._requestControl().then(() => this._kick()).catch((e) => log(`Rodillo: no se pudo recuperar el control · ${errText(e)}`));
     }
   }
 
-  // Envía la pendiente (modo simulación FTMS, op 0x11)
+  // ---- Objetivos ----
+  // Pendiente (modo simulación FTMS, op 0x11). gradePct es exactamente la pendiente que se envía.
   setSimulation(gradePct, { crr = 0.004, cw = 0.51, windMs = 0 } = {}) {
-    if (!this.connected || !this.hasControl || !this.cp) return;
-    const g = Math.round(Math.max(-40, Math.min(40, gradePct)) * 100);
-    if (this.lastGrade !== null && Math.abs(g - this.lastGrade) < 10) return; // cambios < 0,1 %
-    this.lastGrade = g;
+    const grade = Math.round(Math.max(-40, Math.min(40, gradePct)) * 100) / 100;
+    this._setTarget({ kind: 'sim', grade, crr, cw, windMs });
+  }
+  // Potencia objetivo (ERG, op 0x05): el rodillo ajusta la dureza para que salgan esos vatios a cualquier cadencia.
+  setTargetPower(watts) {
+    let w = Math.round(Math.max(0, watts));
+    if (this.powerRange) w = Math.max(this.powerRange.min, Math.min(this.powerRange.max, w));
+    this._setTarget({ kind: 'erg', watts: w });
+  }
+
+  _key(t) { return t.kind === 'erg' ? `erg:${t.watts}` : `sim:${Math.round(t.grade * 10)}`; } // pendiente al 0,1 %
+  _bytes(t) {
+    if (t.kind === 'erg') return [0x05, t.watts & 0xff, (t.watts >> 8) & 0xff];
     const buf = new DataView(new ArrayBuffer(7));
     buf.setUint8(0, 0x11);
-    buf.setInt16(1, Math.round(windMs * 1000), true);
-    buf.setInt16(3, g, true);
-    buf.setUint8(5, Math.round(crr * 10000));
-    buf.setUint8(6, Math.round(cw * 100));
-    this._write([...new Uint8Array(buf.buffer)]).catch((e) => log(`Rodillo: error al enviar pendiente · ${errText(e)}`));
+    buf.setInt16(1, Math.round(t.windMs * 1000), true);
+    buf.setInt16(3, Math.round(t.grade * 100), true);
+    buf.setUint8(5, Math.round(t.crr * 10000));
+    buf.setUint8(6, Math.round(t.cw * 100));
+    return [...new Uint8Array(buf.buffer)];
   }
+
+  _setTarget(t) {
+    this.target = t;
+    if (!this.connected || !this.hasControl || !this.cp) return;
+    // Igual que lo ya confirmado: solo se repite cada 10 s por si el rodillo lo ha olvidado
+    if (this._key(t) === this._sentKey && performance.now() - this._lastSendAt < 10000) return;
+    this._kick();
+  }
+
+  async _kick() {
+    this._pendingTarget = this.target;
+    if (this._busy) return; // al terminar la orden en curso se manda la última pedida
+    this._busy = true;
+    try {
+      while (this._pendingTarget && this.connected && this.hasControl) {
+        const t = this._pendingTarget;
+        this._pendingTarget = null;
+        const d = this.diag;
+        d.sent = t; d.sentAt = performance.now();
+        this._lastSendAt = d.sentAt;
+        let res;
+        try { res = await this._command(this._bytes(t)); }
+        catch (e) { log(`Rodillo: error al enviar · ${errText(e)}`); res = -1; }
+        if (res === 1) {
+          this._sentKey = this._key(t);
+          d.acked = t; d.ackAt = performance.now(); d.ackMs = this._lastAckMs;
+          d.ackSamples.push(this._lastAckMs); if (d.ackSamples.length > 60) d.ackSamples.shift();
+          this.dispatchEvent(new CustomEvent('ack', { detail: t }));
+        } else if (res === 5) {
+          // Sin permiso: pedir el control otra vez y reintentar
+          this.hasControl = false;
+          try { await this._requestControl(); if (!this._pendingTarget) this._pendingTarget = t; } catch (e) { log(`Rodillo: ${errText(e)}`); }
+        } else if (res === 0 || res === -1) {
+          this._sentKey = null; // se reintentará en el siguiente envío
+          await sleep(300);
+        }
+      }
+    } finally { this._busy = false; }
+  }
+
+  _noteData(d) {
+    const g = this.diag, now = performance.now();
+    g.packets++; g.lastPacketAt = now;
+    g.packetTimes.push(now); while (g.packetTimes.length && now - g.packetTimes[0] > 5000) g.packetTimes.shift();
+    if (d.power !== undefined) g.power = d.power;
+    if (d.cadence !== undefined) g.cadence = d.cadence;
+    if (d.speed !== undefined) g.speed = d.speed;
+    if (d.resistance !== undefined) g.resistance = d.resistance;
+  }
+  // Paquetes de datos por segundo (últimos 5 s)
+  get dataHz() { const t = this.diag.packetTimes; return t.length > 1 ? (t.length - 1) / ((t[t.length - 1] - t[0]) / 1000 || 1) : 0; }
 
   _onBikeData(v) {
     const flags = v.getUint16(0, true);
@@ -233,11 +394,12 @@ export class Trainer extends EventTarget {
     if (flags & 0x0004) { d.cadence = v.getUint16(o, true) / 2; o += 2; }
     if (flags & 0x0008) o += 2; // cadencia media
     if (flags & 0x0010) o += 3; // distancia total
-    if (flags & 0x0020) o += 2; // nivel de resistencia
+    if (flags & 0x0020) { d.resistance = v.getInt16(o, true); o += 2; } // nivel de resistencia
     if (flags & 0x0040) { d.power = v.getInt16(o, true); o += 2; }
     if (flags & 0x0080) o += 2; // potencia media
     if (flags & 0x0100) o += 5; // energía
     if (flags & 0x0200) { d.hr = v.getUint8(o); o += 1; }
+    this._noteData(d);
     this.dispatchEvent(new CustomEvent('data', { detail: d }));
   }
 
@@ -259,6 +421,7 @@ export class Trainer extends EventTarget {
       this.lastCrankRevs = revs;
       this.lastCrankTime = t;
     }
+    this._noteData(d);
     this.dispatchEvent(new CustomEvent('data', { detail: d }));
   }
 }

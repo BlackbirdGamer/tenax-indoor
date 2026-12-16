@@ -13,7 +13,7 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=89" rel="stylesheet" />
+  <link href="css/style.css?v=90" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -38,7 +38,7 @@
         <button class="hero" data-go="workouts">
           <span class="ico"><svg viewBox="0 0 24 24"><path d="M3 20V10m6 10V4m6 16v-8m6 8V7" /></svg></span>
           <span class="tx"><b>Entrenamientos estructurados</b><small>Series y bloques por zonas de potencia</small></span>
-          <span class="soon">Próximamente</span>
+          <span class="soon">ERG</span>
         </button>
         <div class="tiles">
           <button class="tile" data-go="route">
@@ -70,6 +70,7 @@
             <b>Bluefy</b>. Sin dispositivos puedes probar en modo simulación.
           </p>
           <p class="mut small">Reloj Garmin: mantén MENU en el widget de frecuencia cardiaca › Opciones › Emitir frecuencia cardiaca, y pulsa «Conectar pulso». El reloj tiene que estar cerca.</p>
+          <p class="small"><a href="#" id="go-diag">Comprobar el rodillo: datos en directo y pruebas de pendiente y ERG ›</a></p>
           <p class="small"><a href="#" id="trainer-all" hidden>¿No aparece el rodillo? Buscar todos los dispositivos Bluetooth</a></p>
           <p class="small"><a href="#" id="hr-all" hidden>¿No aparece tu reloj? Buscar todos los dispositivos Bluetooth</a></p>
         </div>
@@ -79,10 +80,59 @@
       <div id="pg-workouts" class="page" hidden>
         <button class="back" data-go="home">‹ Inicio</button>
         <h2 class="ptitle">Entrenamientos estructurados</h2>
-        <div class="empty">
-          <b>Muy pronto</b>
-          <p>Aquí podrás elegir sesiones por bloques (calentamiento, series, recuperación) con la potencia objetivo calculada sobre tu FTP.</p>
+        <p class="mut small">En modo <b>ERG</b> el rodillo ajusta él solo la dureza para que des los vatios de cada bloque, a cualquier cadencia y sin importar la pendiente. Los vatios salen de tu FTP (<b id="wk-ftp">220</b> W). El recorrido en pantalla avanza con tu potencia real.</p>
+        <div id="wk-list" class="rlist"></div>
+        <div class="upload">
+          <h3>Importar un entrenamiento</h3>
+          <p class="mut small">Archivos <b>.zwo</b> (Zwift, TrainerRoad, intervals.icu, TrainingPeaks…), <b>.erg</b> o <b>.mrc</b>.</p>
+          <label class="filebtn">Elegir archivo<input id="wk-file" type="file" accept=".zwo,.erg,.mrc,.xml,.txt" hidden /></label>
+          <p id="wk-status" class="mut small"></p>
         </div>
+        <div id="wk-detail" class="rdetail" hidden>
+          <span class="tag">Entrenamiento elegido</span>
+          <h3 id="wk-name"></h3>
+          <p id="wk-meta" class="mut"></p>
+          <canvas id="wk-chart" class="wk-chart"></canvas>
+          <p id="wk-desc" class="small"></p>
+          <div class="rbtns">
+            <button id="wk-go" class="go big">Elegir ruta y empezar</button>
+          </div>
+          <p class="mut small">Elige después la ruta por la que quieres rodar mientras haces el entrenamiento. Si la ruta se acaba antes, vuelve a empezar.</p>
+        </div>
+      </div>
+
+      <!-- Diagnóstico del rodillo -->
+      <div id="pg-diag" class="page" hidden>
+        <button class="back" data-go="home">‹ Inicio</button>
+        <h2 class="ptitle">Comprobar el rodillo</h2>
+        <p class="mut small">Aquí ves en directo lo que llega del rodillo y lo que la app le manda, con la confirmación del propio rodillo y cuánto tarda. Las pruebas automáticas dicen si la dureza cambia de verdad.</p>
+        <div class="devrow"><button id="dg-connect" class="pill">Conectar rodillo</button><span id="dg-state" class="status"></span></div>
+        <div class="kpis dg-kpis" id="dg-live"></div>
+        <div class="block">
+          <h3>Lo que la app manda al rodillo</h3>
+          <div id="dg-cmd" class="dg-cmd"></div>
+          <div class="dg-manual">
+            <span>Pendiente</span>
+            <button data-dg-grade="0">0 %</button><button data-dg-grade="3">3 %</button><button data-dg-grade="6">6 %</button><button data-dg-grade="10">10 %</button><button data-dg-grade="15">15 %</button>
+          </div>
+          <div class="dg-manual">
+            <span>ERG</span>
+            <input id="dg-watts" type="number" min="0" max="1500" step="10" value="150" /> <button id="dg-erg">Enviar vatios</button>
+          </div>
+        </div>
+        <div class="block">
+          <h3>Pruebas automáticas</h3>
+          <p class="small"><b>Prueba de pendiente</b> (2 min): no toques los cambios y pedalea siempre a la misma cadencia, unas 85 rpm. La app pone 0 %, 4 % y 8 %: si el rodillo obedece, los vatios suben claramente en cada escalón.</p>
+          <p class="small"><b>Prueba ERG</b> (1 min 30 s): pedalea como quieras. La app pide 120 W, 200 W y 150 W; el rodillo debe clavarlos (±5 %) aunque cambies de cadencia.</p>
+          <div class="rbtns">
+            <button id="dg-test-sim" class="ghost">Empezar prueba de pendiente</button>
+            <button id="dg-test-erg" class="ghost">Empezar prueba ERG</button>
+            <button id="dg-test-stop" class="danger" hidden>Parar prueba</button>
+          </div>
+          <div id="dg-test" class="dg-test"></div>
+          <canvas id="dg-chart" class="dg-chart"></canvas>
+        </div>
+        <div class="rbtns"><button id="dg-copy" class="ghost">Copiar informe para el chat</button></div>
       </div>
 
       <!-- Entrenar en ruta -->
@@ -109,6 +159,7 @@
           <span class="tag">Ruta elegida</span>
           <h3 id="rd-name"></h3>
           <p id="route-status" class="mut">Elige una ruta</p>
+          <div id="rd-workout" class="rd-workout" hidden><span>Entrenamiento ERG: <b id="rd-wk-name"></b></span><button id="rd-wk-clear" class="link-btn">Quitar (rodar con la pendiente)</button></div>
           <label class="fld gfx">Gráficos
             <select id="set-graphics">
               <option value="toon">Cartoon: rápidos y estables (OpenStreetMap)</option>
@@ -176,6 +227,7 @@
           <h3>Rodillo y bici</h3>
           <div class="form">
             <label class="fld">Dificultad del rodillo (%)<input id="set-difficulty" type="number" min="0" max="100" /></label>
+            <label class="fld">Bajadas en el rodillo<select id="set-descent"><option value="real">Pendiente real</option><option value="half">Suavizadas a la mitad</option></select></label>
             <label class="fld">Bici en pantalla<select id="set-bikeType"><option value="auto">Automática según la ruta</option><option value="carretera">Carretera</option><option value="montana">Montaña</option></select></label>
           </div>
         </div>
@@ -203,6 +255,7 @@
             <label class="ghost filebtn">Restaurar copia<input id="bk-import" type="file" accept=".json,application/json" hidden /></label>
           </div>
         </div>
+        <p class="small"><a href="#" data-go="diag">Comprobar el rodillo: datos en directo y pruebas ›</a></p>
         <details class="block log">
           <summary>Registro Bluetooth</summary>
           <pre id="ble-log"></pre>
@@ -283,7 +336,15 @@
 
 
     <div class="panel right">
-      <div class="box" id="grade-tile" data-min="Pendiente"><span class="label">PENDIENTE</span><b class="grade"><span id="v-grade">0</span> %</b></div>
+      <div class="box wk-box" id="wk-box" data-min="Entrenamiento" hidden>
+        <div class="label">ERG · <span id="wk-h-name"></span></div>
+        <div class="wk-now"><b id="wk-h-target">0</b><i>W objetivo</i><span id="wk-h-left">0:00</span></div>
+        <div class="wk-blk" id="wk-h-block"></div>
+        <canvas id="wk-h-chart" class="wk-h-chart"></canvas>
+        <div class="wk-next" id="wk-h-next"></div>
+        <div class="wk-btns"><button id="wk-minus" title="Bajar intensidad 5 %">−5 %</button><span id="wk-bias">100 %</span><button id="wk-plus" title="Subir intensidad 5 %">+5 %</button><button id="wk-skip" title="Saltar al siguiente bloque">⏭</button><button id="wk-erg" title="Activar o quitar el ERG">ERG ✓</button></div>
+      </div>
+      <div class="box" id="grade-tile" data-min="Pendiente"><span class="label">PENDIENTE</span><b class="grade"><span id="v-grade">0</span> %</b><small id="v-tr" class="tr-state" hidden></small></div>
       <div class="box" data-min="Lo que viene"><span class="label">LO QUE VIENE · 2 km</span><canvas id="lookahead"></canvas></div>
       <div class="box riders" id="riders-box" data-min="Ciclistas"><div class="label">CICLISTAS <span id="rd-pos" class="rd-pos"></span></div><ol id="rd-list" class="rd-list"></ol><div id="rd-more" class="rd-more"></div></div>
     </div>
@@ -365,6 +426,6 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=89"></script>
+  <script type="module" src="js/app.js?v=90"></script>
 </body>
 </html>

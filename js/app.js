@@ -1,18 +1,20 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=89';
-import { BikePhysics } from './physics.js?v=89';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=89';
-import { SessionStats, fmtTime, POWER_ZONES } from './metrics.js?v=89';
-import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=89';
-import { readActivityFiles } from './activity.js?v=89';
-import { Scene3D } from './scene.js?v=89';
-import { Hud, toast } from './hud.js?v=89';
-import { buildTcx, download } from './tcx.js?v=89';
-import { Bridge } from './connect.js?v=89';
-import { PlaceNamer } from './places.js?v=89';
-import { ViewerSim } from './viewsim.js?v=89';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=90';
+import { BikePhysics } from './physics.js?v=90';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=90';
+import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=90';
+import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=90';
+import { readActivityFiles } from './activity.js?v=90';
+import { Scene3D } from './scene.js?v=90';
+import { Hud, toast } from './hud.js?v=90';
+import { buildTcx, download } from './tcx.js?v=90';
+import { Bridge } from './connect.js?v=90';
+import { PlaceNamer } from './places.js?v=90';
+import { ViewerSim } from './viewsim.js?v=90';
+import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer } from './workouts.js?v=90';
+import { TrainerDiag } from './diag.js?v=90';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=89';
+import { MiniEarth } from './minimap3d.js?v=90';
 const mini = new MiniEarth('minimap3d');
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
 async function setupMini(toon) {
@@ -32,7 +34,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.10';
+const APP_VERSION = 'v0.9.11';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -43,7 +45,7 @@ const SAMPLES = [
 const DEFAULTS = {
   riderKg: 75, bikeKg: 9, ftp: 220, difficulty: 100, googleKey: '', ionToken: '', bikeType: 'auto',
   name: '', heightCm: '', birthYear: '', hrMax: '', autoFtp: true, graphics: 'toon',
-  workerUrl: '', workerKey: '',
+  workerUrl: '', workerKey: '', descent: 'real',
 };
 const settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}') };
 const SETTING_FIELDS = Object.keys(DEFAULTS);
@@ -87,10 +89,13 @@ let toonScene = null;
 let scene = realScene;
 window.rodillo = { get scene() { return scene; } }; // para depurar desde la consola
 const live = { power: 0, cadence: 0, hr: 0, tPower: 0, tHr: 0 };
+const diag = new TrainerDiag(trainer, { toast: (t) => toast(t), onConnect: () => toggleTrainer(), version: APP_VERSION });
+// Entrenamiento estructurado elegido (modo ERG) y su reproductor durante la sesión
+let workout = null, player = null, ergOn = true, workoutDoneShown = false, lastTrainerSend = 0;
 let simWatts = 150;
 let distance = 0;
 let running = false, paused = false, finished = false;
-let lastFrame = 0, lastHud = 0, lastGradeSent = 0;
+let lastFrame = 0, lastHud = 0;
 let startTime = null;
 let wakeLock = null;
 
@@ -100,6 +105,8 @@ function go(page) {
   if (page === 'home') renderHome();
   if (page === 'profile') renderProfile();
   if (page === 'route') renderRoutes();
+  if (page === 'workouts') renderWorkouts();
+  if (page === 'diag') diag.show(); else diag.hide();
   $('setup').scrollTop = 0;
 }
 for (const b of document.querySelectorAll('#setup [data-go]')) b.addEventListener('click', () => go(b.dataset.go));
@@ -203,10 +210,10 @@ async function pickRoute(key) {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
     setRouteStatus('Cargando ruta…');
-    const r = await fetch(x.file + '?v=89');
+    const r = await fetch(x.file + '?v=90');
     await loadText(await r.text(), x.label, x.label);
     // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=89';
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=90';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
@@ -371,6 +378,8 @@ trainer.addEventListener('data', (e) => {
 });
 trainer.addEventListener('disconnected', () => { if (!trainer.userClosed) toast('Rodillo desconectado, reintentando…'); devStatus(); });
 trainer.addEventListener('connected', devStatus);
+trainer.addEventListener('lost', () => toast('No se pudo reconectar el rodillo. Pulsa 🚲 para conectarlo otra vez.', 8000));
+hrm.addEventListener('lost', () => toast('No se pudo reconectar el pulso. Pulsa ❤ para conectarlo otra vez.', 8000));
 hrm.addEventListener('data', (e) => { live.hr = e.detail.hr; live.tHr = performance.now(); });
 hrm.addEventListener('disconnected', () => { if (!hrm.userClosed) toast('Pulso desconectado, reintentando…'); devStatus(); });
 hrm.addEventListener('connected', devStatus);
@@ -381,6 +390,107 @@ simRange.addEventListener('input', () => { simWatts = Number(simRange.value); $(
 function nudgeSim(dw) {
   simWatts = Math.max(0, Math.min(1000, simWatts + dw));
   simRange.value = simWatts; $('sim-val').textContent = simWatts;
+}
+
+
+// ---------- Entrenamientos estructurados (ERG) ----------
+const WK_KEY = 'rodillo3d.workouts';
+const myWorkouts = () => JSON.parse(localStorage.getItem(WK_KEY) || '[]');
+const allWorkouts = () => [...LIBRARY, ...myWorkouts()];
+const zoneColor = (w) => powerZone(w, settings.ftp).color;
+let wkPick = null;
+function wkMeta(w) {
+  const tss = w.ramp ? null : estimateTss(w);
+  return `${fmtTime(totalTime(w))}${tss ? ` · TSS ≈ ${tss}` : ''}${w.custom ? ' · importado' : ''}`;
+}
+function renderWorkouts() {
+  $('wk-ftp').textContent = settings.ftp;
+  $('wk-list').innerHTML = allWorkouts().map((w) =>
+    `<div class="rcard${wkPick?.id === w.id ? ' on' : ''}" role="button" tabindex="0" data-wk="${esc(w.id)}"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 20V10m6 10V4m6 16v-8m6 8V7" /></svg></span>` +
+    `<span><b>${esc(w.name)}</b><small>${esc(wkMeta(w))}</small></span>` +
+    (w.custom ? `<button class="del" data-wkdel="${esc(w.id)}">Borrar</button>` : '<span></span>') + '</div>').join('');
+  if (wkPick) showWorkout(wkPick);
+}
+function showWorkout(w) {
+  wkPick = w;
+  for (const c of document.querySelectorAll('#wk-list .rcard')) c.classList.toggle('on', c.dataset.wk === w.id);
+  $('wk-detail').hidden = false;
+  $('wk-name').textContent = w.name;
+  $('wk-meta').textContent = wkMeta(w) + ` · con tu FTP de ${settings.ftp} W`;
+  $('wk-desc').textContent = w.desc || '';
+  requestAnimationFrame(() => drawWorkout($('wk-chart'), w, settings.ftp, zoneColor));
+}
+$('wk-list').addEventListener('click', (e) => {
+  const del = e.target.closest('[data-wkdel]');
+  if (del) {
+    e.stopPropagation();
+    if (!confirm('¿Borrar este entrenamiento importado?')) return;
+    localStorage.setItem(WK_KEY, JSON.stringify(myWorkouts().filter((w) => w.id !== del.dataset.wkdel)));
+    if (wkPick?.id === del.dataset.wkdel) { wkPick = null; $('wk-detail').hidden = true; }
+    return renderWorkouts();
+  }
+  const card = e.target.closest('[data-wk]');
+  if (card) showWorkout(allWorkouts().find((w) => w.id === card.dataset.wk));
+});
+$('wk-list').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.closest('.rcard')?.click(); });
+$('wk-file').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const w = parseWorkoutFile(f.name, await f.text(), settings.ftp);
+    localStorage.setItem(WK_KEY, JSON.stringify([...myWorkouts(), w]));
+    $('wk-status').textContent = `«${w.name}» importado: ${w.blocks.length} bloques, ${fmtTime(totalTime(w))}.`;
+    renderWorkouts();
+    showWorkout(w);
+  } catch (err) { $('wk-status').textContent = 'No se pudo leer el archivo: ' + err.message; }
+});
+$('wk-go').onclick = () => { if (!wkPick) return; workout = wkPick; showRouteWorkout(); go('route'); toast(`Elige la ruta para «${workout.name}»`); };
+function showRouteWorkout() {
+  $('rd-workout').hidden = !workout;
+  if (workout) $('rd-wk-name').textContent = `${workout.name} (${fmtTime(totalTime(workout))})`;
+  $('btn-start').textContent = workout ? 'Empezar entrenamiento' : 'Empezar a pedalear';
+}
+$('rd-wk-clear').onclick = () => { workout = null; showRouteWorkout(); };
+$('go-diag').onclick = (e) => { e.preventDefault(); go('diag'); };
+
+// Panel ERG durante la sesión
+function wkHud(power) {
+  const box = $('wk-box');
+  box.hidden = !player;
+  if (!player) return;
+  const tgt = player.target;
+  const erg = ergOn && !player.free && !player.done;
+  $('wk-h-name').textContent = player.w.name;
+  $('wk-h-target').textContent = player.done ? '✓' : tgt == null ? 'LIBRE' : tgt;
+  $('wk-h-left').textContent = player.done ? 'terminado' : fmtTime(Math.ceil(player.blockLeft)).replace(/^0:0?/, '');
+  $('wk-h-block').textContent = player.done ? '¡Entrenamiento completado! Sigues rodando con la pendiente.' : `${player.block.label}${erg ? '' : tgt != null ? ' · ERG quitado: manda la pendiente' : ' · rodando con la pendiente'}`;
+  const nx = player.next;
+  $('wk-h-next').textContent = nx ? `Luego: ${nx.label} · ${nx.free ? 'libre' : player.nextTarget() + ' W'} · ${fmtTime(nx.dur).replace(/^0:0?/, '')}` : 'Último bloque';
+  $('wk-bias').textContent = Math.round(player.bias * 100) + ' %';
+  $('wk-erg').textContent = ergOn ? 'ERG ✓' : 'ERG ✗';
+  $('wk-erg').classList.toggle('off', !ergOn);
+  const diff = tgt ? (power - tgt) / tgt : 0;
+  $('wk-h-target').parentElement.className = 'wk-now ' + (!erg || !tgt ? '' : Math.abs(diff) <= 0.05 ? 'ok' : diff < 0 ? 'low' : 'high');
+  drawWorkout($('wk-h-chart'), player.w, settings.ftp, zoneColor, player.t);
+}
+$('wk-minus').onclick = () => { player?.nudge(-0.05); };
+$('wk-plus').onclick = () => { player?.nudge(0.05); };
+$('wk-skip').onclick = () => { player?.skip(); };
+$('wk-erg').onclick = () => { ergOn = !ergOn; toast(ergOn ? 'ERG activado: el rodillo pone los vatios' : 'ERG quitado: el rodillo sigue la pendiente de la ruta'); };
+
+// Estado del rodillo junto a la pendiente: lo que el rodillo ha confirmado que está aplicando
+function trainerTile() {
+  const el = $('v-tr');
+  if (!trainer.connected) { el.hidden = true; return; }
+  el.hidden = false;
+  const d = trainer.diag, now = performance.now();
+  if (!trainer.hasControl) { el.textContent = 'rodillo: solo lectura'; el.className = 'tr-state bad'; return; }
+  const late = d.sent && (!d.ackAt || d.sentAt > d.ackAt) && now - d.sentAt > 1500;
+  const a = d.acked;
+  el.textContent = late ? 'rodillo: sin confirmar' : !a ? 'rodillo: esperando' :
+    a.kind === 'erg' ? `rodillo: ERG ${a.watts} W ✓` : `rodillo: ${a.grade.toFixed(1).replace('.', ',')} % ✓`;
+  el.className = 'tr-state ' + (late ? 'bad' : 'ok');
 }
 
 // ---------- Inicio ----------
@@ -469,7 +579,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=89');
+      const { SceneCartoon } = await import('./cartoon.js?v=90');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
@@ -500,6 +610,10 @@ async function startSession(m) {
   else if (mode === 'viewer') scene.setCameraMode($('vw-cam').value); else setRideCam(rideCam);
   hud.setRoute(route);
   distance = 0; physics.v = 0; stats.reset();
+  $('v-tr').hidden = true;
+  player = mode === 'ride' && workout ? new WorkoutPlayer(workout, settings.ftp) : null;
+  ergOn = true; workoutDoneShown = false;
+  wkHud(0);
   // Pantalla de precarga: el terreno de la salida y los primeros km se cargan antes de empezar
   $('preload').hidden = false;
   $('pl-bar').style.width = '0%';
@@ -530,6 +644,12 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && running) requestWakeLock();
 });
 
+// Pendiente que se manda al rodillo: la de la pantalla, con la dificultad de Ajustes (100 % = exacta)
+function trainerGrade(g) {
+  const k = settings.difficulty / 100;
+  return g < 0 && settings.descent === 'half' ? g * 0.5 * k : g * k;
+}
+
 // ---------- Bucle ----------
 function frame(now) {
   if (!running) return;
@@ -538,6 +658,9 @@ function frame(now) {
   if (mode === 'viewer') { viewerFrame(now, dt); scene.render(route, distance, !viewer.playing || viewer.speed <= 60); showAhead(now); miniTick(now); requestAnimationFrame(frame); return; }
 
   const usingTrainer = trainer.connected;
+  // ERG: el entrenamiento manda los vatios; sin rodillo, la simulación sigue al objetivo
+  const ergTarget = player && ergOn && !player.done ? player.target : null;
+  if (!usingTrainer && ergTarget != null && simWatts !== ergTarget) { simWatts = ergTarget; simRange.value = simWatts; $('sim-val').textContent = simWatts; }
   const power = usingTrainer ? (now - live.tPower < 3000 ? live.power : 0) : simWatts;
   const cadence = usingTrainer ? (now - live.tPower < 3000 ? live.cadence : 0) : (simWatts > 0 ? 85 + Math.round(Math.sin(now / 3000) * 3) : 0);
   const hr = now - live.tHr < 5000 ? live.hr : 0;
@@ -547,25 +670,30 @@ function frame(now) {
     const v = physics.step(dt, power, here.grade, here.ele);
     const prevEle = here.ele;
     const moving = v > 0.1 || power > 0;
-    const newDist = Math.min(route.total, distance + v * dt);
+    let newDist = Math.min(route.total, distance + v * dt);
     const after = sampleAt(route, newDist);
     if (moving) {
       stats.add(dt, {
         power, cadence, hr, v, dEle: after.ele - prevEle,
-        sample: { lat: after.lat, lon: after.lon, ele: after.ele, distance: newDist, speed: v, hr, cadence },
+        sample: { lat: after.lat, lon: after.lon, ele: after.ele, distance: stats.distance + v * dt, speed: v, hr, cadence },
       });
+      if (player) player.tick(dt); // el entrenamiento avanza mientras pedaleas
     }
+    if (player?.done && !workoutDoneShown) { workoutDoneShown = true; toast('¡Entrenamiento completado! Sigues con la pendiente de la ruta', 6000); }
+    // Con entrenamiento en marcha, la ruta vuelve a empezar si se acaba antes
+    if (newDist >= route.total && player && !player.done) { newDist = 0; toast('Ruta completada: vuelta a empezar mientras termina el entrenamiento', 5000); }
     distance = newDist;
     if (distance >= route.total) finish(true);
-
-    // Pendiente al rodillo (1 vez por segundo como mucho)
-    if (usingTrainer && now - lastGradeSent > 1000) {
-      const g = sampleAt(route, distance + 5).grade;
-      trainer.setSimulation(g < 0 ? g * 0.5 * (settings.difficulty / 100) : g * (settings.difficulty / 100));
-      lastGradeSent = now;
-    }
   }
 
+  // Al rodillo, 4 veces por segundo como mucho: vatios en ERG, o la misma pendiente que se ve en pantalla.
+  // El rodillo confirma cada orden; solo se envía si cambia (0,1 % o 1 W) y se repite cada 10 s por seguridad.
+  if (usingTrainer && now - lastTrainerSend > 250) {
+    lastTrainerSend = now;
+    if (paused || finished) trainer.setSimulation(0);
+    else if (ergTarget != null) trainer.setTargetPower(ergTarget);
+    else trainer.setSimulation(trainerGrade(sampleAt(route, distance).grade));
+  }
   const pos = sampleAt(route, distance);
   const ahead = sampleAt(route, Math.min(route.total, distance + 40));
   if (!finished) scene.update(pos, ahead.lat === pos.lat && ahead.lon === pos.lon ? sampleAt(route, distance - 40) : ahead,
@@ -576,6 +704,8 @@ function frame(now) {
       stats, power, cadence, hr, v: physics.v, grade: pos.grade,
       ftp: settings.ftp, riderKg: settings.riderKg, distance,
     });
+    trainerTile();
+    if (player) wkHud(power);
     lastHud = now;
   }
   scene.render(route, distance);
@@ -731,7 +861,8 @@ document.addEventListener('keydown', (e) => {
     else if (e.key === '-') scene.zoom(1);
     return;
   }
-  if (e.key === 'ArrowUp') nudgeSim(10);
+  if (player && ergOn && !player.done && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) player.nudge(e.key === 'ArrowUp' ? 0.05 : -0.05);
+  else if (e.key === 'ArrowUp') nudgeSim(10);
   else if (e.key === 'ArrowDown') nudgeSim(-10);
   else if (e.key === '+' || e.key === '=') scene.zoom(-1);
   else if (e.key === '-') scene.zoom(1);
@@ -755,9 +886,10 @@ function finish(completed) {
     ['FC media / máx.', stats.hrN ? `${Math.round(stats.avgHr)} / ${stats.hrMax} ppm` : '–'],
     ['Calorías', `${Math.round(stats.kcal)} kcal`],
   ];
+  if (player) rows.unshift(['Entrenamiento', `${player.w.name} · ${player.done ? 'completado' : `${Math.round((player.t / player.total) * 100)} % hecho`}`]);
   if (mode === 'ride' && stats.elapsed >= 60) {
     const beaten = saveSession({
-      date: startTime || Date.now(), route: route.name, km: stats.distance / 1000, time: stats.elapsed,
+      date: startTime || Date.now(), route: player ? `${player.w.name} · ${route.name}` : route.name, km: stats.distance / 1000, time: stats.elapsed,
       ascent: stats.ascent, avgP: stats.avgPower, np: stats.np, tss: stats.tss(ftp), kcal: stats.kcal,
       hrAvg: stats.avgHr, hrMax: stats.hrMax, best: { ...stats.best },
     });
@@ -787,6 +919,8 @@ $('btn-export').onclick = () => {
 };
 $('btn-again').onclick = () => {
   running = false;
+  player = null; $('wk-box').hidden = true;
+  if (trainer.connected) trainer.setSimulation(0);
   $('summary').hidden = true;
   $('hud').hidden = true;
   $('setup').hidden = false;
