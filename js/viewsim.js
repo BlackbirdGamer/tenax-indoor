@@ -3,9 +3,9 @@
 // al pedalear (potencia, velocidad, tiempo, desnivel, pulso, cadencia, mejores marcas), junto con un
 // grupo de ciclistas simulados para la tabla de «Ciclistas cerca». Todo es inventado: solo sirve para
 // que el usuario vea cómo será la pantalla mientras entrena.
-import { BikePhysics } from './physics.js?v=55';
-import { SessionStats } from './metrics.js?v=55';
-import { sampleAt } from './gpx.js?v=55';
+import { BikePhysics } from './physics.js?v=56';
+import { SessionStats } from './metrics.js?v=56';
+import { sampleAt } from './gpx.js?v=56';
 
 const NAMES = [
   ['L. Ortega', '🇪🇸'], ['M. García', '🇪🇸'], ['A. Ruiz', '🇪🇸'], ['C. Navarro', '🇪🇸'], ['J. Molina', '🇪🇸'],

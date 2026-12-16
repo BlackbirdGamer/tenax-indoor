@@ -7,12 +7,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=55';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=56';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=55';
-import { decodeMvt } from './mvt.js?v=55';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=55';
+import { RIDER_PARAMS } from './rider-params.js?v=56';
+import { decodeMvt } from './mvt.js?v=56';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=56';
 
 const Z = 14;           // nivel de tesela (≈ 2 km de lado en España)
 const SUB = 4;          // trozos por lado de tesela (≈ 500 m)
@@ -1742,9 +1742,22 @@ export class SceneCartoon {
           const uv = part.attributes.uv, ps = part.attributes.position;
           const floors = Math.max(1, Math.round(height / 3.0));
           const seed = 1000 * (1 + Math.floor(hash(Math.round(cz), Math.round(cx)) * 40));
+          // Las plantas se cuentan desde el suelo que hay junto a cada esquina de la pared (más la acera), no desde
+          // el punto más bajo del edificio: en cuesta, puertas, cocheras y ventanas nunca quedan bajo el suelo
+          const top = base + height, gcache = new Map();
           for (let k = 0; k < uv.count; k++) {
-            const v = height < 4 ? -1 : ((ps.getY(k) - base) / height) * floors;
-            uv.setXY(k, uv.getX(k) / 3.2 + seed, Math.min(floors - 1e-3, v));
+            const x = ps.getX(k), z = ps.getZ(k), key = Math.round(x * 10) * 1e6 + Math.round(z * 10);
+            let g = gcache.get(key);
+            if (g === undefined) {
+              // lo más alto alrededor de la esquina (a 1,5 m hacia fuera): terreno, acera o calle pegada a la fachada
+              g = -Infinity;
+              for (const [ox, oz] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]]) g = Math.max(g, this.surfaceAt(x + ox, z + oz));
+              g = g - h0 + 0.25;
+              gcache.set(key, g);
+            }
+            const fl = Math.max(1, Math.round((top - g) / 3.0));
+            const v = height < 4 || top - g < 2.6 ? -1 : ((ps.getY(k) - g) / (top - g)) * fl;
+            uv.setXY(k, uv.getX(k) / 3.2 + seed, Math.min(fl - 1e-3, v));
           }
           wallGeos.push(part);
         }
