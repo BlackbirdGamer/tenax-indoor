@@ -13,7 +13,7 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=90" rel="stylesheet" />
+  <link href="css/style.css?v=91" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -44,6 +44,10 @@
           <button class="tile" data-go="route">
             <span class="ico"><svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 1 0 0-.01M18 5a2 2 0 1 0 0-.01M6 17V9a4 4 0 0 1 8 0v6a4 4 0 0 0 4 4M18 7v2" /></svg></span>
             <span class="tx"><b>Entrenar en ruta</b><small>Rutas de la app o tus propios GPX</small></span>
+          </button>
+          <button class="tile" data-go="shop">
+            <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 8h16l-1.5 12h-13zM8 8V6a4 4 0 0 1 8 0v2" /></svg></span>
+            <span class="tx"><b>Tienda</b><small>Equipa a tu ciclista · <span id="home-points">0 pts</span></small></span>
           </button>
           <button class="tile" data-go="profile">
             <span class="ico"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" /></svg></span>
@@ -210,6 +214,28 @@
             <b>Garmin</b> (todas): garmin.com › Cuenta › <i>Gestión de datos › Exportar tus datos</i>. Llega un ZIP por correo.<br>
             <b>Strava</b> (todas): strava.com › Ajustes › Mi cuenta › <i>Descargar o eliminar tu cuenta › Solicitar archivo</i>. Llega un ZIP por correo.</p>
           </details>
+        </div>
+      </div>
+
+      <!-- Tienda -->
+      <div id="pg-shop" class="page" hidden>
+        <button class="back" data-go="home">‹ Inicio</button>
+        <h2 class="ptitle">Tienda</h2>
+        <div class="sh-head">
+          <div class="sh-pts"><span>Tus puntos</span><b id="shop-points">0</b></div>
+          <p class="mut small">Ganas <b>1 punto por km</b> y <b>1 por cada 10 m de desnivel</b> en cada sesión, también en las salidas importadas. Empiezas con 300 de regalo. Pronto sumarán también los logros. Todo es estético: no cambia la potencia ni la velocidad.</p>
+        </div>
+        <div class="sh-main">
+          <div class="sh-view">
+            <div id="shop-3d" class="sh-3d wait"></div>
+            <p id="shop-try" class="sh-try">Tu ciclista</p>
+            <p class="mut small">Toca un producto para probártelo. Arrastra para girar.</p>
+          </div>
+          <div class="sh-list">
+            <div id="shop-tabs" class="sh-tabs"></div>
+            <p id="shop-msg" class="sh-msg" role="status"></p>
+            <div id="shop-grid" class="sh-grid"></div>
+          </div>
         </div>
       </div>
 
@@ -426,6 +452,6 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=90"></script>
+  <script type="module" src="js/app.js?v=91"></script>
 </body>
 </html>

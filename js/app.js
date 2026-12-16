@@ -15,6 +15,7 @@ import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, Workout
 import { TrainerDiag } from './diag.js?v=90';
 const vsim = new ViewerSim();
 import { MiniEarth } from './minimap3d.js?v=90';
+import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState } from './shop.js?v=91';
 const mini = new MiniEarth('minimap3d');
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
 async function setupMini(toon) {
@@ -34,7 +35,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.11';
+const APP_VERSION = 'v0.9.12';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -107,6 +108,7 @@ function go(page) {
   if (page === 'route') renderRoutes();
   if (page === 'workouts') renderWorkouts();
   if (page === 'diag') diag.show(); else diag.hide();
+  if (page === 'shop') renderShop(); else stopShopPreview();
   $('setup').scrollTop = 0;
 }
 for (const b of document.querySelectorAll('#setup [data-go]')) b.addEventListener('click', () => go(b.dataset.go));
@@ -126,6 +128,7 @@ function renderHome() {
   $('home-kpis').innerHTML =
     kpi('FTP', fmtN(settings.ftp), 'W') + kpi('W/kg', fmtN(settings.ftp / settings.riderKg, 2)) +
     kpi('Sesiones', fmtN(t.n)) + kpi('Distancia total', fmtN(t.km, t.km < 10 ? 1 : 0), 'km');
+  $('home-points').textContent = `${fmtN(points())} pts`;
 }
 function hrMaxNow() {
   if (Number(settings.hrMax)) return { v: Number(settings.hrMax), note: 'introducida por ti' };
@@ -579,7 +582,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=90');
+      const { SceneCartoon } = await import('./cartoon.js?v=91');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
@@ -900,6 +903,7 @@ function finish(completed) {
       localStorage.setItem('rodillo3d.settings', JSON.stringify(settings));
       fillSettings();
     }
+    rows.push(['Puntos TENAX ganados', `+${fmtN(pointsFor(stats.distance / 1000, stats.ascent))} (tienes ${fmtN(points())})`]);
     if (beaten.length) {
       const N = { 5: '5 s', 60: '1 min', 300: '5 min', 1200: '20 min', 3600: '60 min' };
       rows.push(['Nuevas mejores marcas', beaten.map((w) => `${N[w]}: ${Math.round(stats.best[w])} W`).join(' · ')]);
@@ -1042,6 +1046,7 @@ renderConnections();
 
 $('bk-export').onclick = async () => {
   const data = await exportAll();
+  data.shop = shopState();
   download(`tenax-indoor-copia-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data), 'application/json');
 };
 $('bk-import').addEventListener('change', async (e) => {
@@ -1049,7 +1054,9 @@ $('bk-import').addEventListener('change', async (e) => {
   e.target.value = '';
   if (!f) return;
   try {
-    await importAll(JSON.parse(await f.text()));
+    const data = JSON.parse(await f.text());
+    await importAll(data);
+    setShopState(data.shop);
     Object.assign(settings, DEFAULTS, JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}'));
     fillSettings();
     toast('Copia restaurada');
@@ -1057,6 +1064,7 @@ $('bk-import').addEventListener('change', async (e) => {
 });
 
 $('app-version').textContent = APP_VERSION;
+initShop();
 go('home');
 
 devStatus();

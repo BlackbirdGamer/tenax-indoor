@@ -562,3 +562,52 @@ html.touch .box > .label, html.touch #grade-tile, html.touch .vw-info, html.touc
 #setup .dg-chart { width: 100%; height: 160px; display: block; border-radius: 12px; margin-top: 12px; }
 .wk-btns button { white-space: nowrap; font-size: 11px; }
 .wk-box .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 26px; }
+
+/* Tienda */
+#setup .tiles { grid-template-columns: repeat(2, minmax(0,1fr)); }
+#setup .sh-head { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 16px; align-items: center; margin-bottom: 14px; }
+#setup .sh-head p { margin: 0; }
+#setup .sh-pts { background: var(--g-deep); color: #fff; border-radius: 16px; padding: 10px 18px; text-align: center; }
+#setup .sh-pts span { display: block; font-size: 13px; color: #d9ddc8; }
+#setup .sh-pts b { font: 800 38px/1 'Barlow Condensed', sans-serif; color: #ffb27f; }
+#setup .sh-main { display: grid; grid-template-columns: minmax(0,0.9fr) minmax(0,1.3fr); gap: 18px; align-items: start; }
+#setup .sh-view { position: sticky; top: 10px; background: linear-gradient(180deg, #f2f4ea, #e3e7d2); border: 1px solid var(--g-line); border-radius: 18px; padding: 10px 12px; text-align: center; }
+#setup .sh-3d { height: 360px; touch-action: pan-y; cursor: grab; position: relative; }
+#setup .sh-3d canvas { width: 100%; height: 100%; display: block; }
+#setup .sh-3d.wait::after { content: 'Cargando ciclista…'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--g-mut); }
+#setup .sh-3d.fail::after { content: 'La vista 3D no está disponible en este dispositivo'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--g-mut); }
+#setup .sh-try { font: 700 20px 'Barlow Condensed', sans-serif; margin: 4px 0 0; }
+#setup .sh-view .small { margin: 2px 0 0; }
+#setup .sh-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+#setup .sh-tabs button { min-height: 40px; padding: 0 12px; font-size: 14px; font-weight: 600; background: #fff; }
+#setup .sh-tabs button[aria-pressed=true] { background: var(--g-deep); color: #fff; border-color: var(--g-deep); }
+#setup .sh-msg { min-height: 22px; margin: 0 0 6px; color: #2f7a2f; font-weight: 600; font-size: 14px; }
+#setup .sh-grid { display: grid; gap: 8px; }
+#setup .sh-card { display: grid; grid-template-columns: 52px minmax(0,1fr) auto; grid-template-areas: 'l t r' 'l t a'; gap: 4px 12px; align-items: center; background: #fff; border: 1.5px solid var(--g-line); border-radius: 14px; padding: 10px 12px; cursor: pointer; }
+#setup .sh-card:focus-visible { outline: 3px solid rgba(75,83,32,.35); }
+#setup .sh-card.try { border-color: #ff6a13; box-shadow: inset 4px 0 0 #ff6a13; }
+#setup .sh-card.on { border-color: var(--g-deep); }
+#setup .sh-logo { grid-area: l; width: 52px; height: 52px; }
+#setup .sh-logo svg { width: 100%; height: 100%; display: block; }
+#setup .sh-tx { grid-area: t; display: grid; gap: 2px; min-width: 0; }
+#setup .sh-tx small { color: var(--g-mut); font-size: 13px; }
+#setup .sh-tx b { font-size: 16px; line-height: 1.2; }
+#setup .sh-sw { display: flex; gap: 4px; margin-top: 3px; }
+#setup .sh-sw i { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(0,0,0,.18); }
+#setup .rar { grid-area: r; justify-self: end; font-style: normal; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 99px; }
+#setup .r-comun { background: var(--g-line); color: var(--g-mut); }
+#setup .r-rara { background: #cfe3a3; color: #1b1e12; }
+#setup .r-epica { background: var(--g-deep); color: #fff; }
+#setup .r-legendaria { background: #ff6a13; color: #1b1e12; }
+#setup .sh-act { grid-area: a; display: flex; gap: 6px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+#setup .sh-act button { min-height: 40px; font-size: 14px; }
+#setup .sh-act .buy { background: #ff6a13; color: #1b1e12; border: 0; font-weight: 800; }
+#setup .sh-act .buy.ok { background: #2f7a2f; color: #fff; }
+#setup .sh-on { font-weight: 700; color: var(--g-deep); font-size: 14px; }
+#setup .sh-need { font-size: 13px; color: #b6461f; font-weight: 600; }
+@media (max-width: 760px) {
+  #setup .tiles { grid-template-columns: 1fr; }
+  #setup .sh-main, #setup .sh-head { grid-template-columns: minmax(0,1fr); }
+  #setup .sh-view { position: static; }
+  #setup .sh-3d { height: 280px; }
+}

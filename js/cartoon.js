@@ -11,6 +11,8 @@ import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.j
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RIDER_PARAMS } from './rider-params.js?v=90';
+import { applyKit } from './kit.js?v=91';
+import { equipped } from './shop.js?v=91';
 import { decodeMvt } from './mvt.js?v=90';
 import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=90';
 import { Ortho, orthoCovers } from './ortho.js?v=90';
@@ -2626,6 +2628,8 @@ export class SceneCartoon {
         this.clipT0 = Number.isFinite(t0) ? t0 : 0;
         this.clipLen = Math.max(1e-3, t1 - this.clipT0);
       }
+      await applyKit(this.rider, equipped(), kind).catch((e) => console.warn('Equipación de la tienda', e));
+      if (this.riderKind !== kind) return;
       this.riderGroup.add(this.rider);
       this.crank = this.wheel = 0;
       this._pose();
