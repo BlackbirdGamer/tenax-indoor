@@ -7,12 +7,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=56';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=60';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=56';
-import { decodeMvt } from './mvt.js?v=56';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=56';
+import { RIDER_PARAMS } from './rider-params.js?v=60';
+import { decodeMvt } from './mvt.js?v=60';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=60';
 
 const Z = 14;           // nivel de tesela (≈ 2 km de lado en España)
 const SUB = 4;          // trozos por lado de tesela (≈ 500 m)
@@ -33,6 +33,7 @@ const hash = (a, b) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 
 // ---------- Estilo ----------
 const C = (hex) => new THREE.Color(hex);
 const layerMat = (n) => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1.5 * n, polygonOffsetUnits: -6 * n });
+const CLIFF = C('#b8a58a'), CLIFF_DARK = C('#9c8a72'); // roca de los cortados (arenisca, como en las serranías)
 const GROUND = {
   base: C('#a9bf6e'), grass: C('#8fc66a'), wood: C('#5f9c4c'), farmland: C('#d4c88c'), orchard: C('#b8c07a'),
   vineyard: C('#c2b97c'), rock: C('#b9ad9b'), sand: C('#e5d6a6'), wetland: C('#86b89a'), ice: C('#eef4f7'),
@@ -476,6 +477,15 @@ export class SceneCartoon {
   }
 
   // Altura de la superficie (exactamente la de la malla del terreno) en (x, z)
+  // Nivel del agua en (x, z): lo más bajo del relieve en 15 m a la redonda. El agua siempre está en horizontal
+  // en el fondo de su cauce; pegada al relieve (que es de baja resolución en gargantas y barrancos) salían
+  // láminas azules subiendo por las laderas.
+  waterAt(x, z) {
+    let m = this.surfaceAt(x, z);
+    for (const r of [5, 10, 15]) for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4; m = Math.min(m, this.surfaceAt(x + Math.cos(a) * r, z + Math.sin(a) * r)); }
+    return m;
+  }
+
   surfaceAt(x, z) {
     const [lat, lon] = this.ll(x, z);
     const gx = lon2x(lon) * G, gy = lat2y(lat) * G;
@@ -1125,7 +1135,7 @@ export class SceneCartoon {
       }
       this.street[i] = name;
       // Firme: la calle, camino o carretera del mapa más cercana (a menos de 7 m)
-      let bs = 7 * 7, surf = 0, sx = 0, sz = 0;
+      let bs = 7 * 7, surf = 0, sx = 0, sz = 0, mroad = null;
       for (const per of data.per) for (const rd of per.roads) {
         if (rd.cls === 'rail') continue;
         const p = rd.pts;
@@ -1141,11 +1151,43 @@ export class SceneCartoon {
             const hw = rd.sub === 'cycleway' ? 1.1 : rd.sub === 'footway' ? 1 : rd.sub === 'pedestrian' ? 4.5 : (ROADS[rd.cls]?.[0] ?? 4) / 2;
             const keep = hw >= 3 ? Math.min(dd, hw * 0.55) : 0;
             sx = px + ((x - px) / dd) * keep - x; sz = pz + ((z - pz) / dd) * keep - z;
+            mroad = rd;
           }
         }
       }
       this.surf[i] = surf;
       this.snapX[i] = sx; this.snapZ[i] = sz;
+      (this._mroad ||= new Map()).set(i, mroad);
+    }
+    // Regla de GPS desviado (gargantas, calles estrechas entre casas o bajo la roca, arboledas): el GPS se
+    // aparta 8-25 m de la calle y quedaba sobre casas, el río o el monte. Si los puntos de antes o de después
+    // van por una calle y este no tiene ninguna a menos de 7 m, se lleva a esa misma calle (hasta 25 m).
+    {
+      const mr = this._mroad;
+      const proj = (rd, x, z) => {
+        let best = Infinity, bx = 0, bz = 0;
+        const p = rd.pts;
+        for (let k = 0; k + 3 < p.length; k += 2) {
+          const ax = p[k], az = p[k + 1], ex = p[k + 2] - ax, ez = p[k + 3] - az;
+          const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1)));
+          const qx = ax + ex * t, qz = az + ez * t, d = (x - qx) ** 2 + (z - qz) ** 2;
+          if (d < best) { best = d; bx = qx; bz = qz; }
+        }
+        return [Math.sqrt(best), bx, bz];
+      };
+      for (let i = 0; i < route.n; i++) {
+        if (this.surf[i] || !mr.has(i)) continue;
+        let cand = [];
+        for (let d = 1; d <= 8; d++) for (const k of [i - d, i + d]) { const r = mr.get(k); if (r && !cand.includes(r)) cand.push(r); }
+        let best = null;
+        for (const rd of cand) { const [d, qx, qz] = proj(rd, this.rx[i], this.rz[i]); if (d <= 25 && (!best || d < best[0])) best = [d, qx, qz, rd]; }
+        if (!best) continue;
+        const rd = best[3];
+        this.surf[i] = (rd.cls === 'track' || rd.cls === 'path') && rd.surface !== 'paved' && !['cycleway', 'footway', 'pedestrian', 'steps'].includes(rd.sub) ? 2 : 1;
+        this.snapX[i] = best[1] - this.rx[i]; this.snapZ[i] = best[2] - this.rz[i];
+        mr.set(i, rd);
+        if (best[0] > 10) this._note(i, 0, 0, 'fix', 'GPS desviado de la calle (garganta o calle estrecha): el ciclista va por la calle');
+      }
     }
     // Regla de rotondas: el GPS suele cortar por el centro de la isleta. Si un tramo corto sin calle (≤ 90 m)
     // cruza el interior de un anillo de calzada, el ciclista rodea la rotonda por la calzada, en sentido
@@ -1231,7 +1273,8 @@ export class SceneCartoon {
       const q = this.nearestRoute((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 2);
       if (!q) continue;
       for (let i = Math.max(0, q.i - 40); i < Math.min(route.n, q.i + 40); i++) {
-        const x = this.rx[i], z = this.rz[i];
+        // por donde pasa el ciclista (ya en su calle), no el GPS crudo: si no, el GPS desviado borraba casas
+        const x = this.rx[i] + this.snapX[i], z = this.rz[i] + this.snapZ[i];
         if (x < x0 - 1 || x > x1 + 1 || z < z0 - 1 || z > z1 + 1) continue;
         if (inPoly(b.rings, x, z)) { b.onRoute = true; this._note(i, 0, 0, 'fix', 'Edificio del mapa encima del recorrido: no se levanta'); break; }
       }
@@ -1396,12 +1439,35 @@ export class SceneCartoon {
       const gi = gi0 + i, gj = gj0 + j, v = j * (N + 1) + i;
       const [x, z] = this.xz(y2lat(gj / G), x2lon(gi / G));
       pos[v * 3] = x; pos[v * 3 + 1] = this.vertexElev(gi, gj) - h0; pos[v * 3 + 2] = z;
+      // Regla de cauces: bajo el agua (ríos, arroyos, embalses) el terreno baja hasta el nivel del agua, que es
+      // lo más bajo de su entorno. Así el agua se ve en el fondo del cauce, ni subiendo por la ladera ni enterrada.
+      {
+        let wet = false;
+        for (const wv of sub.water) {
+          const p = wv.pts, ex = p[2] - p[0], ez = p[3] - p[1];
+          const t = Math.max(0, Math.min(1, ((x - p[0]) * ex + (z - p[1]) * ez) / (ex * ex + ez * ez || 1)));
+          if (Math.hypot(x - p[0] - ex * t, z - p[1] - ez * t) < wv.w / 2 + 1.5) { wet = true; break; }
+        }
+        if (!wet) for (const a of areas) if (a.cls === 'water' && x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && inPoly(a.rings, x, z)) { wet = true; break; }
+        if (wet) pos[v * 3 + 1] = Math.min(pos[v * 3 + 1], this.waterAt(x, z) - h0 - 0.3);
+      }
       let cl = GROUND.base;
       for (const a of areas) {
         if (a.crisp || x < a.x0 || x > a.x1 || z < a.z0 || z > a.z1) continue;
-        if (inPoly(a.rings, x, z)) cl = GROUND[a.cls] || cl;
+        if (!inPoly(a.rings, x, z)) continue;
+        // agua solo en el fondo del cauce: en la ladera de una garganta, roca (no láminas azules subiendo)
+        if (a.cls === 'water' && pos[v * 3 + 1] + h0 > this.waterAt(x, z) + 2.5) { cl = GROUND.rock; continue; }
+        cl = GROUND[a.cls] || cl;
       }
       if (cl === GROUND.base && sub.buildings.length < 12) { cl = FIELDS[fieldOf(x, z)]; rural[v] = 1; }
+      // Regla de cortados: donde el relieve es muy empinado (> 40°: tajos, gargantas, peñas) se ve roca, nunca
+      // hierba, cultivo ni suelo de pueblo pegado a la pared
+      {
+        const cm = Math.abs(cX1 - cX0) / N || 10;
+        const gx = (this.vertexElev(gi + 1, gj) - this.vertexElev(gi - 1, gj)) / (2 * cm), gz = (this.vertexElev(gi, gj + 1) - this.vertexElev(gi, gj - 1)) / (2 * cm);
+        const sl = Math.hypot(gx, gz);
+        if (sl > 0.84) { cl = sl > 1.2 ? CLIFF_DARK : CLIFF; rural[v] = 0; }
+      }
       const n = (hash(gi, gj) - 0.5) * 0.06; // pequeña variación de tono
       tmp.copy(cl).offsetHSL(0, 0, n);
       col[v * 3] = tmp.r; col[v * 3 + 1] = tmp.g; col[v * 3 + 2] = tmp.b;
@@ -1516,7 +1582,7 @@ export class SceneCartoon {
       ribbon(roads, rd.pts, w, 0.22, color);
       if (['primary', 'secondary', 'tertiary', 'trunk', 'motorway'].includes(rd.cls)) dashes(this, lines, rd.pts, 0.28);
     }
-    for (const wv of sub.water) ribbon(area, wv.pts, wv.w, 0.12, GROUND.water);
+    for (const wv of sub.water) ribbon(area, wv.pts, wv.w, 0.12, GROUND.water, (k, n, x, z) => this.waterAt(x, z));
     // Puentes de piedra de la ruta: el tablero va exactamente por donde pasa la ruta
     for (const [si, sp] of (this.spans || []).entries()) {
       const mx = (sp.ax + sp.bx) / 2, mz = (sp.az + sp.bz) / 2;
@@ -1560,6 +1626,7 @@ export class SceneCartoon {
       const all = outer.concat(...holes);
       const col = a.cls === 'track' ? C('#c4623f') : a.cls === 'pitch' ? C('#5fb54f') : GROUND.water;
       // Triángulos subdivididos (lado ≤ 4 m) para que la superficie siga el terreno
+      const isWater = a.cls === 'water';
       const drape = (a, b, c, depth) => {
         const d1 = Math.hypot(a[0] - b[0], a[1] - b[1]), d2 = Math.hypot(b[0] - c[0], b[1] - c[1]), d3 = Math.hypot(c[0] - a[0], c[1] - a[1]);
         const mx = Math.max(d1, d2, d3);
@@ -1569,7 +1636,7 @@ export class SceneCartoon {
           else { const m = [(c[0] + a[0]) / 2, (c[1] + a[1]) / 2]; drape(a, b, m, depth + 1); drape(m, b, c, depth + 1); }
           return;
         }
-        const P = (p) => [p[0], this.surfaceAt(p[0], p[1]) - h0 + 0.18, p[1]];
+        const P = (p) => [p[0], (isWater ? this.waterAt(p[0], p[1]) : this.surfaceAt(p[0], p[1])) - h0 + 0.18, p[1]];
         const A = P(a), B = P(b), Cc = P(c);
         area.quad(A, B, Cc, Cc, col);
       };
