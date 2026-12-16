@@ -1,0 +1,120 @@
+// Conexión con Garmin Connect y Strava a través de tu propio puente (Cloudflare Worker, carpeta worker/).
+// Los tokens de Strava se guardan solo en este navegador. La clave de Garmin y el secreto de Strava viven en el Worker.
+
+const STRAVA_KEY = 'rodillo3d.strava';
+
+export class Bridge {
+  constructor(settings) { this.settings = settings; }
+  get configured() { return !!(this.settings.workerUrl && this.settings.workerKey); }
+
+  async call(path, { method = 'GET', body, headers = {}, raw = false } = {}) {
+    if (!this.configured) throw new Error('Configura primero el puente en Configuración › Conexiones');
+    const base = this.settings.workerUrl.trim().replace(/\/+$/, '');
+    const r = await fetch(base + path, { method, body, headers: { 'X-Tenax-Key': this.settings.workerKey.trim(), ...headers } });
+    if (raw) { if (!r.ok) throw new Error(await errorText(r)); return r; }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || j.message || 'Error ' + r.status);
+    return j;
+  }
+
+  ping() { return this.call('/ping'); }
+
+  // ---------- Garmin ----------
+  // Salidas en bici de Garmin que no estén ya en el historial (las más recientes primero)
+  async garminRides({ known, max = 300, onPage } = {}) {
+    const out = [];
+    for (let start = 0; start < 2000 && out.length < max; start += 100) {
+      const page = await this.call(`/garmin/activities?start=${start}&limit=100`);
+      if (!Array.isArray(page) || !page.length) break;
+      for (const a of page) {
+        const type = a.activityType?.typeKey || '';
+        if (!/cycling|biking|bmx|gravel|mountain|e_bike|velo/i.test(type)) continue;
+        const t = Date.parse(String(a.startTimeGMT || '').replace(' ', 'T') + 'Z');
+        if (known?.has(Math.round(t / 120000))) continue;
+        out.push({ id: a.activityId, name: a.activityName, t, km: (a.distance || 0) / 1000 });
+      }
+      onPage?.(start + page.length);
+      if (page.length < 100) break;
+    }
+    return out.slice(0, max);
+  }
+
+  async garminFile(id) {
+    const r = await this.call('/garmin/file/' + id, { raw: true });
+    return new File([await r.blob()], `garmin-${id}.zip`, { type: 'application/zip' });
+  }
+
+  async garminHrMax() {
+    const z = await this.call('/garmin/hrzones');
+    const arr = Array.isArray(z) ? z : [z];
+    const pick = arr.find((x) => /cycl/i.test(x?.sport || '')) || arr.find((x) => x?.sport === 'DEFAULT') || arr[0];
+    return pick?.maxHeartRateUsed || null;
+  }
+
+  async garminVo2() {
+    const v = await this.call('/garmin/vo2max');
+    const list = Array.isArray(v) ? v : [];
+    for (let i = list.length - 1; i >= 0; i--) {
+      const c = list[i]?.cycling?.vo2MaxPreciseValue ?? list[i]?.cycling?.vo2MaxValue;
+      const g = list[i]?.generic?.vo2MaxPreciseValue ?? list[i]?.generic?.vo2MaxValue;
+      if (c || g) return { value: Math.round((c || g) * 10) / 10, cycling: !!c };
+    }
+    return null;
+  }
+
+  // ---------- Strava ----------
+  get strava() { try { return JSON.parse(localStorage.getItem(STRAVA_KEY) || 'null'); } catch { return null; } }
+  set strava(v) { if (v) localStorage.setItem(STRAVA_KEY, JSON.stringify(v)); else localStorage.removeItem(STRAVA_KEY); }
+
+  stravaAuthorize(clientId) {
+    const redirect = location.origin + location.pathname;
+    const q = new URLSearchParams({ client_id: clientId, redirect_uri: redirect, response_type: 'code', approval_prompt: 'auto', scope: 'read,activity:read_all,activity:write', state: 'tenax-strava' });
+    location.href = 'https://www.strava.com/oauth/authorize?' + q;
+  }
+
+  // Vuelta de Strava con ?code=…; devuelve true si se ha conectado
+  async stravaCallback() {
+    const p = new URLSearchParams(location.search);
+    if (p.get('state') !== 'tenax-strava') return null;
+    history.replaceState(null, '', location.pathname);
+    if (p.get('error')) throw new Error('Has cancelado la conexión con Strava');
+    if (!/activity:write/.test(p.get('scope') || '')) throw new Error('Hay que marcar el permiso de subir actividades');
+    const j = await this.call('/strava/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: p.get('code') }) });
+    this.strava = { access: j.access_token, refresh: j.refresh_token, exp: j.expires_at, name: j.athlete?.firstname || '' };
+    return true;
+  }
+
+  async stravaAccess() {
+    const s = this.strava;
+    if (!s) throw new Error('Strava no está conectado');
+    if (s.exp * 1000 > Date.now() + 120000) return s.access;
+    const j = await this.call('/strava/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: s.refresh }) });
+    this.strava = { ...s, access: j.access_token, refresh: j.refresh_token || s.refresh, exp: j.expires_at };
+    return j.access_token;
+  }
+
+  // Sube la sesión (TCX) y espera a que Strava la procese. Devuelve el id de la actividad.
+  async stravaUpload(tcx, { name, description, externalId, onStatus } = {}) {
+    const tok = await this.stravaAccess();
+    const fd = new FormData();
+    fd.append('file', new Blob([tcx], { type: 'application/xml' }), 'tenax-indoor.tcx');
+    fd.append('data_type', 'tcx');
+    fd.append('name', name || 'TENAX Indoor');
+    if (description) fd.append('description', description);
+    fd.append('trainer', '1');
+    if (externalId) fd.append('external_id', externalId);
+    let up = await this.call('/strava/api/uploads', { method: 'POST', body: fd, headers: { 'X-Strava-Token': tok } });
+    for (let i = 0; i < 20 && !up.activity_id && !up.error; i++) {
+      onStatus?.('Strava está procesando la actividad…');
+      await new Promise((r) => setTimeout(r, 2000));
+      up = await this.call('/strava/api/uploads/' + up.id, { headers: { 'X-Strava-Token': tok } });
+    }
+    if (up.error) throw new Error(/duplicate/i.test(up.error) ? 'Esta sesión ya estaba en Strava' : up.error);
+    if (!up.activity_id) throw new Error('Strava sigue procesándola; aparecerá en unos minutos');
+    return up.activity_id;
+  }
+}
+
+async function errorText(r) {
+  try { const j = await r.json(); return j.error || j.message || 'Error ' + r.status; } catch { return 'Error ' + r.status; }
+}

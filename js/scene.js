@@ -1,7 +1,7 @@
 // Vista 3D con CesiumJS: Google Photorealistic 3D Tiles (si hay clave) o relieve + satélite.
 /* global Cesium */
-import { Rider } from './rider.js?v=16';
-import { sampleAt } from './gpx.js?v=16';
+import { Rider } from './rider.js?v=29';
+import { sampleAt } from './gpx.js?v=29';
 
 export class Scene3D {
   constructor(containerId) {
@@ -52,6 +52,10 @@ export class Scene3D {
     this.viewer = v;
     // El dibujado lo controla la app (render()), para poder hacer pasadas de exploración por delante
     v.useDefaultRenderLoop = false;
+    // El control de cámara de Cesium «corregía» la cámara tras cada pasada de exploración (la inclinaba
+    // de -9° a -29° un fotograma de cada tres): eran los botes que se veían. La app ya evita que la
+    // cámara se meta bajo el suelo por su cuenta.
+    v.scene.screenSpaceCameraController.enableCollisionDetection = false;
     v.scene.globe.depthTestAgainstTerrain = true;
     v.scene.globe.tileCacheSize = this.mobile ? 400 : 1000; // relieve: guardar más teselas (vista + exploración)
     v.scene.skyAtmosphere.show = true;
@@ -73,7 +77,12 @@ export class Scene3D {
           {
             maximumScreenSpaceError: 8, showCreditsOnScreen: true, cacheBytes: Scene3D.cacheBytes(),
             // Que siga pidiendo teselas aunque la cámara se mueva (y con las pasadas de exploración)
-            cullRequestsWhileMoving: false, foveatedScreenSpaceError: false,
+            cullRequestsWhileMoving: false,
+            // Máximo detalle en el centro de la vista (la calle por la que se rueda); algo menos en los
+            // bordes de la pantalla y cerca del horizonte, donde no se nota y se ahorran descargas.
+            foveatedScreenSpaceError: true, foveatedConeSize: 0.35, foveatedTimeDelay: 0,
+            foveatedMinimumScreenSpaceErrorRelaxation: 6,
+            dynamicScreenSpaceError: true, dynamicScreenSpaceErrorDensity: 2.0e-4, dynamicScreenSpaceErrorFactor: 24,
           }
         );
         this.via = src.via;
@@ -89,6 +98,10 @@ export class Scene3D {
         v.scene.primitives.add(this.tileset);
         this.tileset.tileFailed.addEventListener((e) => { this.failed++; console.warn('Tesela 3D fallida', e?.url, e?.message); });
         v.scene.globe.show = false;
+        // Niebla suave: lo más lejano se funde con el cielo en vez de verse a medio cargar
+        v.scene.fog.enabled = true;
+        v.scene.fog.density = 3.0e-4;
+        v.scene.fog.minimumBrightness = 0.6;
         this.mode = 'google';
         ok = true;
       } catch (e) {
@@ -250,18 +263,30 @@ export class Scene3D {
       this._lastHpr = new Cesium.HeadingPitchRange(camH, Cesium.Math.toRadians(this.effPitch - extra), this.effRange);
       cam.lookAt(this.riderPos, this._lastHpr);
     };
-    look(this.camLift || 0);
-    // Que la cámara no se meta bajo el terreno (cuestas, taludes): se eleva lo justo
+    // Que la cámara no se meta bajo el terreno (cuestas, taludes). Se mide el suelo bajo la posición de
+    // la cámara SIN elevar y se calcula cuánto hay que subirla: así no se realimenta (antes subía,
+    // dejaba de detectar suelo, bajaba y volvía a subir varias veces por segundo: los «botes»).
+    let lift = this.camLift || 0;
     if (this.camMode === 'rider') {
+      look(0);
       const cc = cam.positionCartographic;
       const gh = this.mode === 'google'
         ? this.viewer.scene.sampleHeight(cc, [this.rider, this.routeEntity, ro?.model].filter(Boolean))
         : this.viewer.scene.globe.getHeight(cc);
-      let lift = this.camLift || 0;
-      if (gh != null && cc.height < gh + 0.9 && cc.height > gh - 15) lift = Math.min(20, lift + 2);
-      else lift = Math.max(0, lift - 20 * dt);
-      if (lift !== this.camLift) { this.camLift = lift; look(lift); }
+      const riderH = Cesium.Cartographic.fromCartesian(this.riderPos).height;
+      let need = 0;
+      // Lecturas muy por encima (un árbol, una farola, un muro) no cuentan
+      if (gh != null && gh - riderH < 6) {
+        const minCam = gh + 1.1; // altura mínima de la cámara sobre el suelo
+        const r = this.effRange;
+        const want = Math.asin(Math.max(-1, Math.min(1, (minCam - riderH) / r))) * 180 / Math.PI; // ángulo hacia abajo necesario
+        need = Math.max(0, Math.min(25, want + this.effPitch));
+      }
+      // Sube rápido y baja despacio
+      lift += (need - lift) * k(need > lift ? 0.15 : 1.2);
+      this.camLift = lift;
     }
+    look(lift);
   }
 
   zoom(delta) {
@@ -274,11 +299,18 @@ export class Scene3D {
   // Cada pocos fotogramas se hace una pasada invisible con la cámara de personaje colocada más adelante
   // en la ruta (no se llega a ver: se dibuja encima el fotograma normal). Así se piden y preparan las
   // teselas antes de que el ciclista llegue. scoutD = hasta dónde está ya preparado el recorrido.
-  resetScout(fromDist) { this.scoutD = fromDist; this.scoutFrames = 0; this.frameNo = 0; }
+  resetScout(fromDist) { this.scoutD = fromDist; this.scoutFrames = 0; this.scoutT = 0; this.frameNo = 0; }
+
+  // Cesium cancela las descargas de las teselas que no se han dibujado en el último fotograma. Con las
+  // pasadas de exploración (otra vista) eso cancelaba en cada pasada lo que pedía la vista normal, y al
+  // revés: ni la calle actual ni la de delante terminaban de cargar. Se vacía la lista antes de dibujar
+  // para que todas las descargas lleguen a su fin (quedan en la memoria y se usan al llegar).
+  _keepRequests() { if (this.tileset?._requestedTilesInFlight) this.tileset._requestedTilesInFlight.length = 0; }
 
   render(route, distance, scout = true) {
     const v = this.viewer;
     if (!v) return;
+    this._keepRequests();
     this.frameNo = (this.frameNo || 0) + 1;
     if (scout && route && this.camMode !== 'free' && this.mode !== 'flat' && this.frameNo % 3 === 0 &&
         this.heightOffset !== null && this._lastHpr) {
@@ -287,10 +319,14 @@ export class Scene3D {
     v.render();
   }
 
-  scoutAhead() { return this.mobile ? 1500 : 2500; }
+  // Cuánto se prepara por delante. Con el 3D de Google cada km a ras de suelo ocupa unos 600 MB: si se
+  // pide más de lo que cabe en la memoria, Cesium tira lo ya cargado (incluido lo que el ciclista tiene
+  // justo delante) y se ven texturas rotas. Por eso se limita a lo que cabe.
+  scoutAhead() { return this.mode === 'google' ? (this.mobile ? 700 : 2000) : (this.mobile ? 1500 : 2500); }
+  preloadKm() { return this.scoutAhead() / 1000; }
 
   _scout(route, distance) {
-    if (this.scoutD == null || this.scoutD < distance + 150) { this.scoutD = distance + 150; this.scoutFrames = 0; }
+    if (this.scoutD == null || this.scoutD < distance + 150) { this.scoutD = distance + 150; this.scoutFrames = 0; this.scoutT = 0; }
     if (this.scoutD >= Math.min(route.total, distance + this.scoutAhead())) return; // ya va bastante por delante
     const d = this.scoutD;
     const pos = sampleAt(route, d);
@@ -303,6 +339,7 @@ export class Scene3D {
     const s = this.viewer.scene;
     cam.lookAt(target, new Cesium.HeadingPitchRange(hd, Cesium.Math.toRadians(-9), 5.6));
     s.render(this.viewer.clock.currentTime);
+    this._keepRequests();
     let pending;
     if (this.mode === 'google') {
       const st = this.tileset.statistics;
@@ -312,10 +349,13 @@ export class Scene3D {
     }
     cam.lookAt(this.riderPos, this._lastHpr); // vuelve la cámara normal
     this.scoutFrames++;
+    if (!this.scoutT) this.scoutT = performance.now();
     // Parada lista: sin peticiones pendientes (tras unas pasadas) o se agota el tiempo
-    if ((pending === 0 && this.scoutFrames >= 4) || this.scoutFrames > 120) {
+    // (las descargas pendientes incluyen las de la vista normal: basta con que queden muy pocas)
+    if ((pending <= 2 && this.scoutFrames >= 4) || performance.now() - this.scoutT > 6000) {
       this.scoutD += 120;
       this.scoutFrames = 0;
+      this.scoutT = 0;
     }
   }
 
@@ -326,7 +366,7 @@ export class Scene3D {
 
   static cacheBytes() {
     const mobile = Scene3D.isMobile();
-    return (mobile ? 640 : 1536) * 1024 * 1024;
+    return (mobile ? 640 : 2048) * 1024 * 1024;
   }
 
   _loaded() {

@@ -8,14 +8,16 @@
   <title>TENAX Indoor</title>
   <meta name="apple-mobile-web-app-title" content="TENAX Indoor" />
   <meta name="application-name" content="TENAX Indoor" />
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
   <script src="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Cesium.js"></script>
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=16" rel="stylesheet" />
+  <link href="css/style.css?v=29" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
+  <div id="toon" hidden></div>
 
   <!-- Pantalla principal -->
   <section id="setup" class="app">
@@ -107,6 +109,12 @@
           <span class="tag">Ruta elegida</span>
           <h3 id="rd-name"></h3>
           <p id="route-status" class="mut">Elige una ruta</p>
+          <label class="fld gfx">Gráficos
+            <select id="set-graphics">
+              <option value="toon">Cartoon: rápidos y estables (OpenStreetMap)</option>
+              <option value="real">Realistas: 3D de Google (más pesados, en pruebas)</option>
+            </select>
+          </label>
           <div class="rbtns">
             <button id="btn-start" class="go big" disabled>Empezar a pedalear</button>
             <button id="btn-viewer" class="ghost">Ver el terreno del recorrido</button>
@@ -137,6 +145,21 @@
         <div id="prof-zones" class="zones"></div>
         <h3 class="sub">Últimas sesiones</h3>
         <div id="prof-hist" class="hist"></div>
+        <div class="block imp">
+          <h3>Importar salidas de tu reloj o de Strava</h3>
+          <p class="mut small">Añade a tu historial las salidas en bici hechas fuera: archivos <b>FIT</b>, <b>GPX</b> o <b>TCX</b>, sueltos o el <b>ZIP</b> completo de exportación. Se leen en este dispositivo, no se envían a ningún sitio. Si tienen pulso, se usa para tu FC máxima; si tienen potencia, para tus mejores marcas y el FTP.</p>
+          <div class="rbtns">
+            <label class="primary filebtn">Elegir archivos<input id="act-files" type="file" multiple accept=".fit,.gpx,.tcx,.zip,.gz" hidden /></label>
+            <button id="btn-garmin" class="ghost" hidden>Traer salidas de Garmin</button>
+          </div>
+          <p id="act-status" class="mut small"></p>
+          <details class="howto">
+            <summary>¿Cómo saco mis salidas?</summary>
+            <p class="small"><b>Garmin Connect</b> (una salida): abre la actividad en la web › icono ⚙ › <i>Exportar original</i> (FIT dentro de un ZIP).<br>
+            <b>Garmin</b> (todas): garmin.com › Cuenta › <i>Gestión de datos › Exportar tus datos</i>. Llega un ZIP por correo.<br>
+            <b>Strava</b> (todas): strava.com › Ajustes › Mi cuenta › <i>Descargar o eliminar tu cuenta › Solicitar archivo</i>. Llega un ZIP por correo.</p>
+          </details>
+        </div>
       </div>
 
       <!-- Configuración -->
@@ -155,6 +178,22 @@
             <label class="fld">Dificultad del rodillo (%)<input id="set-difficulty" type="number" min="0" max="100" /></label>
             <label class="fld">Bici en pantalla<select id="set-bikeType"><option value="auto">Automática según la ruta</option><option value="carretera">Carretera</option><option value="montana">Montaña</option></select></label>
           </div>
+        </div>
+        <div class="block">
+          <h3>Conexiones: Garmin y Strava</h3>
+          <p class="mut small">Funcionan a través de tu propio puente gratuito en Cloudflare (instrucciones en la carpeta <i>worker</i>). Tus claves se quedan en Cloudflare, no en esta web.</p>
+          <div class="form">
+            <label class="fld">Dirección del puente<input id="set-workerUrl" type="url" placeholder="https://tenax.tu-usuario.workers.dev" autocomplete="off" /></label>
+            <label class="fld">Clave de la app (APP_KEY)<input id="set-workerKey" type="password" autocomplete="off" /></label>
+          </div>
+          <div class="rbtns"><button id="btn-bridge-test" class="ghost">Probar conexión</button></div>
+          <p id="bridge-status" class="mut small"></p>
+          <h3 class="sub">Strava</h3>
+          <p class="mut small"><b>Necesitas Strava de pago (suscripción)</b>: desde 2026 Strava solo deja crear la app de conexión a suscriptores. Con ella, al terminar cada sesión puedes subirla a Strava con un botón.</p>
+          <div class="rbtns"><button id="btn-strava" class="ghost">Conectar con Strava</button></div>
+          <p id="strava-state" class="mut small"></p>
+          <h3 class="sub">Garmin Connect</h3>
+          <p class="mut small">Gratis. Con la clave personal de Garmin en el puente, en <i>Datos personales</i> aparece el botón <b>Traer salidas de Garmin</b>: importa tus salidas en bici, tu FC máxima y tu VO2 máx.</p>
         </div>
         <div class="block">
           <h3>Copia de seguridad</h3>
@@ -240,6 +279,8 @@
       </div>
     </div>
 
+    <div id="place-tag" class="place-tag" hidden></div>
+
     <div class="panel right">
       <div class="box" id="grade-tile"><span class="label">PENDIENTE</span><b class="grade"><span id="v-grade">0</span> %</b></div>
       <div class="box"><span class="label">LO QUE VIENE · 2 km</span><canvas id="lookahead"></canvas></div>
@@ -302,15 +343,17 @@
     <div class="card">
       <h1 id="summary-title">Sesión terminada</h1>
       <table id="summary-table"></table>
+      <p id="strava-up" class="small"></p>
       <div class="row">
+        <button id="btn-upload-strava" class="primary" hidden>Subir a Strava</button>
         <button id="btn-export" class="primary">Descargar actividad (TCX)</button>
         <button id="btn-again">Volver al inicio</button>
       </div>
-      <p class="muted small">El archivo TCX se sube a Strava o Garmin Connect con potencia, cadencia y pulso.</p>
+      <p class="muted small">Para subirlo a Strava: descarga el archivo y ábrelo en <a href="https://www.strava.com/upload/select" target="_blank" rel="noopener">strava.com/upload</a> (Subir actividad › Archivo). Se sube con potencia, cadencia, pulso y la ruta. También vale para Garmin Connect.</p>
     </div>
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=16"></script>
+  <script type="module" src="js/app.js?v=29"></script>
 </body>
 </html>

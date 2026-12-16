@@ -52,7 +52,7 @@ export function records() {
 export function saveSession(s) {
   const h = history();
   h.unshift(s);
-  localStorage.setItem(H_KEY, JSON.stringify(h.slice(0, 300)));
+  localStorage.setItem(H_KEY, JSON.stringify(h.slice(0, 3000)));
   const rec = records();
   const beaten = [];
   for (const w of WINDOWS) {
@@ -62,6 +62,30 @@ export function saveSession(s) {
   if (s.hrMax > (rec.hrMax || 0)) rec.hrMax = s.hrMax;
   localStorage.setItem(R_KEY, JSON.stringify(rec));
   return beaten;
+}
+
+// Añade salidas importadas (FIT/GPX/TCX). Se ignoran las que ya estaban (misma hora de salida).
+// Devuelve cuántas se añadieron.
+export function importSessions(list) {
+  const h = history();
+  const seen = new Set(h.map((x) => Math.round(x.date / 120000)));
+  let added = 0;
+  for (const s of list) {
+    const k = Math.round(s.date / 120000);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    h.push(s);
+    added++;
+  }
+  h.sort((a, b) => b.date - a.date);
+  localStorage.setItem(H_KEY, JSON.stringify(h.slice(0, 3000)));
+  const rec = records();
+  for (const s of list) {
+    for (const w of WINDOWS) { const v = Math.round(s.best?.[w] || 0); if (v > (rec.best[w] || 0)) rec.best[w] = v; }
+    if (s.hrMax > (rec.hrMax || 0)) rec.hrMax = s.hrMax;
+  }
+  localStorage.setItem(R_KEY, JSON.stringify(rec));
+  return added;
 }
 
 // FTP estimado: 95 % de la mejor potencia de 20 min, o la de 60 min si es mayor

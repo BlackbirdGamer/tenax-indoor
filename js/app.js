@@ -1,14 +1,16 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=16';
-import { BikePhysics } from './physics.js?v=16';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=16';
-import { SessionStats, fmtTime, POWER_ZONES } from './metrics.js?v=16';
-import { myRoutes, history, records, saveSession, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=16';
-import { Scene3D } from './scene.js?v=16';
-import { Hud, toast } from './hud.js?v=16';
-import { buildTcx, download } from './tcx.js?v=16';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=29';
+import { BikePhysics } from './physics.js?v=29';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=29';
+import { SessionStats, fmtTime, POWER_ZONES } from './metrics.js?v=29';
+import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=29';
+import { readActivityFiles } from './activity.js?v=29';
+import { Scene3D } from './scene.js?v=29';
+import { Hud, toast } from './hud.js?v=29';
+import { buildTcx, download } from './tcx.js?v=29';
+import { Bridge } from './connect.js?v=29';
 
-const APP_VERSION = 'v0.5.0';
+const APP_VERSION = 'v0.5.1';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -18,7 +20,8 @@ const SAMPLES = [
 // ---------- Ajustes y datos personales (se guardan en este navegador) ----------
 const DEFAULTS = {
   riderKg: 75, bikeKg: 9, ftp: 220, difficulty: 100, googleKey: '', ionToken: '', bikeType: 'auto',
-  name: '', heightCm: '', birthYear: '', hrMax: '', autoFtp: true,
+  name: '', heightCm: '', birthYear: '', hrMax: '', autoFtp: true, graphics: 'toon',
+  workerUrl: '', workerKey: '',
 };
 const settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}') };
 const SETTING_FIELDS = Object.keys(DEFAULTS);
@@ -56,9 +59,11 @@ const hrm = new HeartRate();
 const physics = new BikePhysics();
 const stats = new SessionStats();
 const hud = new Hud();
-const scene = new Scene3D('cesium');
-window.rodillo = { scene }; // para depurar desde la consola
-let sceneReady = false;
+// Dos motores de dibujo: «realista» (Cesium + 3D de Google) y «cartoon» (generado con OpenStreetMap)
+const realScene = new Scene3D('cesium');
+let toonScene = null;
+let scene = realScene;
+window.rodillo = { get scene() { return scene; } }; // para depurar desde la consola
 const live = { power: 0, cadence: 0, hr: 0, tPower: 0, tHr: 0 };
 let simWatts = 150;
 let distance = 0;
@@ -102,6 +107,14 @@ function hrMaxNow() {
   if (est) return { v: est, note: `estimada por edad (${age} años)` };
   return rec ? { v: rec, note: 'la más alta registrada' } : null;
 }
+function histDetail(x) {
+  const parts = [];
+  if (x.kind === 'outdoor') parts.push(`+${fmtN(x.ascent)} m`);
+  if (x.avgP) parts.push(`${fmtN(x.avgP)} W med`, `NP ${fmtN(x.np)}`);
+  if (x.tss) parts.push(`TSS ${fmtN(x.tss)}`);
+  if (x.hrAvg) parts.push(`FC ${fmtN(x.hrAvg)} / ${fmtN(x.hrMax)}`);
+  return parts.join(' · ');
+}
 function renderProfile() {
   const ftp = settings.ftp, kg = settings.riderKg;
   const est = estimateFtp();
@@ -129,8 +142,8 @@ function renderProfile() {
   }).join('');
   const h = history().slice(0, 10);
   $('prof-hist').innerHTML = h.length ? h.map((x) =>
-    `<div class="hrow"><span><b>${esc(x.route)}</b><br><small>${new Date(x.date).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}</small></span>` +
-    `<span>${fmtN(x.km, 1)} km · ${fmtTime(x.time)}<br><small>${fmtN(x.avgP)} W med · NP ${fmtN(x.np)} · TSS ${fmtN(x.tss)}</small></span></div>`).join('')
+    `<div class="hrow"><span><b>${x.kind === 'outdoor' ? '<em class="xtag">Exterior</em> ' : ''}${esc(x.route)}</b><br><small>${new Date(x.date).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}</small></span>` +
+    `<span>${fmtN(x.km, 1)} km · ${fmtTime(x.time)}<br><small>${histDetail(x)}</small></span></div>`).join('')
     : '<p class="mut">Aún no hay sesiones. Cuando termines una, aparecerá aquí.</p>';
 }
 
@@ -358,7 +371,6 @@ function bikeKind() {
   const txt = `${route?.type || ''} ${route?.name || ''}`;
   return /mountain|mtb|btt|monta|trail|enduro|xc\b|gravel|sender/i.test(txt) ? 'montana' : 'carretera';
 }
-const PRELOAD_KM = 2; // km del principio de la ruta que se cargan antes de empezar
 let rideCam = 'rider';
 const CAM_LABEL = { rider: 'Personaje', chase: 'Detrás alto', drone: 'Pájaro' };
 function setRideCam(c) { rideCam = c; scene.setCameraMode(c); $('btn-cam').textContent = '🎥 ' + CAM_LABEL[c]; }
@@ -372,11 +384,22 @@ async function startSession(m) {
   physics.bikeKg = settings.bikeKg;
   $('setup').hidden = true;
   $('hud').hidden = false;
-  if (!sceneReady) {
+  const toon = settings.graphics === 'toon';
+  $('cesium').hidden = toon;
+  $('toon').hidden = !toon;
+  if (toon) {
+    if (!toonScene) {
+      const { SceneCartoon } = await import('./cartoon.js?v=29');
+      toonScene = new SceneCartoon('toon');
+    }
+    scene = toonScene;
+  } else scene = realScene;
+  if (!scene.ready) {
     await scene.init({ googleKey: settings.googleKey, ionToken: settings.ionToken });
-    sceneReady = true;
+    scene.ready = true;
     const sceneMode = scene.mode;
     toast(
+      sceneMode === 'toon' ? 'Gráficos cartoon generados con OpenStreetMap y el relieve real' :
       sceneMode === 'google' ? `Terreno 3D fotorrealista de Google (vía ${scene.via})` :
       (scene.googleError ? `3D fotorrealista no disponible: ${scene.googleError}` : '') +
       (sceneMode === 'terrain' ? 'Relieve 3D con satélite (pon tu token de Cesium ion en Ajustes para el 3D fotorrealista)' :
@@ -394,7 +417,7 @@ async function startSession(m) {
   $('preload').hidden = false;
   $('pl-bar').style.width = '0%';
   $('pl-pct').textContent = '0 %';
-  const pre = scene.preload(route, 0, PRELOAD_KM, (p, txt) => {
+  const pre = scene.preload(route, 0, scene.preloadKm(), (p, txt) => {
     const pct = Math.floor(p * 100);
     $('pl-bar').style.width = pct + '%';
     $('pl-pct').textContent = pct + ' %';
@@ -474,9 +497,20 @@ function frame(now) {
 
 // Indicador: hasta dónde está preparado el terreno 3D por delante
 let lastAhead = 0;
+function showPlace() {
+  const tag = $('place-tag');
+  const label = scene.placeLabel?.() || '';
+  tag.hidden = !label;
+  if (!label) return;
+  if (tag.textContent !== label) tag.textContent = label;
+  const top = document.querySelector('.hudtop');
+  const r = top && top.offsetParent ? top.getBoundingClientRect() : null;
+  tag.style.top = (r && r.height ? r.bottom + 6 : 8) + 'px';
+}
 function showAhead(now) {
   if (now - lastAhead < 1000) return;
   lastAhead = now;
+  showPlace();
   const el = $('terrain-ahead');
   if (!el || scene.scoutD == null || scene.mode === 'flat') { if (el) el.hidden = true; return; }
   const ready = Math.min(route.total, scene.scoutD);
@@ -604,6 +638,8 @@ function finish(completed) {
   }
   $('summary-title').textContent = completed ? '¡Ruta completada!' : 'Sesión terminada';
   $('summary-table').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+  $('strava-up').textContent = '';
+  $('btn-upload-strava').disabled = false;
   $('summary').hidden = false;
   scene.flyOverview(route);
 }
@@ -620,6 +656,118 @@ $('btn-again').onclick = () => {
   go('home');
   try { wakeLock?.release(); } catch { /* nada */ }
 };
+
+// Importar salidas de fuera (FIT, GPX, TCX o ZIP de Garmin / Strava)
+function applyImport(r, st, extra = '') {
+  const added = importSessions(r.sessions);
+  const dup = r.sessions.length - added;
+  st.textContent = `Añadidas ${added} salidas en bici` +
+    (dup ? ` · ${dup} ya estaban` : '') +
+    (r.skipped ? ` · ${r.skipped} no eran de bici o eran muy cortas` : '') +
+    (r.failed ? ` · ${r.failed} no se pudieron leer` : '') + '.' + extra;
+  if (settings.autoFtp) {
+    const est = estimateFtp();
+    if (est > settings.ftp) { settings.ftp = est; localStorage.setItem('rodillo3d.settings', JSON.stringify(settings)); fillSettings(); }
+  }
+  renderProfile();
+  renderHome();
+}
+$('act-files').onchange = async (e) => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (!files.length) return;
+  const st = $('act-status');
+  st.textContent = 'Leyendo archivos…';
+  try {
+    const r = await readActivityFiles(files, {
+      ftp: settings.ftp,
+      onProgress: (i, n) => { st.textContent = `Leyendo ${i} de ${n}…`; },
+    });
+    applyImport(r, st);
+  } catch (err) {
+    console.warn(err);
+    st.textContent = 'No se pudo importar: ' + (err?.message || err);
+  }
+};
+
+// ---------- Garmin Connect y Strava (a través de tu puente en Cloudflare) ----------
+const bridge = new Bridge(settings);
+function renderConnections() {
+  const ok = bridge.configured;
+  $('btn-garmin').hidden = !ok;
+  const sv = bridge.strava;
+  $('strava-state').textContent = sv ? `Conectado${sv.name ? ' como ' + sv.name : ''}` : (ok ? 'Sin conectar' : 'Configura antes el puente');
+  $('btn-strava').textContent = sv ? 'Desconectar Strava' : 'Conectar con Strava';
+  $('btn-strava').disabled = !ok && !sv;
+  $('btn-upload-strava').hidden = !sv;
+}
+$('set-workerUrl').addEventListener('change', renderConnections);
+$('set-workerKey').addEventListener('change', renderConnections);
+$('btn-bridge-test').onclick = async () => {
+  readSettings();
+  const st = $('bridge-status');
+  st.textContent = 'Probando…';
+  try {
+    const p = await bridge.ping();
+    st.textContent = `Puente conectado · Garmin: ${p.garmin ? 'listo' : 'falta la clave'} · Strava: ${p.strava ? 'listo' : 'faltan los datos de la app'}`;
+  } catch (e) { st.textContent = 'No responde: ' + e.message; }
+  renderConnections();
+};
+$('btn-strava').onclick = async () => {
+  if (bridge.strava) { bridge.strava = null; renderConnections(); return toast('Strava desconectado de este dispositivo'); }
+  try {
+    const p = await bridge.ping();
+    if (!p.stravaClientId) return toast('Faltan los datos de tu app de Strava en el puente');
+    bridge.stravaAuthorize(p.stravaClientId);
+  } catch (e) { toast('No se pudo conectar: ' + e.message); }
+};
+bridge.stravaCallback().then((ok) => { if (ok) { toast('Strava conectado'); go('config'); } renderConnections(); })
+  .catch((e) => { toast(e.message, 6000); renderConnections(); });
+$('btn-garmin').onclick = async () => {
+  const st = $('act-status');
+  const btn = $('btn-garmin');
+  btn.disabled = true;
+  try {
+    st.textContent = 'Buscando tus salidas en Garmin Connect…';
+    const known = new Set(history().map((x) => Math.round(x.date / 120000)));
+    const rides = await bridge.garminRides({ known, onPage: (n) => { st.textContent = `Revisando ${n} actividades de Garmin…`; } });
+    const files = [];
+    for (let i = 0; i < rides.length; i++) {
+      st.textContent = `Descargando salida ${i + 1} de ${rides.length}…`;
+      try { files.push(await bridge.garminFile(rides[i].id)); } catch (e) { console.warn('Garmin', rides[i].id, e); }
+      await new Promise((r) => setTimeout(r, 650)); // Garmin admite unas 100 peticiones por minuto
+    }
+    const r = await readActivityFiles(files, { ftp: settings.ftp, onProgress: (i, n) => { st.textContent = `Leyendo ${i} de ${n}…`; } });
+    let extra = '';
+    try {
+      const hr = await bridge.garminHrMax();
+      if (hr && !settings.hrMax) { settings.hrMax = hr; localStorage.setItem('rodillo3d.settings', JSON.stringify(settings)); fillSettings(); extra += ` FC máxima de Garmin: ${hr}.`; }
+      const vo2 = await bridge.garminVo2();
+      if (vo2) extra += ` VO2 máx${vo2.cycling ? ' en bici' : ''}: ${vo2.value}.`;
+    } catch (e) { console.warn(e); }
+    if (!rides.length) st.textContent = 'No hay salidas nuevas en Garmin.' + extra;
+    else applyImport(r, st, extra);
+  } catch (e) {
+    st.textContent = 'Garmin: ' + e.message;
+  } finally { btn.disabled = false; }
+};
+$('btn-upload-strava').onclick = async () => {
+  if (!stats.sec.length) return toast('No hay datos que subir');
+  const btn = $('btn-upload-strava');
+  btn.disabled = true;
+  const st = $('strava-up');
+  st.textContent = 'Subiendo a Strava…';
+  try {
+    const id = await bridge.stravaUpload(buildTcx(stats.sec, { name: route.name, startTime }), {
+      name: `TENAX Indoor · ${route.name}`,
+      description: 'Entrenamiento en rodillo con TENAX Indoor',
+      externalId: 'tenax-' + startTime,
+      onStatus: (t) => { st.textContent = t; },
+    });
+    st.innerHTML = `Subida. <a href="https://www.strava.com/activities/${id}" target="_blank" rel="noopener">Ver en Strava</a>`;
+  } catch (e) { st.textContent = 'Strava: ' + e.message; btn.disabled = false; }
+};
+renderConnections();
 
 $('bk-export').onclick = async () => {
   const data = await exportAll();
