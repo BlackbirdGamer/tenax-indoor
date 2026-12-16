@@ -1,6 +1,7 @@
 // Vista 3D con CesiumJS: Google Photorealistic 3D Tiles (si hay clave) o relieve + satélite.
 /* global Cesium */
-import { Rider } from './rider.js?v=11';
+import { Rider } from './rider.js?v=15';
+import { sampleAt } from './gpx.js?v=15';
 
 export class Scene3D {
   constructor(containerId) {
@@ -12,6 +13,7 @@ export class Scene3D {
     this.camRange = 60;
     this.camPitch = -14;
     this.mode = 'none';
+    this.mobile = Scene3D.isMobile();
     this.camMode = 'rider';
     this.riderObj = null;
     this.failed = 0;
@@ -48,7 +50,10 @@ export class Scene3D {
       baseLayer: false, requestRenderMode: false,
     });
     this.viewer = v;
+    // El dibujado lo controla la app (render()), para poder hacer pasadas de exploración por delante
+    v.useDefaultRenderLoop = false;
     v.scene.globe.depthTestAgainstTerrain = true;
+    v.scene.globe.tileCacheSize = this.mobile ? 400 : 1000; // relieve: guardar más teselas (vista + exploración)
     v.scene.skyAtmosphere.show = true;
     v.scene.fog.enabled = true;
     v.scene.postProcessStages.fxaa.enabled = true;
@@ -65,7 +70,11 @@ export class Scene3D {
         Cesium.GoogleMaps.defaultApiKey = src.key;
         this.tileset = await Cesium.createGooglePhotorealistic3DTileset(
           { onlyUsingWithGoogleGeocoder: true },
-          { maximumScreenSpaceError: 8, showCreditsOnScreen: true }
+          {
+            maximumScreenSpaceError: 8, showCreditsOnScreen: true, cacheBytes: Scene3D.cacheBytes(),
+            // Que siga pidiendo teselas aunque la cámara se mueva (y con las pasadas de exploración)
+            cullRequestsWhileMoving: false, foveatedScreenSpaceError: false,
+          }
         );
         this.via = src.via;
         break;
@@ -115,6 +124,7 @@ export class Scene3D {
     v.clock.shouldAnimate = false;
     v.clock.currentTime = Cesium.JulianDate.fromDate(new Date(Date.UTC(2025, 5, 21, 11) - (lon0 / 15) * 3600e3));
     if (!this.riderObj) this.riderObj = new Rider(v);
+    this.bikeKind = bikeKind;
     this.riderReady = this.riderObj.load(bikeKind).catch((e) => console.warn('No se pudo cargar el ciclista 3D', e));
     if (this.routeEntity) v.entities.remove(this.routeEntity);
     const positions = [];
@@ -210,6 +220,12 @@ export class Scene3D {
     if (this.bikeHeading == null) this.bikeHeading = bikeTarget;
     this.bikeHeading += wrap(bikeTarget - this.bikeHeading) * k(0.25);
     const ro = this.riderObj;
+    // Si el ciclista no llegó a cargarse (red lenta), se reintenta cada 5 s
+    if (ro && !ro.model && !ro.busy && this.bikeKind && performance.now() - (this._riderRetry || 0) > 5000) {
+      this._riderRetry = performance.now();
+      ro.kind = null;
+      this.riderReady = ro.load(this.bikeKind).catch((e) => console.warn('No se pudo cargar el ciclista 3D', e));
+    }
     if (ro?.model) {
       ro.place(this.groundPos, this.bikeHeading, pos.grade || 0);
       if (anim) ro.animate(anim.dt, anim.speed, anim.cadence);
@@ -230,10 +246,10 @@ export class Scene3D {
     const tP = needHigh ? Math.min(this.camPitch, -35) : this.camPitch;
     this.effRange = this.effRange == null ? tR : Math.exp(Math.log(this.effRange) + (Math.log(tR) - Math.log(this.effRange)) * k(0.7));
     this.effPitch = this.effPitch == null ? tP : this.effPitch + (tP - this.effPitch) * k(0.7);
-    const look = (extra) => cam.lookAt(
-      this.riderPos,
-      new Cesium.HeadingPitchRange(camH, Cesium.Math.toRadians(this.effPitch - extra), this.effRange)
-    );
+    const look = (extra) => {
+      this._lastHpr = new Cesium.HeadingPitchRange(camH, Cesium.Math.toRadians(this.effPitch - extra), this.effRange);
+      cam.lookAt(this.riderPos, this._lastHpr);
+    };
     look(this.camLift || 0);
     // Que la cámara no se meta bajo el terreno (cuestas, taludes): se eleva lo justo
     if (this.camMode === 'rider') {
@@ -253,6 +269,114 @@ export class Scene3D {
     this.camRange = Math.max(min, Math.min(this.camMode === 'rider' ? 40 : 600, this.camRange * (delta > 0 ? 1.15 : 0.87)));
   }
   tilt(delta) { this.camPitch = Math.max(-80, Math.min(this.camMode === 'rider' ? 5 : -5, this.camPitch + delta)); }
+
+  // ---------- Dibujado y carga por delante ----------
+  // Cada pocos fotogramas se hace una pasada invisible con la cámara de personaje colocada más adelante
+  // en la ruta (no se llega a ver: se dibuja encima el fotograma normal). Así se piden y preparan las
+  // teselas antes de que el ciclista llegue. scoutD = hasta dónde está ya preparado el recorrido.
+  resetScout(fromDist) { this.scoutD = fromDist; this.scoutFrames = 0; this.frameNo = 0; }
+
+  render(route, distance, scout = true) {
+    const v = this.viewer;
+    if (!v) return;
+    this.frameNo = (this.frameNo || 0) + 1;
+    if (scout && route && this.camMode !== 'free' && this.mode !== 'flat' && this.frameNo % 3 === 0 &&
+        this.heightOffset !== null && this._lastHpr) {
+      this._scout(route, distance);
+    }
+    v.render();
+  }
+
+  scoutAhead() { return this.mobile ? 1500 : 2500; }
+
+  _scout(route, distance) {
+    if (this.scoutD == null || this.scoutD < distance + 150) { this.scoutD = distance + 150; this.scoutFrames = 0; }
+    if (this.scoutD >= Math.min(route.total, distance + this.scoutAhead())) return; // ya va bastante por delante
+    const d = this.scoutD;
+    const pos = sampleAt(route, d);
+    const n = sampleAt(route, Math.min(route.total, d + 8));
+    const hd = n.lat === pos.lat && n.lon === pos.lon ? (this.bikeHeading ?? 0)
+      : Math.atan2((n.lon - pos.lon) * Math.cos((pos.lat * Math.PI) / 180), n.lat - pos.lat);
+    const ground = pos.ele + this.heightOffset;
+    const target = Cesium.Cartesian3.fromDegrees(pos.lon, pos.lat, ground + 1.2);
+    const cam = this.viewer.camera;
+    const s = this.viewer.scene;
+    cam.lookAt(target, new Cesium.HeadingPitchRange(hd, Cesium.Math.toRadians(-9), 5.6));
+    s.render(this.viewer.clock.currentTime);
+    let pending;
+    if (this.mode === 'google') {
+      const st = this.tileset.statistics;
+      pending = st.numberOfPendingRequests + st.numberOfTilesProcessing;
+    } else {
+      pending = s.globe.tilesLoaded ? 0 : 1;
+    }
+    cam.lookAt(this.riderPos, this._lastHpr); // vuelve la cámara normal
+    this.scoutFrames++;
+    // Parada lista: sin peticiones pendientes (tras unas pasadas) o se agota el tiempo
+    if ((pending === 0 && this.scoutFrames >= 4) || this.scoutFrames > 120) {
+      this.scoutD += 120;
+      this.scoutFrames = 0;
+    }
+  }
+
+  // Memoria para guardar teselas ya cargadas (más en ordenador que en tablet o móvil)
+  static isMobile() {
+    return /iPad|iPhone|Android|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
+  }
+
+  static cacheBytes() {
+    const mobile = Scene3D.isMobile();
+    return (mobile ? 640 : 1536) * 1024 * 1024;
+  }
+
+  _loaded() {
+    if (this.mode === 'google') return !!this.tileset?.tilesLoaded;
+    return !!this.viewer?.scene.globe.tilesLoaded;
+  }
+
+  // Precarga: recorre (oculto tras la pantalla de carga) el principio de la ruta con la cámara a ras
+  // de suelo, esperando en cada parada a que el terreno esté cargado. onProgress(0..1, texto).
+  // Devuelve una función para cancelar (botón «Saltar»).
+  preload(route, startDist, km, onProgress) {
+    let cancelled = false;
+    const done = new Promise((resolve) => {
+      const stopEvery = 150;
+      const endDist = Math.min(route.total, startDist + km * 1000);
+      const stops = [];
+      for (let d = startDist; d <= endDist; d += stopEvery) stops.push(d);
+      const firstW = 0.35; // la primera parada (con la vista general) pesa más
+      let i = 0, t0 = performance.now(), last = t0, stable = 0;
+      const step = (now) => {
+        if (cancelled) { this.heading = this.bikeHeading = this.camHeading = null; this.resetScout(startDist); return resolve(false); }
+        const dt = Math.min(0.25, (now - last) / 1000);
+        last = now;
+        const d = stops[i];
+        const pos = sampleAt(route, d);
+        const ahead = sampleAt(route, Math.min(route.total, d + 40));
+        const near = sampleAt(route, Math.min(route.total, d + 6));
+        this.update(pos, ahead.lat === pos.lat && ahead.lon === pos.lon ? sampleAt(route, d - 40) : ahead, { dt, speed: 0, cadence: 0 }, near);
+        this.viewer.render();
+        // Lista la parada cuando la cámara está ya abajo, hay suelo fiable y no quedan teselas pendientes
+        const down = this.effRange != null && Math.abs(this.effRange - this.camRange) < 1;
+        const ground = this.mode !== 'google' || (this.heightOffset !== null && this.sinceValid === 0);
+        const riderOk = i < stops.length - 1 || !!this.riderObj?.model;
+        stable = down && ground && riderOk && this._loaded() ? stable + 1 : 0;
+        const waited = (now - t0) / 1000;
+        const limit = i === 0 ? 60 : 10;
+        const frac = Math.min(0.95, waited / limit) * (stable > 0 ? 1 : 0.9);
+        const base = i === 0 ? 0 : firstW + ((1 - firstW) * (i - 1)) / Math.max(1, stops.length - 1);
+        const span = i === 0 ? firstW : (1 - firstW) / Math.max(1, stops.length - 1);
+        onProgress(base + span * frac, i === 0 ? 'Cargando la zona de salida…' : `Cargando el recorrido: km ${(d / 1000).toFixed(1)} de ${(endDist / 1000).toFixed(1)}`);
+        if (stable >= 8 || waited > limit) {
+          i++; t0 = now; stable = 0;
+          if (i >= stops.length) { onProgress(1, 'Listo'); this.heading = this.bikeHeading = this.camHeading = null; this.resetScout(endDist); return resolve(true); }
+        }
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+    return { done, cancel: () => { cancelled = true; } };
+  }
 
   flyOverview(route) {
     const rect = Cesium.Rectangle.fromDegrees(

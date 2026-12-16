@@ -158,3 +158,15 @@ input, select {
   .controls { left: 6px; right: 6px; transform: none; overflow-x: auto; }
   .sim input { width: 90px; }
 }
+
+/* Pantalla de precarga */
+.modal.preload { background: rgba(5, 8, 14, 0.92); z-index: 40; }
+.pl-card { max-width: 460px; width: 100%; }
+.pl-track { height: 14px; border-radius: 8px; background: #1b2130; overflow: hidden; margin: 14px 0 8px; border: 1px solid #2a3245; }
+.pl-bar { height: 100%; width: 0; background: linear-gradient(90deg, #ff7a1a, #ffb25a); transition: width 0.25s linear; }
+.pl-row { display: flex; justify-content: space-between; align-items: center; }
+.pl-row b { font-size: 20px; }
+.link-btn { background: none; border: none; color: var(--muted); text-decoration: underline; padding: 4px 8px; }
+.terrain-ahead { margin-top: 8px; font-size: 12px; padding: 5px 10px; border-radius: 10px; background: rgba(10, 14, 22, 0.6); color: #cfd6e4; pointer-events: none; }
+.terrain-ahead.ok::before { content: '● '; color: #4cc26b; }
+.terrain-ahead.busy::before { content: '● '; color: #f2c230; }

@@ -1,6 +1,6 @@
 // Ciclista 3D: carga el modelo (carretera o montaña) y anima pedaleo, piernas y ruedas.
 /* global Cesium */
-import { RIDER_PARAMS } from './rider-params.js?v=11';
+import { RIDER_PARAMS } from './rider-params.js?v=15';
 
 const NODES = ['wheel_front', 'wheel_rear', 'crank', 'pedal_R', 'pedal_L',
   'thigh_R', 'shin_R', 'foot_R', 'thigh_L', 'shin_L', 'foot_L'];
@@ -23,21 +23,29 @@ export class Rider {
     this.kind = kind;
     this.p = RIDER_PARAMS[kind];
     let model;
-    for (let attempt = 1; ; attempt++) {
-      try {
-        model = await Cesium.Model.fromGltfAsync({
-          url: `models/ciclista_${kind}.glb?v=10`,
-          modelMatrix: Cesium.Matrix4.IDENTITY.clone(),
-          shadows: Cesium.ShadowMode.DISABLED,
-          backFaceCulling: true,
-        });
-        break;
-      } catch (e) {
-        if (attempt >= 3) throw e;
-        await new Promise((r) => setTimeout(r, 1000 * attempt));
+    this.busy = true;
+    try {
+      for (let attempt = 1; ; attempt++) {
+        try {
+          model = await Promise.race([
+            Cesium.Model.fromGltfAsync({
+              url: `models/ciclista_${kind}.glb?v=10`,
+              modelMatrix: Cesium.Matrix4.IDENTITY.clone(),
+              shadows: Cesium.ShadowMode.DISABLED,
+              backFaceCulling: true,
+            }),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('tiempo agotado')), 20000)),
+          ]);
+          break;
+        } catch (e) {
+          if (attempt >= 3) throw e;
+          await new Promise((r) => setTimeout(r, 1000 * attempt));
+        }
       }
+    } finally {
+      this.busy = false;
     }
-    if (this.kind !== kind) return; // se cambió mientras cargaba
+    if (this.kind !== kind || this.model) { model.destroy?.(); return; } // cambió o ya hay otro cargado
     // Menos reflejo del cielo: si no, los colores oscuros (culotte, cuadro) se ven grisáceos
     model.imageBasedLighting.imageBasedLightingFactor = new Cesium.Cartesian2(1.0, 0.1);
     this.viewer.scene.primitives.add(model);

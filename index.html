@@ -7,7 +7,7 @@
   <title>Rodillo 3D</title>
   <script src="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Cesium.js"></script>
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
-  <link href="css/style.css?v=11" rel="stylesheet" />
+  <link href="css/style.css?v=15" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -64,6 +64,16 @@
   </section>
 
   <!-- HUD -->
+  <section id="preload" class="modal preload" hidden>
+    <div class="card pl-card">
+      <h2>Preparando el recorrido</h2>
+      <p id="pl-text" class="muted">Cargando la zona de salida…</p>
+      <div class="pl-track"><div id="pl-bar" class="pl-bar"></div></div>
+      <div class="pl-row"><b id="pl-pct">0 %</b><button id="pl-skip" class="link-btn">Saltar</button></div>
+      <p class="small muted">Se carga el terreno 3D de la salida y de los primeros 2 km. El resto se va cargando por delante mientras avanzas.</p>
+    </div>
+  </section>
+
   <section id="hud" hidden>
     <div class="panel left">
       <div class="box">
@@ -74,6 +84,7 @@
         <button id="dev-trainer" class="dev" title="Rodillo">🚲</button>
         <button id="dev-hr" class="dev" title="Pulso">❤</button>
       </div>
+      <div id="terrain-ahead" class="terrain-ahead" hidden></div>
     </div>
 
     <div class="panel center box">
@@ -180,6 +191,6 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=11"></script>
+  <script type="module" src="js/app.js?v=15"></script>
 </body>
 </html>

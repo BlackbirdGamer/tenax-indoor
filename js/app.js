@@ -1,13 +1,13 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=11';
-import { BikePhysics } from './physics.js?v=11';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=11';
-import { SessionStats, fmtTime } from './metrics.js?v=11';
-import { Scene3D } from './scene.js?v=11';
-import { Hud, toast } from './hud.js?v=11';
-import { buildTcx, download } from './tcx.js?v=11';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=15';
+import { BikePhysics } from './physics.js?v=15';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=15';
+import { SessionStats, fmtTime } from './metrics.js?v=15';
+import { Scene3D } from './scene.js?v=15';
+import { Hud, toast } from './hud.js?v=15';
+import { buildTcx, download } from './tcx.js?v=15';
 
-const APP_VERSION = 'v0.3.1';
+const APP_VERSION = 'v0.4.0';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025 (101 km)' },
@@ -193,6 +193,7 @@ function bikeKind() {
   const txt = `${route?.type || ''} ${route?.name || ''}`;
   return /mountain|mtb|btt|monta|trail|enduro|xc\b|gravel|sender/i.test(txt) ? 'montana' : 'carretera';
 }
+const PRELOAD_KM = 2; // km del principio de la ruta que se cargan antes de empezar
 let rideCam = 'rider';
 const CAM_LABEL = { rider: 'Personaje', chase: 'Detrás alto', drone: 'Pájaro' };
 function setRideCam(c) { rideCam = c; scene.setCameraMode(c); $('btn-cam').textContent = '🎥 ' + CAM_LABEL[c]; }
@@ -224,6 +225,19 @@ async function startSession(m) {
   if (mode === 'viewer') scene.setCameraMode($('vw-cam').value); else setRideCam(rideCam);
   hud.setRoute(route);
   distance = 0; physics.v = 0; stats.reset();
+  // Pantalla de precarga: el terreno de la salida y los primeros km se cargan antes de empezar
+  $('preload').hidden = false;
+  $('pl-bar').style.width = '0%';
+  $('pl-pct').textContent = '0 %';
+  const pre = scene.preload(route, 0, PRELOAD_KM, (p, txt) => {
+    const pct = Math.floor(p * 100);
+    $('pl-bar').style.width = pct + '%';
+    $('pl-pct').textContent = pct + ' %';
+    $('pl-text').textContent = txt;
+  });
+  $('pl-skip').onclick = () => pre.cancel();
+  await pre.done;
+  $('preload').hidden = true;
   running = true; paused = false; finished = false;
   startTime = Date.now();
   $('btn-pause').textContent = 'Pausa';
@@ -245,7 +259,7 @@ function frame(now) {
   if (!running) return;
   const dt = Math.min(0.25, (now - lastFrame) / 1000);
   lastFrame = now;
-  if (mode === 'viewer') { viewerFrame(now, dt); requestAnimationFrame(frame); return; }
+  if (mode === 'viewer') { viewerFrame(now, dt); scene.render(route, distance, !viewer.playing || viewer.speed <= 60); showAhead(now); requestAnimationFrame(frame); return; }
 
   const usingTrainer = trainer.connected;
   const power = usingTrainer ? (now - live.tPower < 3000 ? live.power : 0) : simWatts;
@@ -288,7 +302,23 @@ function frame(now) {
     });
     lastHud = now;
   }
+  scene.render(route, distance);
+  showAhead(now);
   requestAnimationFrame(frame);
+}
+
+// Indicador: hasta dónde está preparado el terreno 3D por delante
+let lastAhead = 0;
+function showAhead(now) {
+  if (now - lastAhead < 1000) return;
+  lastAhead = now;
+  const el = $('terrain-ahead');
+  if (!el || scene.scoutD == null || scene.mode === 'flat') { if (el) el.hidden = true; return; }
+  const ready = Math.min(route.total, scene.scoutD);
+  const lead = ready - distance;
+  el.hidden = false;
+  el.textContent = ready >= route.total ? '3D preparado hasta la meta' : `3D preparado hasta el km ${(ready / 1000).toFixed(1)}`;
+  el.className = 'terrain-ahead ' + (lead > 600 || ready >= route.total ? 'ok' : 'busy');
 }
 
 // ---------- Visor de terreno (sin pedalear) ----------
