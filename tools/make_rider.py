@@ -21,12 +21,15 @@ def srgb(r, g, b):
 MATERIALS = {
     'jersey':   dict(color=srgb(255, 96, 10), rough=0.8, metal=0.0),
     'jersey2':  dict(color=srgb(245, 245, 245), rough=0.6, metal=0.0),
+    'jersey3':  dict(color=srgb(22, 30, 48), rough=0.8, metal=0.0),
+    'redlight': dict(color=srgb(255, 30, 30), rough=0.3, metal=0.0, emit=[1.0, 0.05, 0.05]),
+    'frame_acc': dict(color=srgb(255, 96, 10), rough=0.4, metal=0.05),
     'shorts':   dict(color=srgb(12, 12, 15), rough=0.85, metal=0.0),
-    'skin':     dict(color=srgb(205, 150, 118), rough=0.8, metal=0.0),
+    'skin':     dict(color=srgb(226, 176, 146), rough=0.75, metal=0.0, emit=[0.06, 0.04, 0.03]),
     'helmet':   dict(color=srgb(240, 240, 240), rough=0.5, metal=0.0),
     'helmet2':  dict(color=srgb(255, 106, 20), rough=0.35, metal=0.0),
     'glasses':  dict(color=srgb(20, 24, 36), rough=0.12, metal=0.85, double=True),
-    'shoes':    dict(color=srgb(240, 240, 240), rough=0.4, metal=0.0),
+    'shoes':    dict(color=srgb(28, 28, 32), rough=0.45, metal=0.0),
     'black':    dict(color=srgb(15, 15, 15), rough=0.8, metal=0.0),
     'socks':    dict(color=srgb(250, 250, 250), rough=0.8, metal=0.0),
     'tyre':     dict(color=srgb(22, 22, 22), rough=0.9, metal=0.0),
@@ -34,7 +37,7 @@ MATERIALS = {
     'rim_mtb':  dict(color=srgb(60, 60, 64), rough=0.35, metal=0.7),
     'metal':    dict(color=srgb(170, 170, 175), rough=0.3, metal=0.9),
     'darkmetal': dict(color=srgb(60, 60, 65), rough=0.35, metal=0.8),
-    'frame_road': dict(color=srgb(190, 15, 25), rough=0.45, metal=0.05),
+    'frame_road': dict(color=srgb(238, 238, 240), rough=0.35, metal=0.05, emit=[0.22, 0.22, 0.23]),
     'frame_mtb':  dict(color=srgb(10, 110, 95), rough=0.45, metal=0.05),
     'fork_mtb':   dict(color=srgb(25, 25, 25), rough=0.6, metal=0.1),
     'stanchion':  dict(color=srgb(200, 160, 60), rough=0.2, metal=0.8),
@@ -203,13 +206,13 @@ KINDS = {
     'carretera': dict(
         wheelR=0.340, tyre=0.014, axleR=(0.340, -0.410), axleF=(0.340, 0.600), bb=0.270,
         saddle=(0.975, -0.200), seatCluster=(0.80, -0.157), headTop=(0.82, 0.445), headBot=(0.655, 0.490),
-        hip=(1.035, -0.150), pelvis=(1.060, -0.120), chest=(1.395, 0.235), head=(1.565, 0.360),
-        shoulderX=0.180, hands=(0.200, 0.915, 0.585), frame='frame_road', rim='rim_road',
+        hip=(1.035, -0.150), pelvis=(1.060, -0.120), chest=(1.335, 0.290), head=(1.495, 0.445),
+        shoulderX=0.190, hands=(0.200, 0.915, 0.585), frame='frame_road', rim='rim_road',
     ),
     'montana': dict(
         wheelR=0.370, tyre=0.030, axleR=(0.370, -0.440), axleF=(0.370, 0.720), bb=0.330,
         saddle=(1.020, -0.210), seatCluster=(0.84, -0.170), headTop=(0.90, 0.470), headBot=(0.75, 0.530),
-        hip=(1.075, -0.160), pelvis=(1.095, -0.130), chest=(1.470, 0.170), head=(1.645, 0.285),
+        hip=(1.075, -0.160), pelvis=(1.095, -0.130), chest=(1.440, 0.215), head=(1.610, 0.335),
         shoulderX=0.180, hands=(0.300, 1.020, 0.500), frame='frame_mtb', rim='rim_mtb',
     ),
 }
@@ -277,6 +280,12 @@ def build(kind):
             for a, b in zip(pts[:-1], pts[1:]):
                 tube(bike, 'black', a, b, 0.0125)
             ellipsoid(bike, 'black', [x, ty + 0.035, tz + 0.06], (0.018, 0.028, 0.045))
+    lp = ST + (S - ST) * 0.35 - [0, 0, 0.03]
+    box(bike, 'black', lp, (0.03, 0.05, 0.02))
+    box(bike, 'redlight', lp - [0, 0, 0.011], (0.022, 0.04, 0.004))
+    if not mtb:
+        tube(bike, 'frame_acc', BB + (HB - BB) * 0.55, BB + (HB - BB) * 0.8, tr * 1.38, caps=False)
+        tube(bike, 'frame_acc', ST + (HT - ST) * 0.1, ST + (HT - ST) * 0.25, tr * 1.0, caps=False)
     # transmisión: plato, cadena y piñones
     disk(bike, 'darkmetal', BB + [-0.055, 0, 0], 0.095 if mtb else 0.105, 0.006)
     disk(bike, 'darkmetal', AR + [-0.05, 0, 0], 0.06, 0.03)
@@ -308,14 +317,15 @@ def build(kind):
         if mtb:
             torus(w, k['rim'], [0, 0, 0], rimR, 0.012, 0.014, tseg=8)
         else:
-            torus(w, k['rim'], [0, 0, 0], rimR - 0.012, 0.024, 0.010, tseg=8)
+            torus(w, k['rim'], [0, 0, 0], rimR - 0.028, 0.040, 0.011, tseg=10)
         tube(w, 'darkmetal', [-0.05, 0, 0], [0.05, 0, 0], 0.02)
         n_sp = 28 if mtb else 20
         for i in range(n_sp):
             th = 2 * math.pi * (i + 0.5 * (i % 2)) / n_sp
             side = 0.03 if i % 2 else -0.03
             a = np.array([side, 0.022 * math.cos(th), 0.022 * math.sin(th)])
-            b = np.array([0.0, (rimR - 0.02) * math.cos(th), (rimR - 0.02) * math.sin(th)])
+            rr_ = rimR - (0.02 if mtb else 0.06)
+            b = np.array([0.0, rr_ * math.cos(th), rr_ * math.sin(th)])
             tube(w, 'metal', a, b, 0.0013, seg=5, caps=False)
         if mtb and name == 'wheel_front':
             disk(w, 'metal', [0.06, 0, 0], 0.09, 0.003)
@@ -339,8 +349,17 @@ def build(kind):
     PEL, CH, HD = P(k['pelvis']), P(k['chest']), P(k['head'])
     ellipsoid(body, 'shorts', PEL, (0.155, 0.10, 0.12), axis=CH - PEL)
     spine = CH - PEL
-    tube(body, 'jersey', PEL + spine * 0.08, CH, [(0, 0.115), (0.45, 0.13), (0.85, 0.125), (1.0, 0.11)], sx=1.42, caps=False)
-    ellipsoid(body, 'jersey', CH, (0.165, 0.10, 0.09), axis=spine)
+    prof = lambda t: 0.112 + 0.022 * min(1.0, t / 0.8) - (0.02 * (t - 0.85) / 0.15 if t > 0.85 else 0)
+    def seg(mat, t0, t1, grow=0.0):
+        tube(body, mat, PEL + spine * t0, PEL + spine * t1,
+             [(u, prof(t0 + (t1 - t0) * u) + grow) for u in (0, 0.5, 1)], sx=1.45 + 0.1 * t1, caps=False)
+    seg('jersey3', 0.08, 0.46)
+    seg('jersey2', 0.44, 0.52, 0.004)
+    seg('jersey', 0.50, 1.0)
+    ellipsoid(body, 'jersey', CH, (0.18, 0.10, 0.09), axis=spine)
+    # bolsillos traseros
+    for sx in (-0.075, 0, 0.075):
+        box(body, 'jersey3', PEL + spine * 0.3 + [sx, 0.07, -0.13], (0.065, 0.07, 0.02))
     # franjas blancas laterales del maillot
     neck0, neck1 = CH + [0, 0.035, 0.03], HD + [0, -0.085, -0.04]
     tube(body, 'skin', neck0, neck1, 0.045)
@@ -349,7 +368,7 @@ def build(kind):
     ellipsoid(body, 'skin', HD + [0, -0.075, 0.035], (0.05, 0.045, 0.05), axis=[0, 0, 1])  # mandíbula
     ellipsoid(body, 'skin', HD + [0, -0.01, 0.092], (0.013, 0.02, 0.018), axis=[0, 0, 1])  # nariz
     # casco
-    head_shell(body, 'helmet', HD + [0, 0.0, -0.012], (0.098, 0.118, 0.132), lat=(6, 90), lon=(-180, 180))
+    head_shell(body, 'helmet', HD + [0, 0.0, -0.022], (0.098, 0.118, 0.145), lat=(6, 90), lon=(-180, 180))
     head_shell(body, 'helmet2', HD + [0, 0.0, -0.012], (0.1, 0.12, 0.134), lat=(6, 16), lon=(-180, 180))
     for sx in (-1, 1):  # ventilaciones (franjas oscuras)
         head_shell(body, 'black', HD + [sx * 0.03, 0.0, -0.012], (0.072, 0.12, 0.135), lat=(40, 62), lon=(-25, 25))
@@ -442,7 +461,8 @@ def write_glb(path, nodes):
     for m in mats:
         d = MATERIALS[m]
         materials.append(dict(name=m, doubleSided=bool(d.get('double')), pbrMetallicRoughness=dict(
-            baseColorFactor=d['color'], metallicFactor=d['metal'], roughnessFactor=d['rough'])))
+            baseColorFactor=d['color'], metallicFactor=d['metal'], roughnessFactor=d['rough']),
+            **({'emissiveFactor': d['emit']} if d.get('emit') else {})))
     gltf = dict(asset=dict(version='2.0', generator='Rodillo 3D make_rider.py'),
                 scene=0, scenes=[dict(nodes=list(range(len(gnodes))))], nodes=gnodes, meshes=meshes,
                 materials=materials, accessors=accessors, bufferViews=views,

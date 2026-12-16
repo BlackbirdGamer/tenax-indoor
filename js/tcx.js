@@ -1,6 +1,6 @@
 // Exporta la sesión en TCX (Strava y Garmin Connect lo aceptan, con potencia y cadencia).
 
-export function buildTcx(samples, { name = 'Rodillo 3D', startTime }) {
+export function buildTcx(samples, { name = 'TENAX Indoor', startTime }) {
   const start = new Date(startTime ?? samples[0]?.t ?? Date.now());
   const last = samples[samples.length - 1];
   const total = last ? (last.t - start.getTime()) / 1000 : 0;

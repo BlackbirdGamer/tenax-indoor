@@ -32,6 +32,8 @@ export class SessionStats {
     this.roll30 = [];
     this.np4Sum = 0; this.np4N = 0;
     this.last3 = [];
+    this.cum = [0]; // potencia acumulada por segundo, para las mejores marcas
+    this.best = { 5: 0, 60: 0, 300: 0, 1200: 0, 3600: 0 };
   }
 
   // dt en s, v en m/s
@@ -59,6 +61,12 @@ export class SessionStats {
       }
       this.last3.push(p1);
       if (this.last3.length > 3) this.last3.shift();
+      const c = this.cum;
+      c.push(c[c.length - 1] + p1);
+      const n = c.length - 1;
+      for (const w of [5, 60, 300, 1200, 3600]) {
+        if (n >= w) this.best[w] = Math.max(this.best[w], (c[n] - c[n - w]) / w);
+      }
       this.sec.push({ ...sample, power: Math.round(p1), t: Date.now() });
       a.t = 0; a.p = 0; a.n = 0;
     }

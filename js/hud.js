@@ -1,6 +1,6 @@
 // HUD: valores en pantalla, minimapa, perfil de los próximos 2 km y perfil completo.
-import { gradeColor } from './gpx.js?v=15';
-import { powerZone, fmtTime } from './metrics.js?v=15';
+import { gradeColor } from './gpx.js?v=16';
+import { powerZone, fmtTime } from './metrics.js?v=16';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (x, d = 0) => (Number.isFinite(x) ? x.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–');
@@ -33,31 +33,36 @@ export class Hud {
   update(st) {
     const { stats, power, cadence, hr, v, grade, ftp, riderKg, distance } = st;
     const zone = powerZone(power, ftp);
+    const [zn, ...zrest] = zone.name.split(' ');
     $('v-power').textContent = fmt(power);
     $('v-wkg').textContent = fmt(power / riderKg, 1) + ' W/kg';
-    $('v-zone').textContent = zone.name;
-    $('v-zone').style.background = zone.color;
-    const gauge = $('power-arc');
-    const frac = Math.min(1, power / (ftp * 1.6));
-    gauge.style.strokeDashoffset = String(251 * (1 - frac));
-    gauge.style.stroke = zone.color;
+    $('v-zone').textContent = zn;
+    $('v-zone-name').textContent = zrest.join(' ');
+    $('zone-box').style.background = zone.color;
+    const bar = $('v-pbar');
+    bar.style.width = `${Math.min(100, (power / (ftp * 1.5)) * 100)}%`;
+    bar.style.background = zone.color;
 
     $('v-speed').textContent = fmt(v * 3.6, 1);
-    $('v-dist').textContent = fmt(distance / 1000, 2);
+    $('v-dist').textContent = fmt(distance / 1000, 1);
     $('v-ascent').textContent = fmt(stats.ascent);
     $('v-time').textContent = fmtTime(stats.elapsed);
-    $('v-left').textContent = fmt(Math.max(0, (this.route.total - distance) / 1000), 1);
-    $('v-avgp').textContent = fmt(stats.avgPower);
-    $('v-avgs').textContent = fmt(stats.avgSpeed * 3.6, 1);
-    $('v-avgc').textContent = fmt(stats.avgCadence);
-    $('v-np').textContent = fmt(stats.np);
+    $('v-progress').style.width = `${Math.min(100, (distance / this.route.total) * 100)}%`;
     $('v-p3').textContent = fmt(stats.power3s);
-    $('v-if').textContent = fmt(stats.intensity(ftp), 2);
-    $('v-tss').textContent = fmt(stats.tss(ftp));
-
     $('v-hr').textContent = hr > 0 ? fmt(hr) : '–';
     $('v-cad').textContent = cadence > 0 ? fmt(cadence) : '–';
+    $('v-avgp').textContent = fmt(stats.avgPower);
     $('v-kcal').textContent = fmt(stats.kcal);
+
+    for (const w of [5, 60, 300, 1200, 3600]) {
+      $('v-b' + w).textContent = stats.best[w] > 0 ? fmt(stats.best[w]) : '–';
+    }
+    $('v-wkgavg').textContent = fmt(stats.avgPower / riderKg, 2);
+    $('v-np').textContent = fmt(stats.np);
+    $('v-if').textContent = fmt(stats.intensity(ftp), 2);
+    $('v-tss').textContent = fmt(stats.tss(ftp));
+    $('v-avgs').textContent = fmt(stats.avgSpeed * 3.6, 1);
+    $('v-left').textContent = fmt(Math.max(0, (this.route.total - distance) / 1000), 1);
     this.updateTrack(distance, grade);
   }
 

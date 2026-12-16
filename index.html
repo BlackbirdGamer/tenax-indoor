@@ -4,68 +4,179 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>Rodillo 3D</title>
+  <meta name="theme-color" content="#4B5320" />
+  <title>TENAX Indoor</title>
+  <meta name="apple-mobile-web-app-title" content="TENAX Indoor" />
+  <meta name="application-name" content="TENAX Indoor" />
   <script src="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Cesium.js"></script>
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
-  <link href="css/style.css?v=15" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="css/style.css?v=16" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
 
-  <!-- Pantalla de inicio -->
-  <section id="setup" class="modal">
-    <div class="card">
-      <h1>Rodillo 3D</h1>
-      <p class="sub">Pedalea rutas reales sobre el terreno real. <span id="app-version" class="small muted"></span></p>
-
-      <h2>1. Ruta</h2>
-      <select id="route-select"></select>
-      <input id="gpx-file" type="file" accept=".gpx,application/gpx+xml" hidden />
-      <p id="route-status" class="muted">Cargando…</p>
-
-      <h2>2. Dispositivos</h2>
-      <div class="row">
-        <button id="btn-trainer">Conectar rodillo</button>
-        <span id="st-trainer" class="status"></span>
-      </div>
-      <div class="row">
-        <button id="btn-hr">Conectar pulso / reloj</button>
-        <span id="st-hr" class="status"></span>
-      </div>
-      <p id="ble-note" class="warn" hidden>
-        Este navegador no permite Bluetooth (Brave y Firefox lo tienen desactivado). En PC y Android usa Chrome o Edge. En iPad e iPhone usa la app gratuita
-        <b>Bluefy</b>. Sin dispositivos puedes probar en modo simulación.
-      </p>
-      <p class="muted small">Reloj Garmin: en el reloj, mantén MENU en el widget de frecuencia cardiaca › Opciones › Emitir frecuencia cardiaca, y luego pulsa «Conectar pulso». El reloj tiene que estar cerca del dispositivo.</p>
-      <p><a href="#" id="trainer-all" class="small" hidden>¿No aparece el rodillo? Buscar todos los dispositivos Bluetooth</a></p>
-      <p><a href="#" id="hr-all" class="small" hidden>¿No aparece tu reloj? Buscar todos los dispositivos Bluetooth</a></p>
-      <details class="log">
-        <summary>Registro Bluetooth</summary>
-        <pre id="ble-log"></pre>
-        <a href="#" id="btn-copy-log" class="small">Copiar registro</a>
-      </details>
-
-      <details>
-        <summary>3. Ajustes</summary>
-        <div class="grid">
-          <label>Tu peso (kg)<input id="set-riderKg" type="number" min="30" max="200" /></label>
-          <label>Peso de la bici (kg)<input id="set-bikeKg" type="number" min="5" max="30" /></label>
-          <label>FTP (W)<input id="set-ftp" type="number" min="50" max="600" /></label>
-          <label>Dificultad del rodillo (%)<input id="set-difficulty" type="number" min="0" max="100" /></label>
-          <label>Bici<select id="set-bikeType"><option value="auto">Automática según la ruta</option><option value="carretera">Carretera</option><option value="montana">Montaña</option></select></label>
-          <label class="wide">Token de Cesium ion (3D fotorrealista de Google, gratis y válido en España)<input id="set-ionToken" type="password" placeholder="eyJ…" autocomplete="off" /></label>
-          <label class="wide">Clave de Google Maps Platform (opcional; no sirve con facturación en Europa)<input id="set-googleKey" type="password" placeholder="AIza…" autocomplete="off" /></label>
+  <!-- Pantalla principal -->
+  <section id="setup" class="app">
+    <header class="ahead">
+      <div class="wrap">
+        <div class="brand">
+          <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="url(#lg)"/><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#66722e"/><stop offset="1" stop-color="#3f4619"/></linearGradient></defs><circle cx="14" cy="31" r="7" fill="none" stroke="#fff" stroke-width="2.6"/><circle cx="34" cy="31" r="7" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M14 31l6-11h10l4 11M20 20l5 11h9M28 15h5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div><h1 class="app-name">TENAX <span>Indoor</span></h1><p>Pedalea rutas reales sobre el terreno real</p></div>
         </div>
-      </details>
+        <span id="app-version" class="ver"></span>
+      </div>
+    </header>
 
-      <button id="btn-start" class="primary" disabled>Empezar a pedalear</button>
-      <button id="btn-viewer" class="secondary-wide">Ver el terreno del recorrido (sin pedalear)</button>
-    </div>
+    <main class="wrap">
+      <!-- Inicio -->
+      <div id="pg-home" class="page">
+        <p class="hello">Hola, <b id="hello-name">ciclista</b></p>
+        <button class="hero" data-go="workouts">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M3 20V10m6 10V4m6 16v-8m6 8V7" /></svg></span>
+          <span class="tx"><b>Entrenamientos estructurados</b><small>Series y bloques por zonas de potencia</small></span>
+          <span class="soon">Próximamente</span>
+        </button>
+        <div class="tiles">
+          <button class="tile" data-go="route">
+            <span class="ico"><svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 1 0 0-.01M18 5a2 2 0 1 0 0-.01M6 17V9a4 4 0 0 1 8 0v6a4 4 0 0 0 4 4M18 7v2" /></svg></span>
+            <span class="tx"><b>Entrenar en ruta</b><small>Rutas de la app o tus propios GPX</small></span>
+          </button>
+          <button class="tile" data-go="profile">
+            <span class="ico"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" /></svg></span>
+            <span class="tx"><b>Datos personales</b><small>Peso, altura, FTP y tus marcas</small></span>
+          </button>
+          <button class="tile" data-go="config">
+            <span class="ico"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></span>
+            <span class="tx"><b>Configuración</b><small>Terreno 3D, rodillo y copia de seguridad</small></span>
+          </button>
+        </div>
+
+        <div class="kpis" id="home-kpis"></div>
+
+        <div class="block">
+          <h2>Dispositivos</h2>
+          <div class="devrow">
+            <button id="btn-trainer" class="pill">Conectar rodillo</button><span id="st-trainer" class="status"></span>
+          </div>
+          <div class="devrow">
+            <button id="btn-hr" class="pill">Conectar pulso / reloj</button><span id="st-hr" class="status"></span>
+          </div>
+          <p id="ble-note" class="warn" hidden>
+            Este navegador no permite Bluetooth (Brave y Firefox lo tienen desactivado). En PC y Android usa Chrome o Edge. En iPad e iPhone usa la app gratuita
+            <b>Bluefy</b>. Sin dispositivos puedes probar en modo simulación.
+          </p>
+          <p class="mut small">Reloj Garmin: mantén MENU en el widget de frecuencia cardiaca › Opciones › Emitir frecuencia cardiaca, y pulsa «Conectar pulso». El reloj tiene que estar cerca.</p>
+          <p class="small"><a href="#" id="trainer-all" hidden>¿No aparece el rodillo? Buscar todos los dispositivos Bluetooth</a></p>
+          <p class="small"><a href="#" id="hr-all" hidden>¿No aparece tu reloj? Buscar todos los dispositivos Bluetooth</a></p>
+        </div>
+      </div>
+
+      <!-- Entrenamientos estructurados -->
+      <div id="pg-workouts" class="page" hidden>
+        <button class="back" data-go="home">‹ Inicio</button>
+        <h2 class="ptitle">Entrenamientos estructurados</h2>
+        <div class="empty">
+          <b>Muy pronto</b>
+          <p>Aquí podrás elegir sesiones por bloques (calentamiento, series, recuperación) con la potencia objetivo calculada sobre tu FTP.</p>
+        </div>
+      </div>
+
+      <!-- Entrenar en ruta -->
+      <div id="pg-route" class="page" hidden>
+        <button class="back" data-go="home">‹ Inicio</button>
+        <h2 class="ptitle">Entrenar en ruta</h2>
+        <div class="seg">
+          <button data-tab="app" aria-pressed="true">Rutas de la app</button>
+          <button data-tab="mine" aria-pressed="false">Mis rutas</button>
+        </div>
+        <div id="tab-app" class="rlist"></div>
+        <div id="tab-mine" hidden>
+          <div class="upload">
+            <h3>Añadir un track</h3>
+            <label class="filebtn">Elegir archivo GPX<input id="gpx-file" type="file" accept=".gpx,application/gpx+xml" hidden /></label>
+            <label class="fld">Nombre de la ruta<input id="up-name" type="text" maxlength="80" placeholder="Por ejemplo: Puerto de las Palomas" /></label>
+            <button id="up-save" class="go" disabled>Guardar en mis rutas</button>
+            <p id="up-status" class="mut small"></p>
+          </div>
+          <div id="mine-list" class="rlist"></div>
+        </div>
+
+        <div id="route-detail" class="rdetail" hidden>
+          <span class="tag">Ruta elegida</span>
+          <h3 id="rd-name"></h3>
+          <p id="route-status" class="mut">Elige una ruta</p>
+          <div class="rbtns">
+            <button id="btn-start" class="go big" disabled>Empezar a pedalear</button>
+            <button id="btn-viewer" class="ghost">Ver el terreno del recorrido</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Datos personales -->
+      <div id="pg-profile" class="page" hidden>
+        <button class="back" data-go="home">‹ Inicio</button>
+        <h2 class="ptitle">Datos personales</h2>
+        <p class="mut small">Se guardan solos en este dispositivo y se mantienen aunque actualices la app.</p>
+        <div class="form">
+          <label class="fld wide">Nombre que se verá en la app<input id="set-name" type="text" maxlength="40" placeholder="Tu nombre de ciclista" /></label>
+          <label class="fld">Peso (kg)<input id="set-riderKg" type="number" min="30" max="200" step="0.1" /></label>
+          <label class="fld">Altura (cm)<input id="set-heightCm" type="number" min="120" max="230" /></label>
+          <label class="fld">Año de nacimiento<input id="set-birthYear" type="number" min="1920" max="2020" /></label>
+          <label class="fld">FC máxima (ppm, opcional)<input id="set-hrMax" type="number" min="100" max="230" placeholder="Se estima sola" /></label>
+          <label class="fld">FTP (W)<input id="set-ftp" type="number" min="50" max="600" /></label>
+          <label class="fld">Peso de la bici (kg)<input id="set-bikeKg" type="number" min="5" max="30" step="0.1" /></label>
+          <label class="chk wide"><input id="set-autoFtp" type="checkbox" /> <span>Subir el FTP automáticamente cuando mis entrenamientos muestren que ha mejorado</span></label>
+        </div>
+        <h3 class="sub">Calculado con tus entrenamientos</h3>
+        <div class="kpis" id="prof-kpis"></div>
+        <h3 class="sub">Mejores potencias</h3>
+        <div class="kpis" id="prof-best"></div>
+        <h3 class="sub">Tus zonas de potencia</h3>
+        <div id="prof-zones" class="zones"></div>
+        <h3 class="sub">Últimas sesiones</h3>
+        <div id="prof-hist" class="hist"></div>
+      </div>
+
+      <!-- Configuración -->
+      <div id="pg-config" class="page" hidden>
+        <button class="back" data-go="home">‹ Inicio</button>
+        <h2 class="ptitle">Configuración</h2>
+        <div class="block">
+          <h3>Terreno 3D</h3>
+          <label class="fld">Token de Cesium ion (gratis, para el 3D fotorrealista)<input id="set-ionToken" type="password" placeholder="eyJ…" autocomplete="off" /></label>
+          <p class="mut small">Créalo gratis en <a href="https://ion.cesium.com/signup" target="_blank" rel="noopener">ion.cesium.com</a> › Access Tokens. Sin token se usa relieve con foto de satélite.</p>
+          <label class="fld">Clave de Google Maps Platform (opcional; no sirve con facturación en Europa)<input id="set-googleKey" type="password" placeholder="AIza…" autocomplete="off" /></label>
+        </div>
+        <div class="block">
+          <h3>Rodillo y bici</h3>
+          <div class="form">
+            <label class="fld">Dificultad del rodillo (%)<input id="set-difficulty" type="number" min="0" max="100" /></label>
+            <label class="fld">Bici en pantalla<select id="set-bikeType"><option value="auto">Automática según la ruta</option><option value="carretera">Carretera</option><option value="montana">Montaña</option></select></label>
+          </div>
+        </div>
+        <div class="block">
+          <h3>Copia de seguridad</h3>
+          <p class="mut small">Guarda en un archivo tus datos, ajustes, historial y rutas, para pasarlos a otro dispositivo o recuperarlos.</p>
+          <div class="rbtns">
+            <button id="bk-export" class="ghost">Descargar copia</button>
+            <label class="ghost filebtn">Restaurar copia<input id="bk-import" type="file" accept=".json,application/json" hidden /></label>
+          </div>
+        </div>
+        <details class="block log">
+          <summary>Registro Bluetooth</summary>
+          <pre id="ble-log"></pre>
+          <a href="#" id="btn-copy-log" class="small">Copiar registro</a>
+        </details>
+      </div>
+    </main>
   </section>
 
   <!-- HUD -->
   <section id="preload" class="modal preload" hidden>
     <div class="card pl-card">
+      <div class="pl-brand app-name">TENAX <span>Indoor</span></div>
       <h2>Preparando el recorrido</h2>
       <p id="pl-text" class="muted">Cargando la zona de salida…</p>
       <div class="pl-track"><div id="pl-bar" class="pl-bar"></div></div>
@@ -85,42 +196,51 @@
         <button id="dev-hr" class="dev" title="Pulso">❤</button>
       </div>
       <div id="terrain-ahead" class="terrain-ahead" hidden></div>
+      <div class="box stats">
+        <div class="label">Estadísticas</div>
+        <table>
+          <tr><td>5 segundos</td><td><b id="v-b5">–</b> W</td></tr>
+          <tr><td>1 minuto</td><td><b id="v-b60">–</b> W</td></tr>
+          <tr><td>5 minutos</td><td><b id="v-b300">–</b> W</td></tr>
+          <tr><td>20 minutos</td><td><b id="v-b1200">–</b> W</td></tr>
+          <tr><td>60 minutos</td><td><b id="v-b3600">–</b> W</td></tr>
+          <tr class="sep"><td>Media W/kg</td><td><b id="v-wkgavg">0</b></td></tr>
+          <tr><td>NP · IF</td><td><b id="v-np">0</b> · <b id="v-if">0</b></td></tr>
+          <tr><td>TSS</td><td><b id="v-tss">0</b></td></tr>
+          <tr><td>Vel. media</td><td><b id="v-avgs">0</b> km/h</td></tr>
+          <tr><td>Quedan</td><td><b id="v-left">0</b> km</td></tr>
+        </table>
+      </div>
     </div>
 
-    <div class="panel center box">
-      <div class="col side">
-        <div class="kv"><span>VELOCIDAD</span><b id="v-speed">0</b><i>km/h</i></div>
-        <div class="kv2"><div><span>DISTANCIA</span><b id="v-dist">0</b><i>km</i></div><div><span>ASCENSO</span><b id="v-ascent">0</b><i>m</i></div></div>
+    <div class="panel center hudtop box">
+      <div class="topbar">
+        <div class="tb"><b id="v-speed">0</b><i>km/h</i></div>
+        <div class="tb"><b id="v-dist">0</b><i>km</i></div>
+        <div class="tb"><b id="v-ascent">0</b><i>m ▲</i></div>
+        <div class="tb"><b id="v-time">0:00:00</b><i>tiempo</i></div>
       </div>
-      <div class="col gauge">
-        <svg viewBox="0 0 200 120" class="arc">
-          <path d="M20,110 A80,80 0 0 1 180,110" class="arc-bg" />
-          <path id="power-arc" d="M20,110 A80,80 0 0 1 180,110" class="arc-fg" />
-        </svg>
-        <div class="power"><b id="v-power">0</b><i>W</i></div>
-        <div id="v-wkg" class="wkg">0 W/kg</div>
-        <div id="v-zone" class="zone">Z1</div>
-      </div>
-      <div class="col side">
-        <div class="kv"><span>TIEMPO</span><b id="v-time">0:00:00</b></div>
-        <div class="kv2"><div><span>QUEDAN</span><b id="v-left">0</b><i>km</i></div><div><span>3 s</span><b id="v-p3">0</b><i>W</i></div></div>
-      </div>
-      <div class="foot">
-        <span>MEDIA <b id="v-avgp">0</b> W</span>
-        <span><b id="v-avgs">0</b> km/h</span>
-        <span><b id="v-avgc">0</b> rpm</span>
-        <span>NP <b id="v-np">0</b></span>
-        <span>IF <b id="v-if">0</b></span>
-        <span>TSS <b id="v-tss">0</b></span>
+      <div class="progress" title="Recorrido completado"><div id="v-progress"></div></div>
+      <div class="mainrow">
+        <div class="zonebox" id="zone-box">
+          <span>ZONA</span><b id="v-zone">Z1</b><i id="v-zone-name">Recuperación</i>
+          <em id="v-wkg">0 W/kg</em>
+        </div>
+        <div class="bigpower">
+          <div class="p3">3 s <b id="v-p3">0</b> W</div>
+          <div class="pw"><b id="v-power">0</b><i>W</i></div>
+          <div class="pbar"><div id="v-pbar"></div><span class="ftp-mark" title="FTP"></span></div>
+        </div>
+        <div class="sidevals">
+          <div><b id="v-cad">–</b><i>rpm</i></div>
+          <div class="hr"><b id="v-hr">–</b><i>ppm</i></div>
+          <div><b id="v-avgp">0</b><i>W med.</i></div>
+          <div><b id="v-kcal">0</b><i>kcal</i></div>
+        </div>
       </div>
     </div>
 
     <div class="panel right">
-      <div class="tiles">
-        <div class="tile"><span>❤ PPM</span><b id="v-hr">–</b></div>
-        <div class="tile"><span>RPM</span><b id="v-cad">–</b></div>
-        <div class="tile"><span>KCAL</span><b id="v-kcal">0</b></div>
-      </div>
       <div class="box" id="grade-tile"><span class="label">PENDIENTE</span><b class="grade"><span id="v-grade">0</span> %</b></div>
       <div class="box"><span class="label">LO QUE VIENE · 2 km</span><canvas id="lookahead"></canvas></div>
     </div>
@@ -191,6 +311,6 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=15"></script>
+  <script type="module" src="js/app.js?v=16"></script>
 </body>
 </html>

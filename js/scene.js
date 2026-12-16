@@ -1,7 +1,7 @@
 // Vista 3D con CesiumJS: Google Photorealistic 3D Tiles (si hay clave) o relieve + satélite.
 /* global Cesium */
-import { Rider } from './rider.js?v=15';
-import { sampleAt } from './gpx.js?v=15';
+import { Rider } from './rider.js?v=16';
+import { sampleAt } from './gpx.js?v=16';
 
 export class Scene3D {
   constructor(containerId) {

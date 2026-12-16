@@ -1,0 +1,90 @@
+// Datos guardados en el navegador: rutas propias (IndexedDB), historial y récords (localStorage).
+// Todo queda en este dispositivo y sobrevive a las actualizaciones de la app.
+
+const DB_NAME = 'rodillo3d';
+let dbp = null;
+function db() {
+  if (!dbp) {
+    dbp = new Promise((res, rej) => {
+      const r = indexedDB.open(DB_NAME, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('routes', { keyPath: 'id' });
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+  }
+  return dbp;
+}
+async function tx(mode, fn) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const t = d.transaction('routes', mode);
+    const out = fn(t.objectStore('routes'));
+    t.oncomplete = () => res(out?.result ?? out);
+    t.onerror = () => rej(t.error);
+  });
+}
+
+export const myRoutes = {
+  async list() {
+    const all = await tx('readonly', (s) => s.getAll());
+    return (all || []).map(({ text, ...meta }) => meta).sort((a, b) => b.added - a.added);
+  },
+  async get(id) { return tx('readonly', (s) => s.get(id)); },
+  async save(r) {
+    const rec = { id: r.id || `r${Date.now().toString(36)}`, added: Date.now(), ...r };
+    await tx('readwrite', (s) => s.put(rec));
+    return rec;
+  },
+  async remove(id) { await tx('readwrite', (s) => s.delete(id)); },
+};
+
+// ---------- historial y récords ----------
+const H_KEY = 'rodillo3d.history';
+const R_KEY = 'rodillo3d.records';
+export const WINDOWS = [5, 60, 300, 1200, 3600];
+
+export function history() { try { return JSON.parse(localStorage.getItem(H_KEY) || '[]'); } catch { return []; } }
+export function records() {
+  try { return { best: {}, hrMax: 0, ...JSON.parse(localStorage.getItem(R_KEY) || '{}') }; } catch { return { best: {}, hrMax: 0 }; }
+}
+
+// Guarda el resumen de una sesión y devuelve los récords nuevos que ha batido
+export function saveSession(s) {
+  const h = history();
+  h.unshift(s);
+  localStorage.setItem(H_KEY, JSON.stringify(h.slice(0, 300)));
+  const rec = records();
+  const beaten = [];
+  for (const w of WINDOWS) {
+    const v = Math.round(s.best?.[w] || 0);
+    if (v > (rec.best[w] || 0)) { rec.best[w] = v; beaten.push(w); }
+  }
+  if (s.hrMax > (rec.hrMax || 0)) rec.hrMax = s.hrMax;
+  localStorage.setItem(R_KEY, JSON.stringify(rec));
+  return beaten;
+}
+
+// FTP estimado: 95 % de la mejor potencia de 20 min, o la de 60 min si es mayor
+export function estimateFtp(best = records().best) {
+  return Math.round(Math.max(0.95 * (best[1200] || 0), best[3600] || 0));
+}
+
+// Copia de seguridad: ajustes, historial, récords y rutas propias
+export async function exportAll() {
+  const routes = await tx('readonly', (s) => s.getAll());
+  return {
+    app: 'rodillo3d', version: 1, date: new Date().toISOString(),
+    settings: JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}'),
+    history: history(), records: records(), routes,
+  };
+}
+export async function importAll(data) {
+  if (data?.app !== 'rodillo3d') throw new Error('El archivo no es una copia de TENAX Indoor');
+  if (data.settings) localStorage.setItem('rodillo3d.settings', JSON.stringify(data.settings));
+  if (data.history) localStorage.setItem(H_KEY, JSON.stringify(data.history));
+  if (data.records) localStorage.setItem(R_KEY, JSON.stringify(data.records));
+  for (const r of data.routes || []) await tx('readwrite', (s) => s.put(r));
+}
+
+// Pide al navegador que no borre estos datos aunque falte espacio
+export function persist() { try { navigator.storage?.persist?.(); } catch { /* nada */ } }

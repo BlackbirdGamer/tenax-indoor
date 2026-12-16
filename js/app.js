@@ -1,30 +1,52 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=15';
-import { BikePhysics } from './physics.js?v=15';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=15';
-import { SessionStats, fmtTime } from './metrics.js?v=15';
-import { Scene3D } from './scene.js?v=15';
-import { Hud, toast } from './hud.js?v=15';
-import { buildTcx, download } from './tcx.js?v=15';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=16';
+import { BikePhysics } from './physics.js?v=16';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=16';
+import { SessionStats, fmtTime, POWER_ZONES } from './metrics.js?v=16';
+import { myRoutes, history, records, saveSession, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=16';
+import { Scene3D } from './scene.js?v=16';
+import { Hud, toast } from './hud.js?v=16';
+import { buildTcx, download } from './tcx.js?v=16';
 
-const APP_VERSION = 'v0.4.0';
+const APP_VERSION = 'v0.5.0';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
-  { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025 (101 km)' },
-  { file: 'samples/alpe-dhuez.gpx', label: "Alpe d'Huez (15 km)" },
+  { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
+  { file: 'samples/alpe-dhuez.gpx', label: "Alpe d'Huez", meta: '15 km · Alpes franceses · puerto mítico de carretera' },
 ];
 
-// ---------- Ajustes ----------
-const DEFAULTS = { riderKg: 75, bikeKg: 9, ftp: 220, difficulty: 100, googleKey: '', ionToken: '', bikeType: 'auto' };
+// ---------- Ajustes y datos personales (se guardan en este navegador) ----------
+const DEFAULTS = {
+  riderKg: 75, bikeKg: 9, ftp: 220, difficulty: 100, googleKey: '', ionToken: '', bikeType: 'auto',
+  name: '', heightCm: '', birthYear: '', hrMax: '', autoFtp: true,
+};
 const settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}') };
-const SETTING_FIELDS = ['riderKg', 'bikeKg', 'ftp', 'difficulty', 'googleKey', 'ionToken', 'bikeType'];
-for (const k of SETTING_FIELDS) $('set-' + k).value = settings[k];
+const SETTING_FIELDS = Object.keys(DEFAULTS);
+function fillSettings() {
+  for (const k of SETTING_FIELDS) {
+    const el = $('set-' + k);
+    if (el.type === 'checkbox') el.checked = !!settings[k]; else el.value = settings[k];
+  }
+}
+fillSettings();
 function readSettings() {
   for (const k of SETTING_FIELDS) {
-    const v = $('set-' + k).value.trim();
+    const el = $('set-' + k);
+    if (el.type === 'checkbox') { settings[k] = el.checked; continue; }
+    const v = el.value.trim();
     settings[k] = typeof DEFAULTS[k] === 'number' ? Number(v) || DEFAULTS[k] : v;
   }
   localStorage.setItem('rodillo3d.settings', JSON.stringify(settings));
+}
+persist();
+let savedTimer = null;
+for (const k of SETTING_FIELDS) {
+  $('set-' + k).addEventListener('change', () => {
+    readSettings();
+    renderProfile();
+    clearTimeout(savedTimer);
+    savedTimer = setTimeout(() => toast('Guardado', 1200), 150);
+  });
 }
 
 // ---------- Estado ----------
@@ -45,35 +67,178 @@ let lastFrame = 0, lastHud = 0, lastGradeSent = 0;
 let startTime = null;
 let wakeLock = null;
 
-// ---------- Rutas ----------
-const sel = $('route-select');
-SAMPLES.forEach((s, i) => sel.add(new Option(s.label, String(i))));
-sel.add(new Option('Cargar mi GPX…', 'file'));
-sel.addEventListener('change', () => {
-  if (sel.value === 'file') $('gpx-file').click();
-  else loadSample(Number(sel.value));
-});
-$('gpx-file').addEventListener('change', async (e) => {
-  const f = e.target.files[0];
-  if (f) await loadText(await f.text(), f.name.replace(/\.gpx$/i, ''));
-});
+// ---------- Navegación de la pantalla principal ----------
+function go(page) {
+  for (const el of document.querySelectorAll('#setup .page')) el.hidden = el.id !== 'pg-' + page;
+  if (page === 'home') renderHome();
+  if (page === 'profile') renderProfile();
+  if (page === 'route') renderRoutes();
+  $('setup').scrollTop = 0;
+}
+for (const b of document.querySelectorAll('#setup [data-go]')) b.addEventListener('click', () => go(b.dataset.go));
 
-async function loadSample(i) {
-  setRouteStatus('Cargando ruta…');
-  const r = await fetch(SAMPLES[i].file);
-  await loadText(await r.text(), SAMPLES[i].label);
+const fmtN = (x, d = 0) => Number(x || 0).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
+const kpi = (label, value, unit = '', note = '') =>
+  `<div class="kpi"><span>${label}</span><b>${value}</b><i>${unit}</i>${note ? `<small>${note}</small>` : ''}</div>`;
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function totals() {
+  const h = history();
+  return h.reduce((t, x) => ({ n: t.n + 1, km: t.km + (x.km || 0), s: t.s + (x.time || 0), up: t.up + (x.ascent || 0) }), { n: 0, km: 0, s: 0, up: 0 });
+}
+function renderHome() {
+  $('hello-name').textContent = settings.name || 'ciclista';
+  const t = totals();
+  $('home-kpis').innerHTML =
+    kpi('FTP', fmtN(settings.ftp), 'W') + kpi('W/kg', fmtN(settings.ftp / settings.riderKg, 2)) +
+    kpi('Sesiones', fmtN(t.n)) + kpi('Distancia total', fmtN(t.km, t.km < 10 ? 1 : 0), 'km');
+}
+function hrMaxNow() {
+  if (Number(settings.hrMax)) return { v: Number(settings.hrMax), note: 'introducida por ti' };
+  const rec = records().hrMax;
+  const age = Number(settings.birthYear) ? new Date().getFullYear() - Number(settings.birthYear) : 0;
+  const est = age ? Math.round(208 - 0.7 * age) : 0;
+  if (rec && rec >= est) return { v: rec, note: 'la más alta registrada' };
+  if (est) return { v: est, note: `estimada por edad (${age} años)` };
+  return rec ? { v: rec, note: 'la más alta registrada' } : null;
+}
+function renderProfile() {
+  const ftp = settings.ftp, kg = settings.riderKg;
+  const est = estimateFtp();
+  const t = totals();
+  const hm = hrMaxNow();
+  const cm = Number(settings.heightCm);
+  $('prof-kpis').innerHTML =
+    kpi('FTP actual', fmtN(ftp), 'W') +
+    kpi('FTP estimado', est ? fmtN(est) : '–', est ? 'W' : '', est ? '95 % de tu mejor 20 min' : 'necesita un esfuerzo de 20 min') +
+    kpi('W/kg al FTP', fmtN(ftp / kg, 2)) +
+    (cm ? kpi('IMC', fmtN(kg / (cm / 100) ** 2, 1)) : '') +
+    kpi('FC máxima', hm ? fmtN(hm.v) : '–', hm ? 'ppm' : '', hm?.note || 'pon tu año de nacimiento') +
+    kpi('Sesiones', fmtN(t.n)) + kpi('Distancia', fmtN(t.km, t.km < 10 ? 1 : 0), 'km') +
+    kpi('Tiempo', fmtN(t.s / 3600, 1), 'h') + kpi('Desnivel', fmtN(t.up), 'm');
+  const best = records().best;
+  const NAMES = { 5: '5 s', 60: '1 min', 300: '5 min', 1200: '20 min', 3600: '60 min' };
+  $('prof-best').innerHTML = WINDOWS.map((w) =>
+    kpi(NAMES[w], best[w] ? fmtN(best[w]) : '–', best[w] ? 'W' : '', best[w] ? `${fmtN(best[w] / kg, 2)} W/kg` : '')).join('');
+  let lo = 0;
+  $('prof-zones').innerHTML = POWER_ZONES.map((z) => {
+    const hi = z.max === Infinity ? null : Math.round(z.max * ftp);
+    const row = `<div class="zone-row" style="border-left-color:${z.color}"><b>${z.name.split(' ')[0]}</b><span>${z.name.split(' ').slice(1).join(' ')}</span><span>${hi ? `${lo}–${hi - 1} W` : `más de ${lo} W`}</span></div>`;
+    lo = hi;
+    return row;
+  }).join('');
+  const h = history().slice(0, 10);
+  $('prof-hist').innerHTML = h.length ? h.map((x) =>
+    `<div class="hrow"><span><b>${esc(x.route)}</b><br><small>${new Date(x.date).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}</small></span>` +
+    `<span>${fmtN(x.km, 1)} km · ${fmtTime(x.time)}<br><small>${fmtN(x.avgP)} W med · NP ${fmtN(x.np)} · TSS ${fmtN(x.tss)}</small></span></div>`).join('')
+    : '<p class="mut">Aún no hay sesiones. Cuando termines una, aparecerá aquí.</p>';
 }
 
-async function loadText(text, fallbackName) {
+// ---------- Rutas ----------
+let routeTab = 'app';
+let selectedKey = null;
+for (const b of document.querySelectorAll('#pg-route [data-tab]')) {
+  b.addEventListener('click', () => {
+    routeTab = b.dataset.tab;
+    for (const o of document.querySelectorAll('#pg-route [data-tab]')) o.setAttribute('aria-pressed', String(o === b));
+    $('tab-app').hidden = routeTab !== 'app';
+    $('tab-mine').hidden = routeTab !== 'mine';
+  });
+}
+const ROUTE_ICO = '<span class="ico"><svg viewBox="0 0 24 24"><path d="M3 18l5-8 4 5 3-4 6 7z"/></svg></span>';
+function routeCard(key, title, sub, del) {
+  return `<div class="rcard${selectedKey === key ? ' on' : ''}" role="button" tabindex="0" data-key="${key}">${ROUTE_ICO}` +
+    `<span><b>${esc(title)}</b><small>${esc(sub)}</small></span>` +
+    (del ? `<button class="del" data-del="${key}">Borrar</button>` : '<span></span>') + '</div>';
+}
+async function renderRoutes() {
+  $('tab-app').innerHTML = SAMPLES.map((x, i) => routeCard('s' + i, x.label, x.meta)).join('');
+  let mine = [];
+  try { mine = await myRoutes.list(); } catch (e) { console.warn(e); }
+  $('mine-list').innerHTML = mine.length
+    ? mine.map((r) => routeCard('m' + r.id, r.name, `${fmtN(r.km, 1)} km · +${fmtN(r.gain)} m · añadida el ${new Date(r.added).toLocaleDateString('es-ES')}`, true)).join('')
+    : '<p class="mut">Todavía no has guardado ningún track. Añade uno arriba.</p>';
+}
+async function pickRoute(key) {
+  selectedKey = key;
+  for (const c of document.querySelectorAll('#pg-route .rcard')) c.classList.toggle('on', c.dataset.key === key);
+  $('route-detail').hidden = false;
+  $('btn-start').disabled = true;
+  if (key[0] === 's') {
+    const x = SAMPLES[Number(key.slice(1))];
+    $('rd-name').textContent = x.label;
+    setRouteStatus('Cargando ruta…');
+    const r = await fetch(x.file);
+    await loadText(await r.text(), x.label, x.label);
+  } else {
+    const rec = await myRoutes.get(key.slice(1));
+    $('rd-name').textContent = rec.name;
+    await loadText(rec.text, rec.name, rec.name);
+  }
+}
+for (const list of ['tab-app', 'mine-list']) {
+  $(list).addEventListener('click', async (e) => {
+    const del = e.target.closest('[data-del]');
+    if (del) {
+      e.stopPropagation();
+      const id = del.dataset.del.slice(1);
+      if (!confirm('¿Borrar esta ruta de «Mis rutas»?')) return;
+      await myRoutes.remove(id);
+      if (selectedKey === del.dataset.del) { selectedKey = null; route = null; $('route-detail').hidden = true; }
+      renderRoutes();
+      return;
+    }
+    const card = e.target.closest('.rcard');
+    if (card) pickRoute(card.dataset.key);
+  });
+  $(list).addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.closest('.rcard')?.click(); });
+}
+
+// Subir un GPX propio y ponerle nombre
+let upload = null;
+$('gpx-file').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    $('up-status').textContent = 'Leyendo el track…';
+    const text = await f.text();
+    const { name, pts } = parseGpx(text);
+    await fillMissingElevation(pts, (p) => { $('up-status').textContent = `Obteniendo altitudes… ${Math.round(p * 100)} %`; });
+    const r = buildRoute(name, pts);
+    upload = { text, km: r.total / 1000, gain: r.gain };
+    $('up-name').value = name && name !== 'Ruta' ? name : f.name.replace(/\.gpx$/i, '');
+    $('up-status').textContent = `${fmtN(upload.km, 1)} km · +${fmtN(upload.gain)} m. Ponle el nombre que quieras y guárdala.`;
+    $('up-save').disabled = false;
+    $('up-name').focus();
+  } catch (err) {
+    upload = null;
+    $('up-save').disabled = true;
+    $('up-status').textContent = 'No se pudo leer el archivo: ' + err.message;
+  }
+});
+$('up-save').onclick = async () => {
+  if (!upload) return;
+  const name = $('up-name').value.trim() || 'Mi ruta';
+  const rec = await myRoutes.save({ name, ...upload });
+  upload = null;
+  $('up-save').disabled = true;
+  $('up-name').value = '';
+  $('up-status').textContent = `«${name}» guardada en tus rutas.`;
+  await renderRoutes();
+  pickRoute('m' + rec.id);
+};
+
+async function loadText(text, fallbackName, forceName) {
   try {
     setRouteStatus('Procesando ruta…');
     const { name, pts, type } = parseGpx(text);
     await fillMissingElevation(pts, (p) => setRouteStatus(`Obteniendo altitudes… ${Math.round(p * 100)} %`));
-    route = buildRoute(name && name !== 'Ruta' ? name : fallbackName, pts);
+    route = buildRoute(forceName || (name && name !== 'Ruta' ? name : fallbackName), pts);
     route.type = type;
     const climbs = route.climbs.length;
     setRouteStatus(
-      `${route.name}: ${(route.total / 1000).toFixed(1)} km · +${Math.round(route.gain)} m · ${climbs} subida${climbs === 1 ? '' : 's'} · bici de ${bikeKind() === 'montana' ? 'montaña' : 'carretera'}`
+      `${(route.total / 1000).toFixed(1)} km · +${Math.round(route.gain)} m · ${climbs} subida${climbs === 1 ? '' : 's'} · bici de ${bikeKind() === 'montana' ? 'montaña' : 'carretera'}`
     );
     $('btn-start').disabled = false;
   } catch (e) {
@@ -159,7 +324,7 @@ $('btn-copy-log').onclick = async (e) => {
   const s = getSelection(); s.removeAllRanges(); s.addRange(r);
   toast('Texto seleccionado: mantén pulsado y elige Copiar');
 };
-log(`Rodillo 3D ${APP_VERSION} · ${navigator.userAgent}`);
+log(`TENAX Indoor ${APP_VERSION} · ${navigator.userAgent}`);
 log(`Bluetooth web: ${bleSupported() ? 'disponible' : 'NO disponible'}`);
 trainer.addEventListener('data', (e) => {
   const d = e.detail;
@@ -364,7 +529,7 @@ $('vw-fwd1k').onclick = () => viewerJump(1000);
 $('vw-play').onclick = () => { viewer.playing = !viewer.playing; if (viewer.target >= route.total) viewer.target = 0; updatePlayBtn(); };
 $('vw-speed').onchange = (e) => { viewer.speed = Number(e.target.value); };
 $('vw-cam').onchange = (e) => scene.setCameraMode(e.target.value);
-$('vw-exit').onclick = () => { running = false; viewer.playing = false; $('hud').hidden = true; $('setup').hidden = false; };
+$('vw-exit').onclick = () => { running = false; viewer.playing = false; $('hud').hidden = true; $('setup').hidden = false; go('route'); };
 // Clic en el perfil inferior: saltar a ese punto (en el visor)
 $('profile').addEventListener('click', (e) => {
   if (mode !== 'viewer' || !route) return;
@@ -419,6 +584,24 @@ function finish(completed) {
     ['FC media / máx.', stats.hrN ? `${Math.round(stats.avgHr)} / ${stats.hrMax} ppm` : '–'],
     ['Calorías', `${Math.round(stats.kcal)} kcal`],
   ];
+  if (mode === 'ride' && stats.elapsed >= 60) {
+    const beaten = saveSession({
+      date: startTime || Date.now(), route: route.name, km: stats.distance / 1000, time: stats.elapsed,
+      ascent: stats.ascent, avgP: stats.avgPower, np: stats.np, tss: stats.tss(ftp), kcal: stats.kcal,
+      hrAvg: stats.avgHr, hrMax: stats.hrMax, best: { ...stats.best },
+    });
+    const est = estimateFtp();
+    if (settings.autoFtp && est > settings.ftp) {
+      rows.push(['Nuevo FTP', `${est} W (antes ${settings.ftp} W)`]);
+      settings.ftp = est;
+      localStorage.setItem('rodillo3d.settings', JSON.stringify(settings));
+      fillSettings();
+    }
+    if (beaten.length) {
+      const N = { 5: '5 s', 60: '1 min', 300: '5 min', 1200: '20 min', 3600: '60 min' };
+      rows.push(['Nuevas mejores marcas', beaten.map((w) => `${N[w]}: ${Math.round(stats.best[w])} W`).join(' · ')]);
+    }
+  }
   $('summary-title').textContent = completed ? '¡Ruta completada!' : 'Sesión terminada';
   $('summary-table').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
   $('summary').hidden = false;
@@ -427,16 +610,34 @@ function finish(completed) {
 $('btn-export').onclick = () => {
   if (!stats.sec.length) return toast('No hay datos que exportar todavía');
   const stamp = new Date(startTime).toISOString().slice(0, 16).replace(/[:T]/g, '-');
-  download(`rodillo3d-${stamp}.tcx`, buildTcx(stats.sec, { name: route.name, startTime }));
+  download(`tenax-indoor-${stamp}.tcx`, buildTcx(stats.sec, { name: route.name, startTime }));
 };
 $('btn-again').onclick = () => {
   running = false;
   $('summary').hidden = true;
   $('hud').hidden = true;
   $('setup').hidden = false;
+  go('home');
   try { wakeLock?.release(); } catch { /* nada */ }
 };
 
+$('bk-export').onclick = async () => {
+  const data = await exportAll();
+  download(`tenax-indoor-copia-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data), 'application/json');
+};
+$('bk-import').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    await importAll(JSON.parse(await f.text()));
+    Object.assign(settings, DEFAULTS, JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}'));
+    fillSettings();
+    toast('Copia restaurada');
+  } catch (err) { toast('No se pudo restaurar: ' + err.message); }
+});
+
 $('app-version').textContent = APP_VERSION;
-loadSample(0);
+go('home');
+
 devStatus();
