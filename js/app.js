@@ -1,14 +1,14 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=34';
-import { BikePhysics } from './physics.js?v=34';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=34';
-import { SessionStats, fmtTime, POWER_ZONES } from './metrics.js?v=34';
-import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=34';
-import { readActivityFiles } from './activity.js?v=34';
-import { Scene3D } from './scene.js?v=34';
-import { Hud, toast } from './hud.js?v=34';
-import { buildTcx, download } from './tcx.js?v=34';
-import { Bridge } from './connect.js?v=34';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=35';
+import { BikePhysics } from './physics.js?v=35';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=35';
+import { SessionStats, fmtTime, POWER_ZONES } from './metrics.js?v=35';
+import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=35';
+import { readActivityFiles } from './activity.js?v=35';
+import { Scene3D } from './scene.js?v=35';
+import { Hud, toast } from './hud.js?v=35';
+import { buildTcx, download } from './tcx.js?v=35';
+import { Bridge } from './connect.js?v=35';
 
 const APP_VERSION = 'v0.5.3';
 const $ = (id) => document.getElementById(id);
@@ -389,7 +389,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=34');
+      const { SceneCartoon } = await import('./cartoon.js?v=35');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;

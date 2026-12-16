@@ -8,9 +8,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=34';
-import { decodeMvt } from './mvt.js?v=34';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=34';
+import { RIDER_PARAMS } from './rider-params.js?v=35';
+import { decodeMvt } from './mvt.js?v=35';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=35';
 
 const Z = 14;           // nivel de tesela (≈ 2 km de lado en España)
 const SUB = 4;          // trozos por lado de tesela (≈ 500 m)
@@ -880,7 +880,9 @@ export class SceneCartoon {
         const along = Math.abs(dx * F.ux + dz * F.uz), across = Math.abs(dx * F.vx + dz * F.vz);
         const parallel = Math.abs(R.ux * F.ux + R.uz * F.uz) > 0.85;
         const besideLong = parallel && along < F.L / 2 && across > F.W / 2 - 2 && across < F.W / 2 + R.W + 25;
-        if (besideLong && (inStadium || across < F.W / 2 + R.W + 8)) {
+        // Solo dentro de un recinto marcado como estadio en el mapa y junto a un campo o pista de tamaño real:
+        // un colegio o un pabellón al lado de una pista pequeña no es una grada.
+        if (besideLong && inStadium && F.L >= 60 && inPoly(stadiums.find((st) => inPoly(st.rings, R.cx, R.cz)).rings, F.cx, F.cz)) {
           sports.grandstand(R, F, b.h, sub.buildings.filter((o) => o !== b).map((o) => [o.rings[0][0], o.rings[0][1]]));
           special.add(b);
           break;
