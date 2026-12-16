@@ -8,9 +8,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=32';
-import { decodeMvt } from './mvt.js?v=32';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=32';
+import { RIDER_PARAMS } from './rider-params.js?v=34';
+import { decodeMvt } from './mvt.js?v=34';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=34';
 
 const Z = 14;           // nivel de tesela (≈ 2 km de lado en España)
 const SUB = 4;          // trozos por lado de tesela (≈ 500 m)
@@ -30,10 +30,11 @@ const hash = (a, b) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 
 
 // ---------- Estilo ----------
 const C = (hex) => new THREE.Color(hex);
+const layerMat = (n) => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1.5 * n, polygonOffsetUnits: -6 * n });
 const GROUND = {
   base: C('#a9bf6e'), grass: C('#8fc66a'), wood: C('#5f9c4c'), farmland: C('#d4c88c'), orchard: C('#b8c07a'),
   vineyard: C('#c2b97c'), rock: C('#b9ad9b'), sand: C('#e5d6a6'), wetland: C('#86b89a'), ice: C('#eef4f7'),
-  residential: C('#ddd6c6'), commercial: C('#d9cfc2'), industrial: C('#cdc7bc'), retail: C('#d9cfc2'),
+  residential: C('#d3ccbc'), commercial: C('#d9cfc2'), industrial: C('#cdc7bc'), retail: C('#d9cfc2'),
   park: C('#82c463'), scrub: C('#9fb46a'), stadium: C('#c9c6b4'), pitch: C('#6fbf5a'), cemetery: C('#a8c08e'), water: C('#5aa9df'), track: C('#c9744f'),
 };
 const ROADS = {
@@ -153,7 +154,7 @@ export class SceneCartoon {
     sun.position.set(-0.45, 0.8, 0.35);
     scene.add(sun);
 
-    this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.3, 2000);
+    this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.8, 1600);
     this.controls = new OrbitControls(this.camera, r.domElement);
     this.controls.enabled = false;
     this.controls.maxPolarAngle = Math.PI * 0.49;
@@ -161,8 +162,9 @@ export class SceneCartoon {
     const grad = gradientMap();
     this.mat = {
       terrain: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
-      road: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
-      line: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }),
+      // Capas del suelo, de abajo arriba. Cada una con su desplazamiento de profundidad y su orden de dibujo,
+      // para que nunca se crucen (en iPad la precisión de profundidad es menor y unos centímetros no bastan).
+      area: layerMat(1), route: layerMat(2), walk: layerMat(3), road: layerMat(4), line: layerMat(5),
       walls: new THREE.MeshToonMaterial({ vertexColors: true, map: windowTexture(), gradientMap: grad }),
       roofs: new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: grad }),
       solid: new THREE.MeshToonMaterial({ vertexColors: true, side: THREE.DoubleSide, gradientMap: grad }),
@@ -249,6 +251,7 @@ export class SceneCartoon {
     this.relev = new Float32Array(n).fill(NaN); // altura real (relieve) de cada punto de la ruta
     this.flag = new Uint8Array(n);             // 1 = puente, 2 = túnel (no se aplana el terreno)
     this.street = new Array(n).fill(undefined); // nombre de la calle o camino de cada punto
+    this.surf = new Uint8Array(n); // por dónde va cada punto: 0 sin camino en el mapa, 1 calle o carretera, 2 tierra
     this.places = new Map();                    // pueblos y ciudades vistos en el mapa
     this.routeDem = null;
     this.routeReady = false;
@@ -652,6 +655,20 @@ export class SceneCartoon {
         }
       }
       this.street[i] = name;
+      // Firme: la calle, camino o carretera del mapa más cercana (a menos de 7 m)
+      let bs = 7 * 7, surf = 0;
+      for (const per of data.per) for (const rd of per.roads) {
+        if (rd.cls === 'rail') continue;
+        const p = rd.pts;
+        for (let k = 0; k + 3 < p.length; k += 2) {
+          const ax = p[k], az = p[k + 1], bx = p[k + 2] - ax, bz = p[k + 3] - az;
+          if (Math.min(ax, ax + bx) - 7 > x || Math.max(ax, ax + bx) + 7 < x || Math.min(az, az + bz) - 7 > z || Math.max(az, az + bz) + 7 < z) continue;
+          const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1)));
+          const d = (x - ax - bx * t) ** 2 + (z - az - bz * t) ** 2;
+          if (d < bs) { bs = d; surf = (rd.cls === 'track' || rd.cls === 'path') && rd.surface !== 'paved' && !['cycleway', 'footway', 'pedestrian', 'steps'].includes(rd.sub) ? 2 : 1; }
+        }
+      }
+      this.surf[i] = surf;
     }
     // Puentes y túneles: el perfil viene del GPX; aquí solo se marcan para no aplanar el terreno debajo
   }
@@ -759,7 +776,7 @@ export class SceneCartoon {
     group.add(new THREE.Mesh(tg, this.mat.terrain));
 
     // --- Carreteras, aceras, líneas y ríos ---
-    const roads = new Mesher(), lines = new Mesher(), solid = new Mesher();
+    const roads = new Mesher(), lines = new Mesher(), solid = new Mesher(), area = new Mesher(), walk = new Mesher(), rte = new Mesher();
     const sports = new Sports(this, { roads, lines, solid });
     const urban = sub.buildings.length >= 12;
     const ribbon = (m, pts, w, dy, color, fixedY) => {
@@ -784,7 +801,8 @@ export class SceneCartoon {
       let w = w0, color = C(hex);
       if ((rd.cls === 'track' || rd.cls === 'path') && rd.surface === 'paved') color = C('#8f9297');
       if (rd.sub === 'cycleway') { w = 2.2; color = C('#b0756a'); }
-      if (rd.sub === 'footway' || rd.sub === 'pedestrian') { w = rd.sub === 'pedestrian' ? 5 : 2; color = C('#d9d2c2'); }
+      if (rd.sub === 'footway' || rd.sub === 'pedestrian') { w = rd.sub === 'pedestrian' ? 9 : 2; color = C(rd.sub === 'pedestrian' ? '#c7b49a' : '#cfc3ad'); }
+      const isWalk = rd.sub === 'footway' || rd.sub === 'pedestrian';
       if (rd.bridge) {
         // Tablero recto entre los extremos del puente, con barandillas y pilares
         const ya = this.surfaceAt(rd.pts[0], rd.pts[1]), yb = this.surfaceAt(rd.pts[rd.pts.length - 2], rd.pts[rd.pts.length - 1]);
@@ -806,14 +824,15 @@ export class SceneCartoon {
         continue;
       }
       const unpaved = (rd.cls === 'track' || rd.cls === 'path') && rd.surface !== 'paved' && !['cycleway', 'footway', 'pedestrian', 'steps'].includes(rd.sub);
-      if (unpaved) { dirtRibbon(this, roads, rd.pts, rd.cls === 'track' ? 3.2 : 1.8, 0.2, rd.cls === 'track'); continue; }
+      if (unpaved) { dirtRibbon(this, rte, rd.pts, rd.cls === 'track' ? 3.2 : 1.8, 0.2, rd.cls === 'track'); continue; }
       if (urban && ['minor', 'tertiary', 'secondary', 'primary', 'service'].includes(rd.cls) && !rd.sub) {
-        ribbon(solid, rd.pts, w + 3.4, 0.16, C('#d9d4cb')); // acera
+        ribbon(walk, rd.pts, w + 3.4, 0.16, C('#e4e0d8')); // acera, más clara que el suelo
       }
+      if (isWalk) { pavers(this, walk, lines, rd.pts, w, color); continue; }
       ribbon(roads, rd.pts, w, 0.22, color);
       if (['primary', 'secondary', 'tertiary', 'trunk', 'motorway'].includes(rd.cls)) dashes(this, lines, rd.pts, 0.28);
     }
-    for (const wv of sub.water) ribbon(roads, wv.pts, wv.w, 0.12, GROUND.water);
+    for (const wv of sub.water) ribbon(area, wv.pts, wv.w, 0.12, GROUND.water);
     // Pistas, campos y agua: polígonos nítidos encima del terreno (solo los pequeños y llanos)
     for (const a of areas) {
       if (!a.crisp) continue;
@@ -837,7 +856,7 @@ export class SceneCartoon {
         }
         const P = (p) => [p[0], this.surfaceAt(p[0], p[1]) - h0 + 0.18, p[1]];
         const A = P(a), B = P(b), Cc = P(c);
-        roads.quad(A, B, Cc, Cc, col);
+        area.quad(A, B, Cc, Cc, col);
       };
       for (const [i0, i1, i2] of tris) drape([all[i0].x, all[i0].y], [all[i1].x, all[i1].y], [all[i2].x, all[i2].y], 0);
       if (a.cls === 'track') {
@@ -880,20 +899,32 @@ export class SceneCartoon {
         else if (!shop.some(({ R }) => Math.hypot(R.cx - sp.x, R.cz - sp.z) < 14 + Math.max(R.L, R.W) / 2)) sports.fuelStation(null, sp.x, sp.z);
       } else sports.monument(sp.kind, sp.x, sp.z);
     }
-    // La propia ruta, como camino de tierra (queda debajo si coincide con una calle o carretera)
-    const rp = [];
+    // La propia ruta, solo donde el mapa no tiene ya el camino o la calle por la que pasa:
+    // tierra en el campo y asfalto en la ciudad. Si va por una calle o camino del mapa, se ve ese.
+    let rp = [], kind = 0;
+    const flush = () => {
+      if (rp.length >= 4) { if (kind === 2) dirtRibbon(this, rte, rp, 3, 0.1, true); else ribbon(rte, rp, 4, 0.1, C('#8a8e93')); }
+      rp = [];
+    };
     for (let i = 0; i < this.route.n; i++) {
       const gx = lon2x(this.route.lon[i]) * SUB, gy = lat2y(this.route.lat[i]) * SUB;
-      if (Math.floor(gx) === c.gcx && Math.floor(gy) === c.gcy) {
-        if (!rp.length && i > 0) rp.push(this.rx[i - 1], this.rz[i - 1]);
-        rp.push(this.rx[i], this.rz[i]);
-      } else if (rp.length) { rp.push(this.rx[i], this.rz[i]); dirtRibbon(this, roads, rp, 3, 0.1, true); rp.length = 0; }
+      const s0 = this.surf[i] ?? 0;
+      const want = Math.floor(gx) === c.gcx && Math.floor(gy) === c.gcy && s0 !== 1 ? (s0 === 2 || !urban ? 2 : 3) : 0;
+      if (want !== kind || !want) {
+        if (rp.length) { rp.push(this.rx[i], this.rz[i]); flush(); }
+        kind = want;
+        if (want && i > 0) rp.push(this.rx[i - 1], this.rz[i - 1]);
+      }
+      if (want) rp.push(this.rx[i], this.rz[i]);
     }
-    if (rp.length >= 4) dirtRibbon(this, roads, rp, 3, 0.1, true);
+    flush();
 
-    for (const [m, mat] of [[roads, this.mat.road], [lines, this.mat.line], [solid, this.mat.solid]]) {
+    for (const [m, mat, order] of [[area, this.mat.area, 1], [rte, this.mat.route, 2], [walk, this.mat.walk, 3], [roads, this.mat.road, 4], [lines, this.mat.line, 5], [solid, this.mat.solid, 0]]) {
       const g = m.geometry();
-      if (g) group.add(new THREE.Mesh(g, mat));
+      if (!g) continue;
+      const mesh = new THREE.Mesh(g, mat);
+      mesh.renderOrder = order;
+      group.add(mesh);
     }
     for (const m of sports.meshes) group.add(m);
     const crowd = sports.crowd(group);
@@ -1334,6 +1365,29 @@ function dirtRibbon(sc, m, pts, w, dy, track) {
       return { v: [x, sc.surfaceAt(x, z) - sc.h0 + dy + o, z], col };
     });
     if (prev) for (let j = 0; j + 1 < row.length; j++) m.quadC(prev[j].v, row[j].v, row[j + 1].v, prev[j + 1].v, prev[j].col, row[j].col, row[j + 1].col, prev[j + 1].col);
+    prev = row;
+  }
+}
+
+// Calle peatonal o acera: losas con juntas y bordillo, para que se distinga del asfalto y del suelo
+function pavers(sc, m, lines, pts, w, color) {
+  const dense = densify(pts, 2);
+  const tmp = new THREE.Color(), kerb = new THREE.Color('#efebe3');
+  const prof = [-0.5, -0.46, -0.25, 0, 0.25, 0.46, 0.5];
+  let prev = null, along = 0;
+  for (let k = 0; k < dense.length; k += 2) {
+    const p = k > 0 ? k - 2 : k, q = k + 2 < dense.length ? k + 2 : k;
+    let dx = dense[q] - dense[p], dz = dense[q + 1] - dense[p + 1];
+    const len = Math.hypot(dx, dz) || 1;
+    dx /= len; dz /= len;
+    if (k > 0) along += Math.hypot(dense[k] - dense[k - 2], dense[k + 1] - dense[k - 1]);
+    const row = prof.map((t, j) => {
+      const x = dense[k] - dz * t * w, z = dense[k + 1] + dx * t * w;
+      const edge = j === 0 || j === prof.length - 1 || j === 1 || j === prof.length - 2;
+      const col = edge && (j === 0 || j === prof.length - 1) ? kerb : tmp.copy(color).offsetHSL(0, 0, ((Math.floor(along / 2) + j) % 2 ? 0.025 : -0.025)).clone();
+      return { v: [x, sc.surfaceAt(x, z) - sc.h0 + 0.2, z], col };
+    });
+    if (prev) for (let j = 0; j + 1 < row.length; j++) m.quadC(prev[j].v, row[j].v, row[j + 1].v, prev[j + 1].v, row[j].col, row[j].col, row[j].col, row[j].col);
     prev = row;
   }
 }
