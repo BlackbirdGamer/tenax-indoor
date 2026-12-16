@@ -7,7 +7,7 @@
   <title>Rodillo 3D</title>
   <script src="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Cesium.js"></script>
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
-  <link href="css/style.css?v=8" rel="stylesheet" />
+  <link href="css/style.css?v=9" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -52,8 +52,8 @@
           <label>Peso de la bici (kg)<input id="set-bikeKg" type="number" min="5" max="30" /></label>
           <label>FTP (W)<input id="set-ftp" type="number" min="50" max="600" /></label>
           <label>Dificultad del rodillo (%)<input id="set-difficulty" type="number" min="0" max="100" /></label>
-          <label class="wide">Clave de Google Maps Platform (3D fotorrealista)<input id="set-googleKey" type="password" placeholder="AIza…" autocomplete="off" /></label>
-          <label class="wide">Token de Cesium ion (opcional)<input id="set-ionToken" type="password" placeholder="eyJ…" autocomplete="off" /></label>
+          <label class="wide">Token de Cesium ion (3D fotorrealista de Google, gratis y válido en España)<input id="set-ionToken" type="password" placeholder="eyJ…" autocomplete="off" /></label>
+          <label class="wide">Clave de Google Maps Platform (opcional; no sirve con facturación en Europa)<input id="set-googleKey" type="password" placeholder="AIza…" autocomplete="off" /></label>
         </div>
       </details>
 
@@ -177,6 +177,6 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=8"></script>
+  <script type="module" src="js/app.js?v=9"></script>
 </body>
 </html>

@@ -1,13 +1,13 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=8';
-import { BikePhysics } from './physics.js?v=8';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=8';
-import { SessionStats, fmtTime } from './metrics.js?v=8';
-import { Scene3D } from './scene.js?v=8';
-import { Hud, toast } from './hud.js?v=8';
-import { buildTcx, download } from './tcx.js?v=8';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=9';
+import { BikePhysics } from './physics.js?v=9';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=9';
+import { SessionStats, fmtTime } from './metrics.js?v=9';
+import { Scene3D } from './scene.js?v=9';
+import { Hud, toast } from './hud.js?v=9';
+import { buildTcx, download } from './tcx.js?v=9';
 
-const APP_VERSION = 'v0.2.0';
+const APP_VERSION = 'v0.2.1';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025 (101 km)' },
@@ -197,9 +197,10 @@ async function startSession(m) {
     sceneReady = true;
     const sceneMode = scene.mode;
     toast(
-      sceneMode === 'google' ? 'Terreno 3D fotorrealista de Google' :
-      sceneMode === 'terrain' ? 'Relieve 3D con satélite (añade tu clave de Google para el 3D fotorrealista)' :
-      'Vista de satélite plana (sin relieve)', 5000
+      sceneMode === 'google' ? `Terreno 3D fotorrealista de Google (vía ${scene.via})` :
+      (scene.googleError ? `3D fotorrealista no disponible: ${scene.googleError}` : '') +
+      (sceneMode === 'terrain' ? 'Relieve 3D con satélite (pon tu token de Cesium ion en Ajustes para el 3D fotorrealista)' :
+      'Vista de satélite plana (sin relieve)'), 8000
     );
   }
   $('hud').classList.toggle('viewer', mode === 'viewer');

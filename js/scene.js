@@ -30,7 +30,7 @@ export class Scene3D {
   }
 
   status() {
-    if (this.mode === 'google') return { label: 'Terreno 3D Google', loaded: !!this.tileset?.tilesLoaded, failed: this.failed };
+    if (this.mode === 'google') return { label: 'Terreno 3D Google' + (this.via === 'Cesium ion' ? ' (ion)' : ''), loaded: !!this.tileset?.tilesLoaded, failed: this.failed };
     return { label: this.mode === 'terrain' ? 'Relieve + satélite' : 'Satélite', loaded: !!this.viewer?.scene.globe.tilesLoaded, failed: this.failed };
   }
 
@@ -49,13 +49,29 @@ export class Scene3D {
     v.scene.postProcessStages.fxaa.enabled = true;
 
     let ok = false;
-    if (googleKey || ionToken) {
+    // Orden: clave de Google directa (fuera de Europa) → Google 3D a través de Cesium ion
+    // (funciona desde España con una cuenta gratuita de ion) → relieve + satélite.
+    const sources = [];
+    if (googleKey) sources.push({ via: 'Google', key: googleKey });
+    if (ionToken) sources.push({ via: 'Cesium ion', key: undefined });
+    this.googleError = '';
+    for (const src of sources) {
       try {
-        if (googleKey) Cesium.GoogleMaps.defaultApiKey = googleKey;
+        Cesium.GoogleMaps.defaultApiKey = src.key;
         this.tileset = await Cesium.createGooglePhotorealistic3DTileset(
           { onlyUsingWithGoogleGeocoder: true },
           { maximumScreenSpaceError: 8, showCreditsOnScreen: true }
         );
+        this.via = src.via;
+        break;
+      } catch (e) {
+        const msg = e?.message || String(e);
+        this.googleError += `${src.via}: ${/403/.test(msg) ? 'acceso denegado (403)' : /401/.test(msg) ? 'token no válido (401)' : /404/.test(msg) ? 'falta añadir el recurso en ion (404)' : msg}. `;
+        console.warn('No se pudieron cargar las teselas 3D de Google vía ' + src.via, e);
+      }
+    }
+    if (this.tileset) {
+      try {
         v.scene.primitives.add(this.tileset);
         this.tileset.tileFailed.addEventListener((e) => { this.failed++; console.warn('Tesela 3D fallida', e?.url, e?.message); });
         v.scene.globe.show = false;
