@@ -7,6 +7,7 @@ from mathutils import Vector, Matrix, Euler
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ['carretera']
 KIND = ARGS[0]
 PREVIEW = 'preview' in ARGS
+DIAG = 'diag' in ARGS
 OUT = r"C:\Users\scham\OneDrive\Escritorio\Rodillo 3D\models"
 WORK = r"C:\Users\scham\Tools\rider"
 D = r"C:\Users\scham\AppData\Roaming\Blender Foundation\Blender\5.2\extensions\.user\user_default\mpfb\data"
@@ -681,6 +682,26 @@ for o in [crank, pedals['R'], pedals['L'], rig] + list(tg.values()):
             for k in fc.keyframe_points: k.interpolation = 'LINEAR'
 scene.frame_start, scene.frame_end = 0, FRAMES
 
+# Ángulo del polo de la rodilla: se busca el que deja cada rodilla en el plano de su cadera y su pie,
+# apuntando hacia delante (antes las rodillas oscilaban de lado y se cruzaban, chocando entre sí).
+for s in 'lr':
+    ik = rig.pose.bones['calf_' + s].constraints['IK']
+    def cost(ang):
+        ik.pole_angle = math.radians(ang); c = 0.0
+        for f in (0, 4, 8, 12, 16, 20):
+            scene.frame_set(f); bpy.context.view_layer.update()
+            h = rig.matrix_world @ rig.pose.bones['thigh_' + s].head
+            k = rig.matrix_world @ rig.pose.bones['calf_' + s].head
+            a = rig.matrix_world @ rig.pose.bones['foot_' + s].head
+            want_x = (h.x + a.x) / 2 + (0.012 if s == 'l' else -0.012)     # un pelín hacia fuera
+            mid_y = (h.y + a.y) / 2
+            c += (k.x - want_x) ** 2 * 50 + (0 if k.y < mid_y else (k.y - mid_y) ** 2 * 200)
+        return c
+    best = min(range(-180, 180, 5), key=cost)
+    best = min((best + d / 2 for d in range(-10, 11)), key=cost)
+    ik.pole_angle = math.radians(best)
+    print('POLE', s, best, round(cost(best), 5))
+
 # hornear las restricciones a fotogramas
 bpy.ops.object.select_all(action='DESELECT')
 rig.select_set(True); bpy.context.view_layer.objects.active = rig
@@ -720,6 +741,31 @@ def render(name, loc, look, frame=1, lens=50):
     scene.render.resolution_x, scene.render.resolution_y = 900, 700
     scene.render.filepath = os.path.join(WORK, name)
     bpy.ops.render.render(write_still=True)
+
+if DIAG:
+    from mathutils import kdtree
+    dg = bpy.context.evaluated_depsgraph_get()
+    rest = [v.co.x for v in body.data.vertices]
+    for f in range(0, FRAMES, 3):
+        scene.frame_set(f); dg = bpy.context.evaluated_depsgraph_get()
+        ev = body.evaluated_get(dg); me = ev.to_mesh()
+        mw = body.matrix_world
+        L = [mw @ me.vertices[i].co for i in range(len(rest)) if rest[i] > 0.015]
+        R = [mw @ me.vertices[i].co for i in range(len(rest)) if rest[i] < -0.015]
+        L = [p for p in L if 0.35 < p.z < 0.95]; R = [p for p in R if 0.35 < p.z < 0.95]
+        kd = kdtree.KDTree(len(R))
+        for i, p in enumerate(R): kd.insert(p, i)
+        kd.balance()
+        best = min(((kd.find(p)[2], p) for p in L), key=lambda t: t[0])
+        kl = rig.matrix_world @ rig.pose.bones['calf_l'].head; kr = rig.matrix_world @ rig.pose.bones['calf_r'].head
+        hl = rig.matrix_world @ rig.pose.bones['thigh_l'].head; hr = rig.matrix_world @ rig.pose.bones['thigh_r'].head
+        al = rig.matrix_world @ rig.pose.bones['foot_l'].head; ar = rig.matrix_world @ rig.pose.bones['foot_r'].head
+        print('DIAG f%02d hip x=%.3f/%.3f ankle x=%.3f/%.3f y=%.2f/%.2f' % (f, hl.x, hr.x, al.x, ar.x, al.y, ar.y))
+        print('DIAG f%02d knees x=%.3f/%.3f z=%.2f/%.2f gapmin=%.3f at z=%.2f' % (f, kl.x, kr.x, kl.z, kr.z, best[0], best[1].z))
+        ev.to_mesh_clear()
+    for f in ([] if 'norender' in ARGS else (0, 6, 12, 18)):
+        render(f"diag_{KIND}_front{f:02d}.png", (0, -3.2, 0.7), (0, 0, 0.7), f, 50)
+        render(f"diag_{KIND}_side{f:02d}.png", (-2.4, 0.0, 0.65), (0, 0.0, 0.65), f, 50)
 
 if PREVIEW:
     render(f"prev_{KIND}_side.png", (-3.4, -0.1, 1.0), (0, -0.1, 0.8), 1, 50)
