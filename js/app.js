@@ -1,21 +1,22 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=94';
-import { BikePhysics } from './physics.js?v=94';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=94';
-import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=94';
-import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=94';
-import { readActivityFiles } from './activity.js?v=94';
-import { Scene3D } from './scene.js?v=94';
-import { Hud, toast } from './hud.js?v=94';
-import { buildTcx, download } from './tcx.js?v=94';
-import { Bridge } from './connect.js?v=94';
-import { PlaceNamer } from './places.js?v=94';
-import { ViewerSim } from './viewsim.js?v=94';
-import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, blockStars } from './workouts.js?v=94';
-import { TrainerDiag } from './diag.js?v=94';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=95';
+import { BikePhysics } from './physics.js?v=95';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=95';
+import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=95';
+import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=95';
+import { readActivityFiles } from './activity.js?v=95';
+import { Scene3D } from './scene.js?v=95';
+import { Hud, toast } from './hud.js?v=95';
+import { buildTcx, download } from './tcx.js?v=95';
+import { Bridge } from './connect.js?v=95';
+import { PlaceNamer } from './places.js?v=95';
+import { ViewerSim } from './viewsim.js?v=95';
+import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, blockStars } from './workouts.js?v=95';
+import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=95';
+import { TrainerDiag } from './diag.js?v=95';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=94';
-import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState } from './shop.js?v=94';
+import { MiniEarth } from './minimap3d.js?v=95';
+import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState } from './shop.js?v=95';
 const mini = new MiniEarth('minimap3d');
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
 async function setupMini(toon) {
@@ -35,7 +36,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.15';
+const APP_VERSION = 'v0.9.16';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -188,6 +189,8 @@ for (const b of document.querySelectorAll('#pg-route [data-tab]')) {
     for (const o of document.querySelectorAll('#pg-route [data-tab]')) o.setAttribute('aria-pressed', String(o === b));
     $('tab-app').hidden = routeTab !== 'app';
     $('tab-mine').hidden = routeTab !== 'mine';
+    $('tab-world').hidden = routeTab !== 'world';
+    if (routeTab === 'world') renderWorld();
   });
 }
 const ROUTE_ICO = '<span class="ico"><svg viewBox="0 0 24 24"><path d="M3 18l5-8 4 5 3-4 6 7z"/></svg></span>';
@@ -209,14 +212,16 @@ async function pickRoute(key) {
   for (const c of document.querySelectorAll('#pg-route .rcard')) c.classList.toggle('on', c.dataset.key === key);
   $('route-detail').hidden = false;
   $('btn-start').disabled = true;
+  $('rd-save-wrap').hidden = true;
+  if (key[0] === 'w') return pickWorld(key);
   if (key[0] === 's') {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
     setRouteStatus('Cargando ruta…');
-    const r = await fetch(x.file + '?v=94');
+    const r = await fetch(x.file + '?v=95');
     await loadText(await r.text(), x.label, x.label);
     // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=94';
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=95';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
@@ -240,6 +245,95 @@ for (const list of ['tab-app', 'mine-list']) {
   });
   $(list).addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.closest('.rcard')?.click(); });
 }
+
+
+// ---------- Rutas del mundo (OpenStreetMap) ----------
+const WR_VER = '1';
+const wr = { cont: 'eu', iso: 'ES', list: [], items: [], shown: 30, worldGpx: null };
+async function renderWorld() {
+  $('wr-conts').innerHTML = CONTINENTS.map((c) => `<button data-cont="${c.id}" aria-pressed="${c.id === wr.cont}">${esc(c.name)}</button>`).join('');
+  const cont = CONTINENTS.find((c) => c.id === wr.cont);
+  if (!cont.countries.some(([iso]) => iso === wr.iso)) wr.iso = cont.countries[0][0];
+  $('wr-countries').innerHTML = cont.countries.map(([iso, name]) => {
+    const c = cachedCountry(iso);
+    return `<button data-iso="${iso}" aria-pressed="${iso === wr.iso}">${esc(name)}${c ? ` <small>${fmtN(c.length)}</small>` : ''}</button>`;
+  }).join('');
+  await loadCountry();
+}
+let wrLoading = 0;
+async function loadCountry(refresh = false) {
+  const my = ++wrLoading;
+  wr.search = null;
+  const cached = !refresh && cachedCountry(wr.iso);
+  if (!cached) { $('wr-list').innerHTML = ''; $('wr-status').textContent = 'Pidiendo las rutas de este país a OpenStreetMap… La primera vez puede tardar uno o dos minutos; luego queda guardado en el dispositivo. Mientras, puedes buscar por nombre en todo el mundo.'; }
+  let list;
+  try { list = cached || await countryRoutes(wr.iso, { refresh }); }
+  catch (e) { if (my === wrLoading) $('wr-status').textContent = 'No se pudo cargar la lista (' + (e.message || e) + '). Prueba otra vez en un rato o busca por nombre.'; return; }
+  if (my !== wrLoading) return;
+  wr.list = list; wr.shown = 30;
+  $('wr-refresh').hidden = false;
+  const b = document.querySelector(`#wr-countries [data-iso="${wr.iso}"]`);
+  if (b && !b.querySelector('small')) b.insertAdjacentHTML('beforeend', ` <small>${fmtN(list.length)}</small>`);
+  filterWorld();
+}
+function filterWorld() {
+  const q = $('wr-q').value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const type = $('wr-type').value, net = $('wr-net').value;
+  const [lo, hi] = ($('wr-km').value || '0-999999').split('-').map(Number);
+  const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  wr.items = wr.list.filter((r) => (!type || (type === 'mtb') === r.mtb) && (!net || r.net === net) &&
+    (!$('wr-km').value || (r.km != null && r.km >= lo && r.km <= hi)) &&
+    (!q || wr.search || norm(`${r.name} ${r.ref} ${r.from} ${r.to}`).includes(q)));
+  const country = CONTINENTS.flatMap((c) => c.countries).find(([iso]) => iso === wr.iso)?.[1] || wr.iso;
+  $('wr-status').textContent = wr.search ? `Todo el mundo, «${wr.search}»: ${fmtN(wr.items.length)} rutas.` : `${country}: ${fmtN(wr.items.length)} rutas${wr.items.length !== wr.list.length ? ` de ${fmtN(wr.list.length)}` : ''}. ¿No está la que buscas? Escribe su nombre y pulsa Intro para buscar en todo el mundo.`;
+  $('wr-list').innerHTML = wr.items.slice(0, wr.shown).map((r) => {
+    const sub = [r.netName, r.km ? `${fmtN(r.km, r.km < 10 ? 1 : 0)} km` : null, r.from && r.to ? `${r.from} – ${r.to}` : r.ref].filter(Boolean).join(' · ');
+    return routeCard('w' + r.id, r.name, sub);
+  }).join('') || '<p class="mut">No hay rutas con esos filtros.</p>';
+  $('wr-more').hidden = wr.items.length <= wr.shown;
+  $('wr-more').textContent = `Ver más (${fmtN(wr.items.length - wr.shown)} restantes)`;
+}
+$('wr-conts').addEventListener('click', (e) => { const b = e.target.closest('[data-cont]'); if (b) { wr.cont = b.dataset.cont; renderWorld(); } });
+$('wr-countries').addEventListener('click', (e) => { const b = e.target.closest('[data-iso]'); if (!b) return; wr.iso = b.dataset.iso; for (const x of document.querySelectorAll('#wr-countries [data-iso]')) x.setAttribute('aria-pressed', String(x === b)); loadCountry(); });
+for (const id of ['wr-type', 'wr-net', 'wr-km']) $(id).onchange = () => { wr.shown = 30; filterWorld(); };
+$('wr-q').oninput = () => { if (wr.search) { wr.search = null; wr.list = cachedCountry(wr.iso) || []; } wr.shown = 30; filterWorld(); };
+// Intro: buscar por nombre en todo el mundo
+$('wr-q').addEventListener('keydown', async (e) => {
+  if (e.key !== 'Enter') return;
+  const q = $('wr-q').value.trim();
+  if (q.length < 3) return;
+  $('wr-status').textContent = 'Buscando en todo el mundo…';
+  try { wr.list = await searchWorld(q); wr.search = q; wr.shown = 30; filterWorld(); }
+  catch (err) { $('wr-status').textContent = 'No se pudo buscar: ' + (err.message || err); }
+});
+$('wr-more').onclick = () => { wr.shown += 30; filterWorld(); };
+$('wr-refresh').onclick = () => loadCountry(true);
+$('wr-list').addEventListener('click', (e) => { const c = e.target.closest('.rcard'); if (c) pickRoute(c.dataset.key); });
+$('wr-list').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.closest('.rcard')?.click(); });
+async function pickWorld(key) {
+  const r = wr.list.find((x) => 'w' + x.id === key);
+  $('rd-name').textContent = r?.name || 'Ruta';
+  setRouteStatus('Descargando el track de OpenStreetMap…');
+  try {
+    const t = await routeTrack(Number(key.slice(1)));
+    wr.worldGpx = t;
+    await loadText(t.gpx, t.name, r?.name || t.name);
+    if (t.cut) toast(`Ruta muy larga: se usan los primeros ${Math.round(t.km)} km`, 7000);
+    if (t.pieces > 1) toast('En el mapa la ruta tiene cortes: se usa el tramo continuo más largo', 7000);
+    $('rd-save-wrap').hidden = false;
+  } catch (err) {
+    setRouteStatus('No se pudo cargar: ' + (err.message || err));
+  }
+}
+$('rd-save').onclick = async (e) => {
+  e.preventDefault();
+  if (!wr.worldGpx || !route) return;
+  const rec = await myRoutes.save({ name: $('rd-name').textContent, text: wr.worldGpx.gpx, km: route.total / 1000, gain: route.gain });
+  $('rd-save-wrap').hidden = true;
+  toast('Guardada en «Mis rutas»');
+  selectedKey = 'm' + rec.id;
+  renderRoutes();
+};
 
 // Subir un GPX propio y ponerle nombre
 let upload = null;
@@ -635,7 +729,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=94');
+      const { SceneCartoon } = await import('./cartoon.js?v=95');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;

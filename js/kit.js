@@ -2,7 +2,7 @@
 // piel (con la máscara models/kit_mask.png, que dice qué prenda es cada píxel) y de los materiales de casco, gafas,
 // zapatillas y bici. Solo cambia colores: la forma es la del modelo de Blender.
 import * as THREE from 'three';
-import { ITEM } from './shop-data.js?v=94';
+import { ITEM } from './shop-data.js?v=95';
 
 
 // Regiones de la máscara (canal rojo / 16) → [hueco, clave de color]
