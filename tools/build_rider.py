@@ -348,8 +348,9 @@ def build_bike():
     pedals = {}
     for side, sx in (("R", -1), ("L", 1)):
         bm = bmesh.new()
-        box(bm, (sx * 0.112, 0, 0), (0.06, 0.085, 0.016))
-        tube(bm, (sx * 0.09, 0, 0), (sx * 0.14, 0, 0), 0.005, 0.005, 6)
+        # centrado en su propio origen: la animación ya lo lleva a x = ±0,112 (antes se sumaba dos veces y quedaba fuera del pie)
+        box(bm, (0, 0, 0), (0.06, 0.085, 0.016))
+        tube(bm, (sx * -0.022, 0, 0), (sx * 0.028, 0, 0), 0.005, 0.005, 6)
         p = new_obj("pedal_" + side, bm, M['darkmetal'])
         pedals[side] = p
     return frame_obj, wheels, crank, pedals
