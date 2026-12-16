@@ -1,0 +1,150 @@
+// Vista 3D con CesiumJS: Google Photorealistic 3D Tiles (si hay clave) o relieve + satélite.
+/* global Cesium */
+
+export class Scene3D {
+  constructor(containerId) {
+    this.containerId = containerId;
+    this.viewer = null;
+    this.tileset = null;
+    this.heading = null;
+    this.heightOffset = null; // diferencia entre la altura de la malla 3D y la del GPX
+    this.camRange = 60;
+    this.camPitch = -14;
+    this.mode = 'none';
+  }
+
+  async init({ googleKey, ionToken }) {
+    if (ionToken) Cesium.Ion.defaultAccessToken = ionToken;
+    const v = new Cesium.Viewer(this.containerId, {
+      animation: false, timeline: false, baseLayerPicker: false, geocoder: false,
+      homeButton: false, sceneModePicker: false, navigationHelpButton: false,
+      fullscreenButton: false, infoBox: false, selectionIndicator: false,
+      baseLayer: false, requestRenderMode: false,
+    });
+    this.viewer = v;
+    v.scene.globe.depthTestAgainstTerrain = true;
+    v.scene.skyAtmosphere.show = true;
+    v.scene.fog.enabled = true;
+    v.scene.postProcessStages.fxaa.enabled = true;
+
+    let ok = false;
+    if (googleKey || ionToken) {
+      try {
+        if (googleKey) Cesium.GoogleMaps.defaultApiKey = googleKey;
+        this.tileset = await Cesium.createGooglePhotorealistic3DTileset(
+          { onlyUsingWithGoogleGeocoder: true },
+          { maximumScreenSpaceError: 8, showCreditsOnScreen: true }
+        );
+        v.scene.primitives.add(this.tileset);
+        v.scene.globe.show = false;
+        this.mode = 'google';
+        ok = true;
+      } catch (e) {
+        console.warn('No se pudieron cargar las teselas 3D de Google', e);
+      }
+    }
+    if (!ok) {
+      // Relieve + satélite (Esri World Imagery, sin clave)
+      v.imageryLayers.addImageryProvider(
+        new Cesium.UrlTemplateImageryProvider({
+          url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+          maximumLevel: 19,
+          credit: 'Imágenes: Esri, Maxar, Earthstar Geographics',
+        })
+      );
+      try {
+        v.terrainProvider = await Cesium.createWorldTerrainAsync();
+        this.mode = 'terrain';
+      } catch (e) {
+        console.warn('Sin relieve 3D (falta token de Cesium ion)', e);
+        this.mode = 'flat';
+      }
+    }
+    return this.mode;
+  }
+
+  setRoute(route) {
+    const v = this.viewer;
+    if (this.routeEntity) v.entities.remove(this.routeEntity);
+    const positions = [];
+    const every = Math.max(1, Math.round(20 / route.step));
+    for (let i = 0; i < route.n; i += every) positions.push(Cesium.Cartesian3.fromDegrees(route.lon[i], route.lat[i]));
+    this.routeEntity = v.entities.add({
+      polyline: {
+        positions,
+        clampToGround: true,
+        width: 7,
+        material: new Cesium.PolylineOutlineMaterialProperty({
+          color: Cesium.Color.fromCssColorString('#ff7a1a').withAlpha(0.85),
+          outlineColor: Cesium.Color.WHITE.withAlpha(0.6),
+          outlineWidth: 1.5,
+        }),
+      },
+    });
+    if (!this.rider) {
+      this.riderPos = new Cesium.Cartesian3();
+      this.rider = v.entities.add({
+        position: new Cesium.CallbackProperty(() => this.riderPos, false),
+        point: {
+          pixelSize: 16, color: Cesium.Color.fromCssColorString('#ff5a00'),
+          outlineColor: Cesium.Color.WHITE, outlineWidth: 3,
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        },
+      });
+    }
+    this.heading = null;
+    this.heightOffset = null;
+  }
+
+  // Altura del suelo bajo el punto (malla 3D o relieve)
+  _groundHeight(lat, lon) {
+    const s = this.viewer.scene;
+    const c = Cesium.Cartographic.fromDegrees(lon, lat);
+    if (this.mode === 'google' && s.sampleHeightSupported) {
+      const h = s.sampleHeight(c, [this.rider, this.routeEntity]);
+      if (h !== undefined) return h;
+    } else if (this.mode === 'terrain') {
+      const h = s.globe.getHeight(c);
+      if (h !== undefined) return h;
+    }
+    return undefined;
+  }
+
+  // pos = punto actual; ahead = punto unos metros más adelante (para el rumbo)
+  update(pos, ahead) {
+    if (!this.viewer) return;
+    let h = this._groundHeight(pos.lat, pos.lon);
+    if (h !== undefined) {
+      const off = h - pos.ele;
+      this.heightOffset = this.heightOffset === null ? off : this.heightOffset * 0.9 + off * 0.1;
+    }
+    const height = pos.ele + (this.heightOffset ?? (this.mode === 'flat' ? -pos.ele : 50)) + 1.2;
+    Cesium.Cartesian3.fromDegrees(pos.lon, pos.lat, height, undefined, this.riderPos);
+
+    const target = Math.atan2(
+      (ahead.lon - pos.lon) * Math.cos((pos.lat * Math.PI) / 180),
+      ahead.lat - pos.lat
+    );
+    if (this.heading === null) this.heading = target;
+    let d = target - this.heading;
+    while (d > Math.PI) d -= 2 * Math.PI;
+    while (d < -Math.PI) d += 2 * Math.PI;
+    this.heading += d * 0.04;
+
+    this.viewer.camera.lookAt(
+      this.riderPos,
+      new Cesium.HeadingPitchRange(this.heading, Cesium.Math.toRadians(this.camPitch), this.camRange)
+    );
+  }
+
+  zoom(delta) { this.camRange = Math.max(20, Math.min(400, this.camRange * (delta > 0 ? 1.15 : 0.87))); }
+  tilt(delta) { this.camPitch = Math.max(-80, Math.min(-5, this.camPitch + delta)); }
+
+  flyOverview(route) {
+    const rect = Cesium.Rectangle.fromDegrees(
+      Math.min(...route.lon), Math.min(...route.lat), Math.max(...route.lon), Math.max(...route.lat)
+    );
+    this.viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+    this.viewer.camera.flyTo({ destination: rect, duration: 1.5 });
+  }
+}

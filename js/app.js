@@ -1,0 +1,300 @@
+// Rodillo 3D: bucle principal, pantalla de inicio y controles.
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js';
+import { BikePhysics } from './physics.js';
+import { Trainer, HeartRate, bleSupported } from './ble.js';
+import { SessionStats, fmtTime } from './metrics.js';
+import { Scene3D } from './scene.js';
+import { Hud, toast } from './hud.js';
+import { buildTcx, download } from './tcx.js';
+
+const $ = (id) => document.getElementById(id);
+const SAMPLES = [
+  { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025 (101 km)' },
+  { file: 'samples/alpe-dhuez.gpx', label: "Alpe d'Huez (15 km)" },
+];
+
+// ---------- Ajustes ----------
+const DEFAULTS = { riderKg: 75, bikeKg: 9, ftp: 220, difficulty: 100, googleKey: '', ionToken: '' };
+const settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}') };
+const SETTING_FIELDS = ['riderKg', 'bikeKg', 'ftp', 'difficulty', 'googleKey', 'ionToken'];
+for (const k of SETTING_FIELDS) $('set-' + k).value = settings[k];
+function readSettings() {
+  for (const k of SETTING_FIELDS) {
+    const v = $('set-' + k).value.trim();
+    settings[k] = typeof DEFAULTS[k] === 'number' ? Number(v) || DEFAULTS[k] : v;
+  }
+  localStorage.setItem('rodillo3d.settings', JSON.stringify(settings));
+}
+
+// ---------- Estado ----------
+let route = null;
+const trainer = new Trainer();
+const hrm = new HeartRate();
+const physics = new BikePhysics();
+const stats = new SessionStats();
+const hud = new Hud();
+const scene = new Scene3D('cesium');
+let sceneReady = false;
+const live = { power: 0, cadence: 0, hr: 0, tPower: 0, tHr: 0 };
+let simWatts = 150;
+let distance = 0;
+let running = false, paused = false, finished = false;
+let lastFrame = 0, lastHud = 0, lastGradeSent = 0;
+let startTime = null;
+let wakeLock = null;
+
+// ---------- Rutas ----------
+const sel = $('route-select');
+SAMPLES.forEach((s, i) => sel.add(new Option(s.label, String(i))));
+sel.add(new Option('Cargar mi GPX…', 'file'));
+sel.addEventListener('change', () => {
+  if (sel.value === 'file') $('gpx-file').click();
+  else loadSample(Number(sel.value));
+});
+$('gpx-file').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  if (f) await loadText(await f.text(), f.name.replace(/\.gpx$/i, ''));
+});
+
+async function loadSample(i) {
+  setRouteStatus('Cargando ruta…');
+  const r = await fetch(SAMPLES[i].file);
+  await loadText(await r.text(), SAMPLES[i].label);
+}
+
+async function loadText(text, fallbackName) {
+  try {
+    setRouteStatus('Procesando ruta…');
+    const { name, pts } = parseGpx(text);
+    await fillMissingElevation(pts, (p) => setRouteStatus(`Obteniendo altitudes… ${Math.round(p * 100)} %`));
+    route = buildRoute(name && name !== 'Ruta' ? name : fallbackName, pts);
+    const climbs = route.climbs.length;
+    setRouteStatus(
+      `${route.name}: ${(route.total / 1000).toFixed(1)} km · +${Math.round(route.gain)} m · ${climbs} subida${climbs === 1 ? '' : 's'}`
+    );
+    $('btn-start').disabled = false;
+  } catch (e) {
+    console.error(e);
+    setRouteStatus('Error: ' + e.message);
+    $('btn-start').disabled = true;
+  }
+}
+function setRouteStatus(t) { $('route-status').textContent = t; }
+
+// ---------- Bluetooth ----------
+if (!bleSupported()) {
+  $('ble-note').hidden = false;
+  $('btn-trainer').disabled = true;
+  $('btn-hr').disabled = true;
+}
+
+function devStatus() {
+  $('st-trainer').textContent = trainer.connected
+    ? `${trainer.name} ${trainer.hasControl ? '· pendiente activa' : '· solo lectura'}`
+    : 'Sin conectar (modo simulación)';
+  $('st-hr').textContent = hrm.connected ? hrm.name : 'Sin conectar';
+  $('st-trainer').classList.toggle('ok', trainer.connected);
+  $('st-hr').classList.toggle('ok', hrm.connected);
+  $('sim-box').hidden = trainer.connected;
+  $('dev-trainer').classList.toggle('ok', trainer.connected);
+  $('dev-hr').classList.toggle('ok', hrm.connected);
+}
+// Comprueba que el equipo tiene Bluetooth encendido antes de buscar
+async function bluetoothReady() {
+  try {
+    if (navigator.bluetooth.getAvailability && !(await navigator.bluetooth.getAvailability())) {
+      toast('Este equipo no tiene Bluetooth o está apagado. Actívalo en la configuración de Windows (o del dispositivo) y vuelve a intentarlo.', 8000);
+      return false;
+    }
+  } catch { /* si no se puede comprobar, se intenta igualmente */ }
+  return true;
+}
+const cancelled = (e) => e.name === 'NotFoundError' && /cancel/i.test(e.message);
+function bleError(what, e) {
+  if (cancelled(e)) return;
+  if (e.name === 'NotFoundError') toast(`No se encontró ningún ${what}. ¿Está encendido, cerca y sin conectar a otra app?`, 7000);
+  else if (e.name === 'SecurityError') toast('El navegador ha bloqueado el Bluetooth. Abre la app en Chrome o Edge (o Bluefy en iPad).', 7000);
+  else toast(`No se pudo conectar el ${what}: ${e.message}`, 7000);
+}
+async function connectTrainer() {
+  if (!(await bluetoothReady())) return;
+  try { await trainer.connect(); toast(`Rodillo conectado: ${trainer.name}`); }
+  catch (e) { console.warn(e); bleError('rodillo', e); }
+  devStatus();
+}
+async function connectHr(showAll = false) {
+  if (!(await bluetoothReady())) return;
+  try { await hrm.connect(showAll); toast(`Pulso conectado: ${hrm.name}`); }
+  catch (e) {
+    console.warn(e);
+    if (e.name === 'NotFoundError') { if (!showAll) $('hr-all').hidden = false; bleError('pulsómetro', e); }
+    else toast('No se pudo conectar el pulso: ' + (showAll ? 'ese dispositivo no emite frecuencia cardiaca. ' : '') + e.message, 6000);
+  }
+  devStatus();
+}
+$('hr-all').onclick = (e) => { e.preventDefault(); connectHr(true); };
+$('btn-trainer').onclick = connectTrainer;
+$('btn-hr').onclick = () => connectHr(false);
+$('dev-trainer').onclick = () => (trainer.connected ? null : connectTrainer());
+$('dev-hr').onclick = () => (hrm.connected ? null : connectHr(false));
+trainer.addEventListener('data', (e) => {
+  const d = e.detail;
+  if (d.power !== undefined) { live.power = Math.max(0, d.power); live.tPower = performance.now(); }
+  if (d.cadence !== undefined) live.cadence = d.cadence;
+  if (d.hr && !hrm.connected) { live.hr = d.hr; live.tHr = performance.now(); }
+});
+trainer.addEventListener('disconnected', () => { toast('Rodillo desconectado'); devStatus(); });
+hrm.addEventListener('data', (e) => { live.hr = e.detail.hr; live.tHr = performance.now(); });
+hrm.addEventListener('disconnected', () => { toast('Pulso desconectado'); devStatus(); });
+
+// ---------- Simulación ----------
+const simRange = $('sim-watts');
+simRange.addEventListener('input', () => { simWatts = Number(simRange.value); $('sim-val').textContent = simWatts; });
+function nudgeSim(dw) {
+  simWatts = Math.max(0, Math.min(1000, simWatts + dw));
+  simRange.value = simWatts; $('sim-val').textContent = simWatts;
+}
+
+// ---------- Inicio ----------
+$('btn-start').onclick = async () => {
+  readSettings();
+  physics.riderKg = settings.riderKg;
+  physics.bikeKg = settings.bikeKg;
+  $('setup').hidden = true;
+  $('hud').hidden = false;
+  if (!sceneReady) {
+    const mode = await scene.init({ googleKey: settings.googleKey, ionToken: settings.ionToken });
+    sceneReady = true;
+    toast(
+      mode === 'google' ? 'Terreno 3D fotorrealista de Google' :
+      mode === 'terrain' ? 'Relieve 3D con satélite (añade tu clave de Google para el 3D fotorrealista)' :
+      'Vista de satélite plana (sin relieve)', 5000
+    );
+  }
+  scene.setRoute(route);
+  hud.setRoute(route);
+  distance = 0; physics.v = 0; stats.reset();
+  running = true; paused = false; finished = false;
+  startTime = Date.now();
+  $('btn-pause').textContent = 'Pausa';
+  devStatus();
+  requestWakeLock();
+  lastFrame = performance.now();
+  requestAnimationFrame(frame);
+};
+
+async function requestWakeLock() {
+  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* opcional */ }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && running) requestWakeLock();
+});
+
+// ---------- Bucle ----------
+function frame(now) {
+  if (!running) return;
+  const dt = Math.min(0.25, (now - lastFrame) / 1000);
+  lastFrame = now;
+
+  const usingTrainer = trainer.connected;
+  const power = usingTrainer ? (now - live.tPower < 3000 ? live.power : 0) : simWatts;
+  const cadence = usingTrainer ? (now - live.tPower < 3000 ? live.cadence : 0) : (simWatts > 0 ? 85 + Math.round(Math.sin(now / 3000) * 3) : 0);
+  const hr = now - live.tHr < 5000 ? live.hr : 0;
+  const here = sampleAt(route, distance);
+
+  if (!paused && !finished) {
+    const v = physics.step(dt, power, here.grade, here.ele);
+    const prevEle = here.ele;
+    const moving = v > 0.1 || power > 0;
+    const newDist = Math.min(route.total, distance + v * dt);
+    const after = sampleAt(route, newDist);
+    if (moving) {
+      stats.add(dt, {
+        power, cadence, hr, v, dEle: after.ele - prevEle,
+        sample: { lat: after.lat, lon: after.lon, ele: after.ele, distance: newDist, speed: v, hr, cadence },
+      });
+    }
+    distance = newDist;
+    if (distance >= route.total) finish(true);
+
+    // Pendiente al rodillo (1 vez por segundo como mucho)
+    if (usingTrainer && now - lastGradeSent > 1000) {
+      const g = sampleAt(route, distance + 5).grade;
+      trainer.setSimulation(g < 0 ? g * 0.5 * (settings.difficulty / 100) : g * (settings.difficulty / 100));
+      lastGradeSent = now;
+    }
+  }
+
+  const pos = sampleAt(route, distance);
+  const ahead = sampleAt(route, Math.min(route.total, distance + 40));
+  if (!finished) scene.update(pos, ahead.lat === pos.lat && ahead.lon === pos.lon ? sampleAt(route, distance - 40) : ahead);
+
+  if (now - lastHud > 250) {
+    hud.update({
+      stats, power, cadence, hr, v: physics.v, grade: pos.grade,
+      ftp: settings.ftp, riderKg: settings.riderKg, distance,
+    });
+    lastHud = now;
+  }
+  requestAnimationFrame(frame);
+}
+
+// ---------- Controles ----------
+$('btn-pause').onclick = togglePause;
+function togglePause() {
+  if (finished) return;
+  paused = !paused;
+  $('btn-pause').textContent = paused ? 'Seguir' : 'Pausa';
+  toast(paused ? 'En pausa' : 'Seguimos');
+}
+$('btn-end').onclick = () => finish(false);
+$('btn-zoom-in').onclick = () => scene.zoom(-1);
+$('btn-zoom-out').onclick = () => scene.zoom(1);
+$('btn-tilt-up').onclick = () => scene.tilt(-5);
+$('btn-tilt-down').onclick = () => scene.tilt(5);
+document.addEventListener('keydown', (e) => {
+  if (!running || e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowUp') nudgeSim(10);
+  else if (e.key === 'ArrowDown') nudgeSim(-10);
+  else if (e.key === '+' || e.key === '=') scene.zoom(-1);
+  else if (e.key === '-') scene.zoom(1);
+  else if (e.key === ' ') { e.preventDefault(); togglePause(); }
+});
+
+function finish(completed) {
+  if (finished) return;
+  finished = true;
+  const ftp = settings.ftp;
+  const rows = [
+    ['Distancia', `${(stats.distance / 1000).toFixed(2)} km`],
+    ['Tiempo', fmtTime(stats.elapsed)],
+    ['Desnivel', `${Math.round(stats.ascent)} m`],
+    ['Velocidad media', `${(stats.avgSpeed * 3.6).toFixed(1)} km/h`],
+    ['Potencia media', `${Math.round(stats.avgPower)} W`],
+    ['Potencia normalizada', `${Math.round(stats.np)} W`],
+    ['Potencia máxima', `${Math.round(stats.powerMax)} W`],
+    ['IF / TSS', `${stats.intensity(ftp).toFixed(2)} / ${Math.round(stats.tss(ftp))}`],
+    ['Cadencia media', `${Math.round(stats.avgCadence)} rpm`],
+    ['FC media / máx.', stats.hrN ? `${Math.round(stats.avgHr)} / ${stats.hrMax} ppm` : '–'],
+    ['Calorías', `${Math.round(stats.kcal)} kcal`],
+  ];
+  $('summary-title').textContent = completed ? '¡Ruta completada!' : 'Sesión terminada';
+  $('summary-table').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+  $('summary').hidden = false;
+  scene.flyOverview(route);
+}
+$('btn-export').onclick = () => {
+  if (!stats.sec.length) return toast('No hay datos que exportar todavía');
+  const stamp = new Date(startTime).toISOString().slice(0, 16).replace(/[:T]/g, '-');
+  download(`rodillo3d-${stamp}.tcx`, buildTcx(stats.sec, { name: route.name, startTime }));
+};
+$('btn-again').onclick = () => {
+  running = false;
+  $('summary').hidden = true;
+  $('hud').hidden = true;
+  $('setup').hidden = false;
+  try { wakeLock?.release(); } catch { /* nada */ }
+};
+
+loadSample(0);
+devStatus();

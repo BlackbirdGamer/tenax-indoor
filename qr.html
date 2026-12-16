@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Rodillo 3D · Enlace para la tablet</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0d1018; color: #f2f4f8; font-family: system-ui, sans-serif; text-align: center; }
+    .card { background: #161b28; border: 1px solid #2a3142; border-radius: 18px; padding: 28px 36px; max-width: 520px; }
+    #qr { background: #fff; padding: 16px; border-radius: 12px; display: inline-block; margin: 18px 0; }
+    #qr img { display: block; width: 300px; height: 300px; image-rendering: pixelated; }
+    a { color: #ff8a3d; word-break: break-all; font-size: 18px; }
+    p { color: #a7afbf; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Escanea con la tablet</h1>
+    <div id="qr"></div>
+    <div><a id="link"></a></div>
+    <p>En iPad o iPhone ábrelo con <b>Bluefy</b>. En Android, con Chrome.<br />
+      Deja abierta la ventana negra del PC mientras pedaleas.</p>
+  </div>
+  <script>
+    const u = new URLSearchParams(location.search).get('u') || '';
+    const a = document.getElementById('link');
+    a.textContent = u; a.href = u;
+    const qr = qrcode(0, 'M'); qr.addData(u); qr.make();
+    document.getElementById('qr').innerHTML = qr.createImgTag(8, 0);
+  </script>
+</body>
+</html>
