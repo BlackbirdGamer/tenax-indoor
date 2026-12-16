@@ -1,21 +1,21 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=91';
-import { BikePhysics } from './physics.js?v=91';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=91';
-import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=91';
-import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=91';
-import { readActivityFiles } from './activity.js?v=91';
-import { Scene3D } from './scene.js?v=91';
-import { Hud, toast } from './hud.js?v=91';
-import { buildTcx, download } from './tcx.js?v=91';
-import { Bridge } from './connect.js?v=91';
-import { PlaceNamer } from './places.js?v=91';
-import { ViewerSim } from './viewsim.js?v=91';
-import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer } from './workouts.js?v=91';
-import { TrainerDiag } from './diag.js?v=91';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=92';
+import { BikePhysics } from './physics.js?v=92';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=92';
+import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=92';
+import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=92';
+import { readActivityFiles } from './activity.js?v=92';
+import { Scene3D } from './scene.js?v=92';
+import { Hud, toast } from './hud.js?v=92';
+import { buildTcx, download } from './tcx.js?v=92';
+import { Bridge } from './connect.js?v=92';
+import { PlaceNamer } from './places.js?v=92';
+import { ViewerSim } from './viewsim.js?v=92';
+import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer } from './workouts.js?v=92';
+import { TrainerDiag } from './diag.js?v=92';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=91';
-import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState } from './shop.js?v=91';
+import { MiniEarth } from './minimap3d.js?v=92';
+import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState } from './shop.js?v=92';
 const mini = new MiniEarth('minimap3d');
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
 async function setupMini(toon) {
@@ -35,7 +35,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.12';
+const APP_VERSION = 'v0.9.13';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -44,7 +44,7 @@ const SAMPLES = [
 
 // ---------- Ajustes y datos personales (se guardan en este navegador) ----------
 const DEFAULTS = {
-  riderKg: 75, bikeKg: 9, ftp: 220, difficulty: 100, googleKey: '', ionToken: '', bikeType: 'auto',
+  riderKg: 75, bikeKg: 9, ftp: 220, difficulty: 100, googleKey: '', ionToken: '', mlyToken: '', bikeType: 'auto',
   name: '', heightCm: '', birthYear: '', hrMax: '', autoFtp: true, graphics: 'toon',
   workerUrl: '', workerKey: '', descent: 'real',
 };
@@ -213,10 +213,10 @@ async function pickRoute(key) {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
     setRouteStatus('Cargando ruta…');
-    const r = await fetch(x.file + '?v=91');
+    const r = await fetch(x.file + '?v=92');
     await loadText(await r.text(), x.label, x.label);
     // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=91';
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=92';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
@@ -582,7 +582,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=91');
+      const { SceneCartoon } = await import('./cartoon.js?v=92');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
@@ -602,6 +602,7 @@ async function startSession(m) {
   $('hud').classList.toggle('viewer', mode === 'viewer');
   $('viewer-bar').hidden = mode !== 'viewer';
   viewer.target = 0; viewer.playing = false; updatePlayBtn();
+  scene.mlyToken = settings.mlyToken;
   scene.setRoute(route, bikeKind());
   if (!toon) namer.setRoute(route);
   setupMini(toon);

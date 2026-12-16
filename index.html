@@ -13,7 +13,7 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=91" rel="stylesheet" />
+  <link href="css/style.css?v=92" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -247,6 +247,8 @@
           <h3>Terreno 3D</h3>
           <label class="fld">Token de Cesium ion (gratis, para el 3D fotorrealista)<input id="set-ionToken" type="password" placeholder="eyJ…" autocomplete="off" /></label>
           <p class="mut small">Créalo gratis en <a href="https://ion.cesium.com/signup" target="_blank" rel="noopener">ion.cesium.com</a> › Access Tokens. Sin token se usa relieve con foto de satélite.</p>
+          <label class="fld">Clave de Mapillary (gratis, para el color real de las fachadas)<input id="set-mlyToken" type="password" placeholder="MLY|…" autocomplete="off" /></label>
+          <p class="mut small">Créala en <a href="https://www.mapillary.com/dashboard/developers" target="_blank" rel="noopener">mapillary.com › Developers</a> › Register application (solo lectura) y pega el Client Token. Se queda solo en este navegador.</p>
           <label class="fld">Clave de Google Maps Platform (opcional; no sirve con facturación en Europa)<input id="set-googleKey" type="password" placeholder="AIza…" autocomplete="off" /></label>
         </div>
         <div class="block">
@@ -452,6 +454,6 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=91"></script>
+  <script type="module" src="js/app.js?v=92"></script>
 </body>
 </html>

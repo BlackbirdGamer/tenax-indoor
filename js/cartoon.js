@@ -7,16 +7,17 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=91';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=92';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=91';
-import { applyKit } from './kit.js?v=91';
-import { equipped } from './shop.js?v=91';
-import { decodeMvt } from './mvt.js?v=91';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=91';
-import { Ortho, orthoCovers } from './ortho.js?v=91';
-import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=91';
+import { RIDER_PARAMS } from './rider-params.js?v=92';
+import { applyKit } from './kit.js?v=92';
+import { equipped } from './shop.js?v=92';
+import { decodeMvt } from './mvt.js?v=92';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=92';
+import { Ortho, orthoCovers } from './ortho.js?v=92';
+import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=92';
+import { Facades } from './facades.js?v=92';
 // Suelo del campo según la ortofoto (ver soilClass): verde, verde amarillento, rastrojo, arado, descampado, monte, roca
 const SOIL = ['#9cc56b', '#b2c274', '#d6c57c', '#c9a77c', '#d9cba6', '#8fae60', '#c6bfae'].map((h) => new THREE.Color(h));
 
@@ -230,8 +231,10 @@ export class SceneCartoon {
     this.renderer = r;
     const credit = document.createElement('div');
     credit.className = 'toon-credit';
-    credit.innerHTML = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · OpenMapTiles · OpenFreeMap · Relieve: Mapzen/AWS · En España: edificios © Dirección General del Catastro ortofoto y alturas LiDAR PNOA © <a href="https://www.ign.es" target="_blank" rel="noopener">IGN</a> (CC BY 4.0)';
+    credit.innerHTML = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · OpenMapTiles · OpenFreeMap · Relieve: Mapzen/AWS · En España: edificios © Dirección General del Catastro, ortofoto y alturas LiDAR PNOA © <a href="https://www.ign.es" target="_blank" rel="noopener">IGN</a> (CC BY 4.0)';
     el.appendChild(credit);
+    // fachadas de Mapillary: su atribución se añade en cuanto se usa la primera foto
+    this._credit = () => { if (!credit.querySelector('.mly')) credit.insertAdjacentHTML('beforeend', ' · <span class="mly">Fachadas: © <a href="https://www.mapillary.com" target="_blank" rel="noopener">Mapillary</a> (CC BY-SA)</span>'); };
 
     const scene = new THREE.Scene();
     this.scene = scene;
@@ -348,6 +351,8 @@ export class SceneCartoon {
     this.ortho = !this.noOrtho && orthoCovers(route.lat[0], route.lon[0]) ? new Ortho() : null;
     // y alturas LiDAR de los edificios (forma y altura reales)
     this.lidar = !this.noLidar && lidarCovers(route.lat[0], route.lon[0]) ? new Lidar() : null;
+    // y color real de las fachadas desde las fotos a pie de calle de Mapillary (si el usuario puso su clave)
+    this.facades = this.mlyToken ? new Facades(this.mlyToken) : null;
     this.kx = 111320 * Math.cos((this.lat0 * Math.PI) / 180);
     this.ky = 110574;
     this.h0 = route.ele[0];
@@ -1697,7 +1702,7 @@ export class SceneCartoon {
   _detailFor(c, data) {
     c.detT0 = performance.now();
     const sub = data.per[(c.gcy % SUB) * SUB + (c.gcx % SUB)];
-    if (!sub?.buildings.length || (!this.ortho && !this.lidar)) return;
+    if (!sub?.buildings.length || (!this.ortho && !this.lidar && !this.facades)) return;
     const la0 = y2lat((c.gcy + 1) / SUB), la1 = y2lat(c.gcy / SUB), lo0 = x2lon(c.gcx / SUB), lo1 = x2lon((c.gcx + 1) / SUB);
     const ps = [];
     if (this.lidar) ps.push(this.lidar.get(c.key, la0 - 0.0002, lo0 - 0.0002, la1 + 0.0002, lo1 + 0.0002));
@@ -1707,7 +1712,44 @@ export class SceneCartoon {
       const [a0, b0] = this.ll(x0, z1), [a1, b1] = this.ll(x1, z0);
       ps.push(this.ortho.ensure(a0, b0, a1, b1, c.key));
     }
+    if (this.facades) ps.push(this._facadesFor(c, sub, la0, lo0, la1, lo1));
     c.detP = Promise.all(ps).then(() => { c.detOK = true; });
+  }
+
+  // Color de fachada de los edificios a menos de 40 m de la ruta: de la foto de Mapillary que mejor ve cada pared
+  // que da a la calle (la más cercana y de frente). Se guarda en el edificio (b.facade) para cuando se reconstruya.
+  async _facadesFor(c, sub, la0, lo0, la1, lo1) {
+    const list = await this.facades.images(c.key, la0, lo0, la1, lo1);
+    if (!list.length) return;
+    const xzOf = (la, lo) => this.xz(la, lo), jobs = [];
+    for (const b of sub.buildings) {
+      if (b.facade !== undefined || b.min > 0) continue;
+      const o = b.rings[0];
+      if (!this.nearestRoute(o[0], o[1], 60)) continue;
+      // sentido del anillo: el área con signo dice hacia qué lado queda el exterior
+      let A2 = 0;
+      for (let k = 0; k < o.length; k += 2) { const k2 = (k + 2) % o.length; A2 += o[k] * o[k2 + 1] - o[k2] * o[k + 1]; }
+      const sgn = A2 > 0 ? 1 : -1;
+      b.facade = null;
+      jobs.push((async () => {
+        const cols = [];
+        for (let k = 0; k < o.length; k += 2) {
+          const k2 = (k + 2) % o.length, A = [o[k], o[k + 1]], B = [o[k2], o[k2 + 1]];
+          const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+          if (L < 4) continue;
+          const n = [sgn * (B[1] - A[1]) / L, -sgn * (B[0] - A[0]) / L]; // normal hacia fuera
+          const col = await this.facades.color(list, A, B, n, xzOf);
+          if (col) cols.push(col);
+          if (cols.length >= 2) break;
+        }
+        if (cols.length) {
+          const m = (i) => cols.map((q) => q[i]).sort((p, q) => p - q)[cols.length >> 1];
+          b.facade = [m(0), m(1), m(2)];
+        }
+      })());
+    }
+    await Promise.all(jobs);
+    if (this.facades.used && !this._mlyNote) { this._mlyNote = true; this._credit?.(); }
   }
 
   // Cómo es de verdad cada edificio (reglas para cualquier ruta):
@@ -1762,7 +1804,13 @@ export class SceneCartoon {
     if (out.pitched === undefined && out.tile !== undefined) out.pitched = out.tile;
     // fachada según el uso y el año del Catastro
     const use = b.use || '', yr = b.year || 0, r = hash(Math.round(o[0]), Math.round(o[1]));
-    if (/^2_|^3_/.test(use)) { out.wall = C(['#d8d3c6', '#cfc8b6', '#dcd6c8', '#c9c3b5'][Math.floor(r * 4)]); out.plain = true; }
+    if (b.facade) {
+      // color medido en la foto de la calle, algo aclarado (la foto sale con sombra y más apagada que el cartoon)
+      const col = new THREE.Color().setRGB(b.facade[0] / 255, b.facade[1] / 255, b.facade[2] / 255, THREE.SRGBColorSpace), hsl = {};
+      col.getHSL(hsl);
+      col.setHSL(hsl.h, Math.min(1, hsl.s * 1.1), Math.min(0.95, hsl.l * 1.15 + 0.08));
+      out.wall = col; out.plain = /^2_|^3_/.test(use);
+    } else if (/^2_|^3_/.test(use)) { out.wall = C(['#d8d3c6', '#cfc8b6', '#dcd6c8', '#c9c3b5'][Math.floor(r * 4)]); out.plain = true; }
     else if (/^1_/.test(use) && yr >= 1960 && (b.floors || 0) >= 4) out.wall = C(['#efe4cf', '#e8d6b6', '#f1e9da', '#e2cda9'][Math.floor(r * 4)]);
     else if (yr && yr < 1960) out.wall = C(['#f9f6ef', '#f6f2e8', '#fbf8f1'][Math.floor(r * 3)]); // encalado
     return out;
