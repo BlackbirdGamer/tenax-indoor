@@ -217,11 +217,36 @@ export class Sports {
   }
 
   // Estatua, monumento u obelisco, o fuente, sobre su pedestal en el punto del mapa
-  monument(kind, x, z) {
+  monument(kind, x, z, opts = {}) {
     const sc = this.sc;
     if (sc.nearestRoute(x, z, 3)) return; // nunca encima del recorrido
     const y = sc.surfaceAt(x, z) - sc.h0;
     const stone = new THREE.Color('#d9d2c3'), R = { cx: x, cz: z, ux: 1, uz: 0, vx: 0, vz: 1 };
+    if (kind === 'chapel') return this.chapel(x, z, opts);
+    if (kind === 'heart') return this.heart(x, z, y, opts);
+    if (kind === 'monolith') { this.obox(R, -0.7, 0.7, -0.35, 0.35, y - 0.3, y + (opts.h || 1.1), stone); this.obox(R, -0.5, 0.5, 0.35, 0.38, y + 0.3, y + (opts.h || 1.1) - 0.2, new THREE.Color('#5d6a5a')); return; }
+    if (kind === 'cross') {
+      this.obox(R, -1.2, 1.2, -1.2, 1.2, y - 0.3, y + 0.35, stone); this.obox(R, -0.8, 0.8, -0.8, 0.8, y + 0.35, y + 0.7, stone);
+      this.obox(R, -0.18, 0.18, -0.18, 0.18, y + 0.7, y + 4.2, stone); this.obox(R, -1.0, 1.0, -0.16, 0.16, y + 3.0, y + 3.35, stone);
+      return;
+    }
+    if (kind === 'tower') {
+      const c = new THREE.Color('#d8c9a8');
+      this.obox(R, -2.5, 2.5, -2.5, 2.5, y - 0.5, y + 14, c);
+      for (const [u, v] of [[-2.5, -2.5], [0, -2.5], [2.5 - 0.9, -2.5], [-2.5, 2.5 - 0.6], [0, 2.5 - 0.6], [2.5 - 0.9, 2.5 - 0.6]]) this.obox(R, u, u + 0.9, v, v + 0.6, y + 14, y + 15, c);
+      return;
+    }
+    if (kind === 'windmill') {
+      const white = new THREE.MeshLambertMaterial({ color: '#f3f1ea' });
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.2, 8, 16), white); body.position.set(x, y + 4, z);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(3.0, 2.4, 16), new THREE.MeshLambertMaterial({ color: '#6b4b33' })); cap.position.set(x, y + 9.2, z);
+      this.meshes.push(body, cap);
+      for (let k = 0; k < 4; k++) {
+        const sail = new THREE.Mesh(new THREE.BoxGeometry(0.4, 6, 0.1), new THREE.MeshLambertMaterial({ color: '#7a5a3a' }));
+        sail.geometry.translate(0, 3, 0); sail.position.set(x, y + 8.6, z + 3.1); sail.rotation.z = k * Math.PI / 2 + 0.4; this.meshes.push(sail);
+      }
+      return;
+    }
     if (kind === 'fountain') {
       const basin = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.4, 0.7, 20), new THREE.MeshLambertMaterial({ color: stone }));
       basin.position.set(x, y + 0.35, z);
@@ -265,6 +290,21 @@ export class Sports {
       put(new THREE.TorusGeometry(0.55, 0.12, 6, 14), b, 0, 2.5, 0, 0, 0.8, 0);
       return;
     }
+    if (kind === 'lady') { // dama de bronce con traje de época: falda larga acampanada, mangas abullonadas, pelo recogido
+      const b = metal(opts.bronze || '#5b4a36');
+      put(new THREE.CylinderGeometry(0.28, 0.62, 1.15, 16), b, 0, 0.58, 0);              // falda
+      put(new THREE.CylinderGeometry(0.2, 0.27, 0.55, 12), b, 0, 1.42, 0);               // cuerpo
+      for (const sz of [-1, 1]) {
+        put(new THREE.SphereGeometry(0.15, 10, 8), b, 0, 1.62, sz * 0.27);               // mangas abullonadas
+        put(new THREE.CapsuleGeometry(0.055, 0.42, 2, 6), b, 0.08, 1.33, sz * 0.27, 0, 0, sz * 0.25);
+      }
+      put(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 6), b, 0.2, 1.25, -0.22, 0.4, 0, 0.3); // abanico cerrado
+      put(new THREE.CylinderGeometry(0.06, 0.07, 0.12, 8), b, 0, 1.76, 0);               // cuello
+      put(new THREE.SphereGeometry(0.13, 12, 10), b, 0, 1.92, 0);                        // cabeza
+      put(new THREE.SphereGeometry(0.1, 10, 8), b, -0.1, 2.0, 0);                        // moño
+      for (const sz of [-1, 1]) put(new THREE.SphereGeometry(0.06, 8, 6), b, -0.02, 1.86, sz * 0.12); // rizos
+      return;
+    }
     // Estatua de bronce: figura humana sencilla con un brazo en alto
     const bronze = new THREE.MeshLambertMaterial({ color: '#6f5d43' });
     const add = (geo, px, py, pz, rz = 0) => { const m = new THREE.Mesh(geo, bronze); m.position.set(x + px, y + 2.2 + py, z + pz); m.rotation.z = rz; this.meshes.push(m); };
@@ -273,6 +313,91 @@ export class Sports {
     add(new THREE.SphereGeometry(0.3, 10, 8), 0, 3.15, 0);
     add(new THREE.CapsuleGeometry(0.11, 0.9, 2, 6), 0.55, 3.0, 0, -0.5);
     add(new THREE.CapsuleGeometry(0.11, 0.8, 2, 6), -0.45, 1.95, 0, 0.25);
+  }
+
+  // Ermita andaluza de una nave: muros encalados, zócalo de piedra, tejado de teja a dos aguas, portada con
+  // arco de ladrillo y puerta de madera, y espadaña de ladrillo con cruz sobre la fachada. La puerta mira al camino.
+  chapel(x, z, o) {
+    const sc = this.sc;
+    let R = o.rect ? { ...o.rect } : null;
+    const W = Math.max(4, Math.min(12, R?.W || o.w || 6)), L = Math.max(6, Math.min(22, R?.L || o.l || 9));
+    if (!R) {
+      R = { cx: x, cz: z, ux: 1, uz: 0, vx: 0, vz: 1 };
+      const nr = sc.nearestRoute(x, z, 400);
+      if (nr) { const dx = sc.rx[nr.i] - x, dz = sc.rz[nr.i] - z, d = Math.hypot(dx, dz) || 1; R.ux = dx / d; R.uz = dz / d; R.vx = -R.uz; R.vz = R.ux; }
+    } else {
+      // Fachada en el lado corto más cercano al recorrido
+      const nr = sc.nearestRoute(R.cx, R.cz, 400);
+      if (nr && (sc.rx[nr.i] - R.cx) * R.ux + (sc.rz[nr.i] - R.cz) * R.uz < 0) { R.ux = -R.ux; R.uz = -R.uz; R.vx = -R.vx; R.vz = -R.vz; }
+    }
+    const col = (c) => new THREE.Color(c);
+    const wall = col(o.wall || '#f4f2ec'), trim = col(o.trim || '#c98a4e'), roofC = col(o.roof || '#b4553a'), door = col(o.door || '#5a3a26'), plinth = col(o.plinth || '#a9a39a');
+    let y0 = Infinity;
+    for (const [u, v] of [[-L / 2, -W / 2], [L / 2, -W / 2], [L / 2, W / 2], [-L / 2, W / 2]]) y0 = Math.min(y0, sc.surfaceAt(R.cx + R.ux * u + R.vx * v, R.cz + R.uz * u + R.vz * v) - sc.h0);
+    const H = o.h || 4.2, ridge = H + W * 0.32, f = L / 2;   // u = f es la fachada
+    const P = (u, v, yy) => [R.cx + R.ux * u + R.vx * v, yy, R.cz + R.uz * u + R.vz * v];
+    const q = (a, b, c, d, cl) => { this.m.solid.quad(a, b, c, d, cl); this.m.solid.quad(d, c, b, a, cl); };
+    this.obox(R, -f, f, -W / 2, W / 2, y0 - 1, y0 + H, wall, wall);                 // nave encalada
+    this.obox(R, -f - 0.05, f + 0.05, -W / 2 - 0.05, W / 2 + 0.05, y0 - 1, y0 + 0.8, plinth); // zócalo de piedra
+    // Hastiales (triángulos) y faldones del tejado, con un poco de alero
+    for (const u of [-f, f]) q(P(u, -W / 2, y0 + H), P(u, W / 2, y0 + H), P(u, 0, y0 + ridge), P(u, 0, y0 + ridge), wall);
+    const e = 0.35;
+    q(P(-f - e, -W / 2 - e, y0 + H - 0.1), P(f + e, -W / 2 - e, y0 + H - 0.1), P(f + e, 0, y0 + ridge + 0.05), P(-f - e, 0, y0 + ridge + 0.05), roofC);
+    q(P(f + e, W / 2 + e, y0 + H - 0.1), P(-f - e, W / 2 + e, y0 + H - 0.1), P(-f - e, 0, y0 + ridge + 0.05), P(f + e, 0, y0 + ridge + 0.05), roofC);
+    // Cornisa de ladrillo en el hastial de la fachada
+    q(P(f + 0.08, -W / 2 - 0.1, y0 + H - 0.1), P(f + 0.08, 0, y0 + ridge), P(f + 0.08, 0, y0 + ridge + 0.3), P(f + 0.08, -W / 2 - 0.1, y0 + H + 0.2), trim);
+    q(P(f + 0.08, 0, y0 + ridge), P(f + 0.08, W / 2 + 0.1, y0 + H - 0.1), P(f + 0.08, W / 2 + 0.1, y0 + H + 0.2), P(f + 0.08, 0, y0 + ridge + 0.3), trim);
+    // Portada: recercado de ladrillo, arco y puerta de madera
+    const dw = Math.min(1.9, W * 0.32), dh = Math.min(3.0, H * 0.72);
+    this.obox(R, f, f + 0.12, -dw / 2 - 0.45, dw / 2 + 0.45, y0, y0 + dh + 0.6, trim);
+    this.obox(R, f + 0.12, f + 0.16, -dw / 2, dw / 2, y0, y0 + dh - dw / 2, door);
+    for (let k = 0; k < 8; k++) { // arco de medio punto con la puerta dentro
+      const a0 = Math.PI * k / 8, a1 = Math.PI * (k + 1) / 8, cy = y0 + dh - dw / 2;
+      q(P(f + 0.165, -Math.cos(a0) * dw / 2, cy), P(f + 0.165, -Math.cos(a1) * dw / 2, cy), P(f + 0.165, -Math.cos(a1) * dw / 2, cy + Math.sin(a1) * dw / 2), P(f + 0.165, -Math.cos(a0) * dw / 2, cy + Math.sin(a0) * dw / 2), door);
+    }
+    // Espadaña de ladrillo con hueco y cruz, sobre el vértice de la fachada
+    if (o.bellGable !== false) {
+      const top = y0 + ridge + 1.6;
+      this.obox(R, f - 0.6, f + 0.05, -0.75, 0.75, y0 + ridge - 0.6, top, trim);
+      this.obox(R, f + 0.05, f + 0.08, -0.38, 0.38, y0 + ridge + 0.1, top - 0.45, col('#ffffff'));
+      this.obox(R, f + 0.08, f + 0.1, -0.05, 0.05, y0 + ridge + 0.2, top - 0.55, col('#2b2b2b'));
+      this.obox(R, f + 0.08, f + 0.1, -0.22, 0.22, top - 0.95, top - 0.86, col('#2b2b2b'));
+      q(P(f - 0.6, -0.85, top), P(f + 0.08, -0.85, top), P(f + 0.08, 0, top + 0.45), P(f - 0.6, 0, top + 0.45), trim);
+      q(P(f + 0.08, 0.85, top), P(f - 0.6, 0.85, top), P(f - 0.6, 0, top + 0.45), P(f + 0.08, 0, top + 0.45), trim);
+    }
+    // Hornacina pequeña al lado (como la de la Escarihuela)
+    if (o.side === 'shrine') {
+      const Rs = { ...R, cx: R.cx + R.ux * (f - 1.5) + R.vx * (W / 2 + 2.2), cz: R.cz + R.uz * (f - 1.5) + R.vz * (W / 2 + 2.2) };
+      this.obox(Rs, -0.8, 0.8, -0.8, 0.8, y0 - 0.5, y0 + 1.8, wall, roofC);
+      this.obox(Rs, 0.8, 0.85, -0.4, 0.4, y0 + 0.4, y0 + 1.4, door);
+    }
+  }
+
+  // Corazón blanco abierto con una cruz azul dentro, sobre un parterre (monumento a los sanitarios)
+  heart(x, z, y, o) {
+    const mat = new THREE.MeshLambertMaterial({ color: o.color || '#f5f5f5' });
+    const shape = new THREE.Shape();
+    shape.moveTo(0, -2.2);
+    shape.bezierCurveTo(-1.2, -1.2, -2.6, -0.2, -2.4, 1.2);
+    shape.bezierCurveTo(-2.2, 2.4, -0.6, 2.6, 0, 1.4);
+    shape.bezierCurveTo(0.6, 2.6, 2.2, 2.4, 2.4, 1.2);
+    shape.bezierCurveTo(2.6, -0.2, 1.2, -1.2, 0, -2.2);
+    const hole = new THREE.Path();
+    hole.moveTo(0, -1.7);
+    hole.bezierCurveTo(-1.0, -0.9, -2.0, -0.1, -1.9, 1.1);
+    hole.bezierCurveTo(-1.75, 1.95, -0.6, 2.05, 0, 1.0);
+    hole.bezierCurveTo(0.6, 2.05, 1.75, 1.95, 1.9, 1.1);
+    hole.bezierCurveTo(2.0, -0.1, 1.0, -0.9, 0, -1.7);
+    shape.holes.push(hole);
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.35, bevelEnabled: false, curveSegments: 10 });
+    const nr = this.sc.nearestRoute(x, z, 400);
+    const yaw = nr ? Math.atan2(this.sc.rx[nr.i] - x, this.sc.rz[nr.i] - z) : 0;
+    const h = new THREE.Mesh(geo, mat); h.position.set(x, y + 2.6, z); h.rotation.y = yaw; h.scale.setScalar(1.1);
+    const crossM = new THREE.MeshLambertMaterial({ color: o.cross || '#2f8fd8' });
+    const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.7, 2.0, 0.3), crossM), c2 = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.7, 0.3), crossM);
+    for (const c of [c1, c2]) { c.position.set(x, y + 3.6, z); c.rotation.y = yaw; }
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.6, 0.5, 16), new THREE.MeshLambertMaterial({ color: '#cfc8b8' })); base.position.set(x, y + 0.25, z);
+    this.meshes.push(h, c1, c2, base);
   }
 
   // Público: cuerpos y cabezas en dos InstancedMesh; los que animan saltan (ver tick)

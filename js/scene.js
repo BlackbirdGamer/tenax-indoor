@@ -1,7 +1,9 @@
 // Vista 3D con CesiumJS: Google Photorealistic 3D Tiles (si hay clave) o relieve + satélite.
 /* global Cesium */
-import { Rider } from './rider.js?v=41';
-import { sampleAt } from './gpx.js?v=41';
+import { Rider } from './rider.js?v=44';
+import { sampleAt } from './gpx.js?v=44';
+
+const TOUCH = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
 
 export class Scene3D {
   constructor(containerId) {
@@ -23,6 +25,7 @@ export class Scene3D {
   // free = cámara libre con el ratón o el dedo
   setCameraMode(m) {
     this.camMode = m;
+    if (this.viewer) this.viewer.scene.screenSpaceCameraController.enableInputs = m === 'free' && !TOUCH;
     if (m === 'rider') { this.camRange = 5.6; this.camPitch = -9; }
     if (this.rider) this.rider.point.show = m === 'drone' || m === 'chase' || m === 'free';
     if (m === 'chase') { this.camRange = 60; this.camPitch = -14; }
@@ -56,6 +59,9 @@ export class Scene3D {
     // de -9° a -29° un fotograma de cada tres): eran los botes que se veían. La app ya evita que la
     // cámara se meta bajo el suelo por su cuenta.
     v.scene.screenSpaceCameraController.enableCollisionDetection = false;
+    // La cámara solo la mueve la app: tocar o arrastrar sobre la escena no la mueve (salvo cámara libre con ratón)
+    v.scene.screenSpaceCameraController.enableInputs = this.camMode === 'free' && !TOUCH;
+    v.cesiumWidget.screenSpaceEventHandler.removeInputAction(Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
     v.scene.globe.depthTestAgainstTerrain = true;
     v.scene.globe.tileCacheSize = this.mobile ? 400 : 1000; // relieve: guardar más teselas (vista + exploración)
     v.scene.skyAtmosphere.show = true;

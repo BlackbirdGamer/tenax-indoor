@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#4B5320" />
   <title>TENAX Indoor</title>
@@ -13,7 +13,7 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=41" rel="stylesheet" />
+  <link href="css/style.css?v=44" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -226,7 +226,7 @@
 
   <section id="hud" hidden>
     <div class="panel left">
-      <div class="box">
+      <div class="box" data-min="Mapa">
         <div class="label" id="route-name">Ruta</div>
         <canvas id="minimap"></canvas>
       </div>
@@ -235,7 +235,7 @@
         <button id="dev-hr" class="dev" title="Pulso">❤</button>
       </div>
       <div id="terrain-ahead" class="terrain-ahead" hidden></div>
-      <div class="box stats">
+      <div class="box stats" data-min="Estadísticas">
         <div class="label">Estadísticas</div>
         <table>
           <tr><td>5 segundos</td><td><b id="v-b5">–</b> W</td></tr>
@@ -252,7 +252,7 @@
       </div>
     </div>
 
-    <div class="panel center hudtop box">
+    <div class="panel center hudtop box" data-min="Datos">
       <div class="topbar">
         <div class="tb"><b id="v-speed">0</b><i>km/h</i></div>
         <div class="tb"><b id="v-dist">0</b><i>km</i></div>
@@ -282,11 +282,11 @@
     <div id="place-tag" class="place-tag" hidden></div>
 
     <div class="panel right">
-      <div class="box" id="grade-tile"><span class="label">PENDIENTE</span><b class="grade"><span id="v-grade">0</span> %</b></div>
-      <div class="box"><span class="label">LO QUE VIENE · 2 km</span><canvas id="lookahead"></canvas></div>
+      <div class="box" id="grade-tile" data-min="Pendiente"><span class="label">PENDIENTE</span><b class="grade"><span id="v-grade">0</span> %</b></div>
+      <div class="box" data-min="Lo que viene"><span class="label">LO QUE VIENE · 2 km</span><canvas id="lookahead"></canvas></div>
     </div>
 
-    <div class="bottom box">
+    <div class="bottom box" data-min="Perfil">
       <div id="climb-info" class="climb"></div>
       <canvas id="profile"></canvas>
     </div>
@@ -297,7 +297,7 @@
       <div id="audit-sum" class="audit-sum"></div>
       <ol id="audit-list" class="audit-list"></ol>
     </div>
-    <div id="viewer-bar" class="viewer-bar box" hidden>
+    <div id="viewer-bar" class="viewer-bar box" data-min="Visor" hidden>
       <div class="vw-info">
         <b>VISOR</b>
         <span id="vw-km">0 km</span>
@@ -324,6 +324,7 @@
           <option value="drone">Cámara: pájaro</option>
           <option value="free">Cámara: libre</option>
         </select>
+        <button id="vw-panels" title="Minimizar o mostrar todos los paneles">▭ Paneles</button>
         <button id="vw-audit" title="Revisión automática del recorrido" hidden>Revisión</button>
         <button id="vw-exit" class="danger">Salir</button>
       </div>
@@ -340,6 +341,7 @@
       <button id="btn-zoom-out" title="Alejar">－</button>
       <button id="btn-tilt-up" title="Cámara más alta">⤒</button>
       <button id="btn-tilt-down" title="Cámara más baja">⤓</button>
+      <button id="btn-panels" title="Minimizar o mostrar todos los paneles">▭ Paneles</button>
       <button id="btn-pause">Pausa</button>
       <button id="btn-end" class="danger">Terminar</button>
     </div>
@@ -361,6 +363,6 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=41"></script>
+  <script type="module" src="js/app.js?v=44"></script>
 </body>
 </html>

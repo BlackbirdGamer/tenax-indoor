@@ -7,10 +7,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { fromCatalog, fromName, fromWikidata } from './landmarks.js?v=44';
+const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=41';
-import { decodeMvt } from './mvt.js?v=41';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=41';
+import { RIDER_PARAMS } from './rider-params.js?v=44';
+import { decodeMvt } from './mvt.js?v=44';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=44';
 
 const Z = 14;           // nivel de tesela (≈ 2 km de lado en España)
 const SUB = 4;          // trozos por lado de tesela (≈ 500 m)
@@ -217,7 +219,7 @@ export class SceneCartoon {
     if (m === 'drone') { this.camRange = 260; this.camPitch = -40; }
     if (this.marker) this.marker.visible = m === 'drone' || m === 'free';
     if (this.controls) {
-      this.controls.enabled = m === 'free';
+      this.controls.enabled = m === 'free' && !(matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1);
       if (m === 'free') this.controls.target.copy(this.riderGroup.position);
     }
   }
@@ -457,7 +459,7 @@ export class SceneCartoon {
   _osmDetails() {
     if (this.osmP) return this.osmP;
     const { route } = this;
-    const key = 'rodillo3d.osm.' + (route.name || '') + '.' + Math.round(route.total);
+    const key = 'rodillo3d.osm2.' + (route.name || '') + '.' + Math.round(route.total);
     this.osmP = (async () => {
       let data = null;
       try { data = JSON.parse(localStorage.getItem(key) || 'null'); } catch {}
@@ -478,6 +480,9 @@ export class SceneCartoon {
           nwr["tourism"="artwork"]${A};
           nwr["historic"~"^(memorial|monument)$"]${A};
           nwr["amenity"="fountain"]${A};
+          nwr["historic"~"^(wayside_cross|wayside_shrine)$"]${A};
+          node["amenity"="place_of_worship"]["name"]${A};
+          node["man_made"~"^(windmill|cross)$"]${A};
         );out tags geom qt;`;
         const urls = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
         for (const url of [...urls, ...urls]) {
@@ -512,10 +517,17 @@ export class SceneCartoon {
             : at === 'sculpture' && !/monumento a |homenaje|estatua/.test(nm) ? 'sculpture'
             : /statue|sculpture/.test(at) || /statue/.test(mem) ? 'statue'
             : mem === 'obelisk' || t.historic === 'monument' || at === 'obelisk' ? 'monument' : null;
-          if (kind) o.art.push({ kind, x: c[0], z: c[1], name: t.name || '' });
-          else if ((t.tourism === 'artwork' || t.historic) && !/plaque|graffiti|mural|stone|street_art|blue_plaque/.test(at + mem)) {
-            // Obra con nombre pero sin forma en el mapa: no se inventa, se marca para comprobarla
-            this._note(-1, c[0], c[1], t.name ? 'doubt' : 'info', (t.name ? `«${t.name}»` : 'Obra o recuerdo') + ': el mapa no dice qué forma tiene (' + (at || mem || t.historic || 'sin tipo') + '), no se dibuja');
+          const plain = /plaque|graffiti|mural|street_art|blue_plaque/i.test(at + mem) || t.tourism === 'information';
+          // Norma de elementos con nombre: mapa → catálogo de fotos → Wikidata → palabras del nombre (ver landmarks.js)
+          const cat = fromCatalog(t.name);
+          const found = cat || (kind ? { kind, opts: {}, how: 'mapa' } : null) ||
+            (!plain && (t.name || t.wikidata) ? (await fromWikidata(t.wikidata)) || fromName(t.name) || fromName(t.historic === 'wayside_cross' ? 'cruz' : t.historic === 'wayside_shrine' ? 'ermita' : t.man_made || '') : null);
+          if (found && !plain) {
+            o.art.push({ kind: found.kind, opts: found.opts, x: c[0], z: c[1], name: t.name || '', ring: xz.length >= 4 ? ring : null });
+            if (found.how !== 'mapa') this._note(-1, c[0], c[1], 'info', `«${t.name || 'Sin nombre'}»: el mapa no dice su forma; modelado según ${found.how === 'fotos' ? 'fotos del sitio' : found.how === 'Wikidata' ? 'su ficha de Wikidata' : 'su nombre'} (${KIND_ES[found.kind] || found.kind})`);
+          } else if ((t.tourism === 'artwork' || t.historic || t.amenity === 'place_of_worship') && !plain && !/stone/.test(at + mem)) {
+            // Con nombre pero sin forma conocida ni pistas: no se inventa, se marca para comprobarla
+            this._note(-1, c[0], c[1], t.name ? 'doubt' : 'info', (t.name ? `«${t.name}»` : 'Obra o recuerdo') + ': ni el mapa, ni las fotos del catálogo, ni Wikidata, ni el nombre dicen qué forma tiene; no se dibuja');
           }
         }
       }
@@ -1069,7 +1081,18 @@ export class SceneCartoon {
     for (const ar of osm.art) {
       if (!inChunk(ar.x, ar.z)) continue;
       if (this.nearestRoute(ar.x, ar.z, 3)) { this._note(-1, ar.x, ar.z, 'fix', 'Monumento del mapa encima del recorrido: no se dibuja'); continue; }
-      sports.monument(ar.kind, ar.x, ar.z);
+      const opts = { ...(ar.opts || {}) };
+      if (ar.kind === 'chapel') {
+        // La ermita sustituye al edificio genérico del mapa que hay en ese punto y toma su planta y orientación
+        const b = sub.buildings.find((q) => inPoly(q.rings, ar.x, ar.z)) ||
+          sub.buildings.map((q) => [q, orientedRect(q.rings[0])]).filter(([, R]) => Math.hypot(R.cx - ar.x, R.cz - ar.z) < 14).sort((p, q) => Math.hypot(p[1].cx - ar.x, p[1].cz - ar.z) - Math.hypot(q[1].cx - ar.x, q[1].cz - ar.z))[0]?.[0];
+        if (b) {
+          const R = orientedRect(b.rings[0]);
+          if (R.L > 24 || R.W > 14) { this._note(-1, ar.x, ar.z, 'info', `«${ar.name}» está dentro de un edificio grande: se deja ese edificio`); continue; }
+          special.add(b); opts.rect = R;
+        }
+      }
+      sports.monument(ar.kind, ar.x, ar.z, opts);
     }
     // La propia ruta, solo donde el mapa no tiene ya el camino o la calle por la que pasa:
     // tierra en el campo y asfalto en la ciudad. Si va por una calle o camino del mapa, se ve ese.

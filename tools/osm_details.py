@@ -24,6 +24,9 @@ def main(gpx):
       nwr["tourism"="artwork"]{A};
       nwr["historic"~"^(memorial|monument)$"]{A};
       nwr["amenity"="fountain"]{A};
+      nwr["historic"~"^(wayside_cross|wayside_shrine)$"]{A};
+      node["amenity"="place_of_worship"]["name"]{A};
+      node["man_made"~"^(windmill|cross)$"]{A};
     );out tags geom qt;'''
     body = urllib.parse.urlencode({'data': q}).encode()
     for attempt in range(12):
@@ -41,7 +44,7 @@ def main(gpx):
     for e in j['elements']:
         p = [[e['lat'], e['lon']]] if 'lat' in e else [[g['lat'], g['lon']] for g in e.get('geometry', [])] if e.get('geometry') else [[e['center']['lat'], e['center']['lon']]] if 'center' in e else []
         if p:
-            keep = {k: v for k, v in (e.get('tags') or {}).items() if k in ('building', 'leisure', 'amenity', 'man_made', 'tourism', 'historic', 'artwork_type', 'memorial', 'name', 'brand')}
+            keep = {k: v for k, v in (e.get('tags') or {}).items() if k in ('building', 'leisure', 'amenity', 'man_made', 'tourism', 'historic', 'artwork_type', 'memorial', 'name', 'brand', 'wikidata')}
             out.append({'t': keep, 'p': [[round(a, 6), round(b, 6)] for a, b in p]})
     dst = re.sub(r'\.gpx$', '.osm.json', gpx)
     json.dump({'source': 'OpenStreetMap (ODbL)', 'bbox': A, 'elements': out}, open(dst, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))

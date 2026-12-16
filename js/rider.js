@@ -1,6 +1,6 @@
 // Ciclista 3D: carga el modelo (carretera o montaña) y anima pedaleo, piernas y ruedas.
 /* global Cesium */
-import { RIDER_PARAMS } from './rider-params.js?v=41';
+import { RIDER_PARAMS } from './rider-params.js?v=44';
 
 const NODES = ['wheel_front', 'wheel_rear', 'crank', 'pedal_R', 'pedal_L',
   'thigh_R', 'shin_R', 'foot_R', 'thigh_L', 'shin_L', 'foot_L'];

@@ -340,3 +340,62 @@ input, select {
 .audit-list .doubt .dot { background: #f2b33d; } .audit-list .fix .dot { background: #59c27a; } .audit-list .info .dot { background: #7aa7e0; }
 .audit-list .acts { display: flex; gap: 4px; } .audit-list .acts button, .audit-list .acts a { font-size: 12px; padding: 3px 8px; }
 #vw-audit.warn { border-color: #f2b33d; }
+
+/* Paneles minimizables */
+#hud [data-min] { position: relative; }
+#hud .panel.center[data-min], #hud .viewer-bar[data-min], #hud .bottom[data-min] { position: fixed; }
+.minbtn {
+  position: absolute; top: 3px; right: 3px; z-index: 2; width: 26px; height: 22px; padding: 0; line-height: 1;
+  font-size: 16px; font-weight: 700; border-radius: 7px; background: rgba(255,255,255,.1); color: var(--muted);
+}
+.is-min > :not(.minbtn) { display: none !important; }
+.is-min { padding: 0 !important; width: auto !important; min-width: 0 !important; height: auto !important; border-width: 1px !important; }
+.is-min > .minbtn { position: static; width: auto; height: auto; padding: 6px 12px; font-size: 13px; color: var(--txt); background: transparent; border: 0; white-space: nowrap; }
+.panel.left:has(> .is-min), .panel.right:has(> .is-min) { align-items: flex-start; }
+.panel.right:has(> .is-min) { align-items: flex-end; }
+.bottom.is-min { left: 10px; right: auto; }
+.panel.center .topbar, #grade-tile, .vw-info { padding-right: 26px; }
+
+/* Pantalla táctil: nada se mueve al tocar la escena; solo los botones responden */
+html.touch, html.touch body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html.touch #cesium, html.touch #toon, html.touch #toon canvas, html.touch #cesium canvas { touch-action: none; }
+html.touch #hud { touch-action: manipulation; }
+html.touch #hud button, html.touch #hud select, html.touch #hud input { touch-action: manipulation; }
+html.touch .audit-list { touch-action: pan-y; }
+html.touch .minbtn { width: 34px; height: 30px; }
+html.touch .is-min > .minbtn { width: auto; height: auto; padding: 9px 14px; }
+html.touch #setup { -webkit-user-select: text; user-select: text; }
+.box > .label, #grade-tile { padding-right: 30px; }
+html.touch .box > .label, html.touch #grade-tile, html.touch .vw-info, html.touch .panel.center .topbar { padding-right: 40px; }
+#hud.viewer .bottom { bottom: calc(var(--vwh, 120px) + 82px); }
+
+/* Móvil: el visor abajo del todo y compacto; el resto se apila encima sin taparse */
+@media (max-width: 640px) {
+  #hud.viewer .controls { display: none; }
+  .viewer-bar { bottom: 6px; padding: 6px; }
+  .vw-info { gap: 8px; font-size: 12px; margin-bottom: 4px; }
+  .vw-tiles { margin-left: 0; font-size: 11px; }
+  .vw-btns { gap: 4px; }
+  .vw-btns button, .vw-btns select { padding: 6px 8px; font-size: 13px; }
+  .vw-btns .primary { min-width: 0; }
+  #hud.viewer .bottom { bottom: calc(var(--vwh, 120px) + 12px); }
+  #hud.viewer .panel.left { top: 64px; bottom: auto; }
+  #hud.viewer .panel.right { top: 64px; }
+  .panel.right .box:last-child { padding: 6px; }
+  .bottom { bottom: calc(var(--ctlh, 44px) + 16px); }
+  .panel.left { bottom: calc(var(--ctlh, 44px) + 110px); }
+  .controls { bottom: 8px; }
+  .controls button { padding: 6px 9px; font-size: 13px; }
+  #toast { max-width: 80vw; font-size: 14px; }
+}
+#hud #grade-tile > .label { padding-right: 0; }
+@media (max-width: 640px) { .panel.right { width: 150px; } #grade-tile { gap: 4px; } #grade-tile .label { font-size: 9px; } }
+@media (max-width: 640px) {
+  .controls { flex-wrap: wrap; justify-content: center; overflow: visible; }
+  .controls .sim { flex: 1 1 100%; justify-content: center; }
+  .controls .sim input { flex: 1; width: auto; }
+  #hud:not(.viewer) .panel.right { top: calc(var(--toph, 150px) + 12px); }
+  #hud:not(.viewer) .place-tag { top: calc(var(--toph, 150px) + 12px); left: 6px; transform: none; max-width: calc(100vw - 170px); font-size: 13px; }
+  .terrain-ahead { display: none; }
+  .panel.left { bottom: calc(var(--ctlh, 44px) + 120px); }
+}
