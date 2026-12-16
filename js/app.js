@@ -1,16 +1,16 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=35';
-import { BikePhysics } from './physics.js?v=35';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=35';
-import { SessionStats, fmtTime, POWER_ZONES } from './metrics.js?v=35';
-import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=35';
-import { readActivityFiles } from './activity.js?v=35';
-import { Scene3D } from './scene.js?v=35';
-import { Hud, toast } from './hud.js?v=35';
-import { buildTcx, download } from './tcx.js?v=35';
-import { Bridge } from './connect.js?v=35';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=41';
+import { BikePhysics } from './physics.js?v=41';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=41';
+import { SessionStats, fmtTime, POWER_ZONES } from './metrics.js?v=41';
+import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=41';
+import { readActivityFiles } from './activity.js?v=41';
+import { Scene3D } from './scene.js?v=41';
+import { Hud, toast } from './hud.js?v=41';
+import { buildTcx, download } from './tcx.js?v=41';
+import { Bridge } from './connect.js?v=41';
 
-const APP_VERSION = 'v0.5.3';
+const APP_VERSION = 'v0.6.0';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -183,6 +183,8 @@ async function pickRoute(key) {
     setRouteStatus('Cargando ruta…');
     const r = await fetch(x.file);
     await loadText(await r.text(), x.label, x.label);
+    // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=41';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
@@ -389,7 +391,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=35');
+      const { SceneCartoon } = await import('./cartoon.js?v=41');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
@@ -426,6 +428,7 @@ async function startSession(m) {
   $('pl-skip').onclick = () => pre.cancel();
   await pre.done;
   $('preload').hidden = true;
+  startAudit();
   running = true; paused = false; finished = false;
   startTime = Date.now();
   $('btn-pause').textContent = 'Pausa';
@@ -549,8 +552,44 @@ function viewerFrame(now, dt) {
     el.textContent = `${st.label}: ${st.loaded ? 'cargado' : 'cargando…'}${st.failed ? ` · ${st.failed} fallos` : ''}`;
     el.className = 'vw-tiles ' + (st.failed ? 'bad' : st.loaded ? 'ok' : 'busy');
     viewer.lastStatus = now;
+    if (scene.audit && scene.audit.length !== viewer.auditN) { viewer.auditN = scene.audit.length; renderAudit(); }
   }
 }
+// ---------- Revisión automática (modo cartoon) ----------
+function startAudit() {
+  const b = $('vw-audit');
+  b.hidden = !(mode === 'viewer' && scene.auditAll);
+  if (b.hidden) return;
+  b.textContent = 'Revisión: revisando…';
+  scene.auditAll((d, n) => { b.textContent = `Revisión: ${Math.round((d / n) * 100)} %`; renderAudit(); })
+    .then(() => renderAudit());
+  renderAudit();
+}
+function renderAudit() {
+  if (!scene.audit) return;
+  const items = scene.audit;
+  const doubts = items.filter((a) => a.level === 'doubt').length, fixes = items.filter((a) => a.level === 'fix').length;
+  const b = $('vw-audit');
+  if (scene.audited) b.textContent = doubts ? `Revisión: ${doubts} dudas` : 'Revisión: sin dudas';
+  b.classList.toggle('warn', doubts > 0);
+  $('audit-sum').textContent = `${scene.audited ? 'Ruta completa revisada' : 'Revisando la ruta…'} · ${doubts} dudosos · ${fixes} corregidos · ${items.length - doubts - fixes} notas`;
+  if ($('audit-panel').hidden) return;
+  const ol = $('audit-list');
+  ol.innerHTML = '';
+  const order = { doubt: 0, fix: 1, info: 2 };
+  for (const a of [...items].sort((p, q) => order[p.level] - order[q.level] || p.d - q.d)) {
+    const li = document.createElement('li');
+    li.className = a.level;
+    li.innerHTML = `<span class="dot"></span><b>km ${(a.d / 1000).toFixed(2)}</b><span></span><span class="acts"><button class="ghost">Ver</button><a class="ghost btn" target="_blank" rel="noopener">Mapa</a></span>`;
+    li.children[2].textContent = a.text;
+    li.querySelector('button').onclick = () => { viewer.playing = false; updatePlayBtn(); viewer.target = a.d; };
+    li.querySelector('a').href = `https://www.google.com/maps/@${a.lat.toFixed(6)},${a.lon.toFixed(6)},90m/data=!3m1!1e3`;
+    ol.appendChild(li);
+  }
+}
+$('vw-audit').onclick = () => { $('audit-panel').hidden = !$('audit-panel').hidden; renderAudit(); };
+$('audit-close').onclick = () => { $('audit-panel').hidden = true; };
+
 function viewerJump(meters) {
   viewer.target = Math.max(0, Math.min(route.total, viewer.target + meters));
 }
@@ -563,7 +602,7 @@ $('vw-fwd1k').onclick = () => viewerJump(1000);
 $('vw-play').onclick = () => { viewer.playing = !viewer.playing; if (viewer.target >= route.total) viewer.target = 0; updatePlayBtn(); };
 $('vw-speed').onchange = (e) => { viewer.speed = Number(e.target.value); };
 $('vw-cam').onchange = (e) => scene.setCameraMode(e.target.value);
-$('vw-exit').onclick = () => { running = false; viewer.playing = false; $('hud').hidden = true; $('setup').hidden = false; go('route'); };
+$('vw-exit').onclick = () => { $('audit-panel').hidden = true; running = false; viewer.playing = false; $('hud').hidden = true; $('setup').hidden = false; go('route'); };
 // Clic en el perfil inferior: saltar a ese punto (en el visor)
 $('profile').addEventListener('click', (e) => {
   if (mode !== 'viewer' || !route) return;

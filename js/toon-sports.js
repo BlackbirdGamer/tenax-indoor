@@ -242,6 +242,29 @@ export class Sports {
       this.meshes.push(ob);
       return;
     }
+    const metal = (c) => new THREE.MeshLambertMaterial({ color: c });
+    const put = (geo, mat, px, py, pz, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x + px, y + 2.2 + py, z + pz); m.rotation.set(rx, ry, rz); this.meshes.push(m); };
+    if (kind === 'animal') { // toro (u otro animal) de bronce oscuro, a cuatro patas
+      const b = metal('#3b332b');
+      put(new THREE.CapsuleGeometry(0.55, 1.4, 4, 10), b, 0, 1.35, 0, 0, 0, Math.PI / 2);
+      put(new THREE.SphereGeometry(0.42, 10, 8), b, 1.15, 1.6, 0);
+      for (const sz of [-1, 1]) put(new THREE.ConeGeometry(0.07, 0.5, 6), metal('#d9cfb8'), 1.2, 2.0, sz * 0.3, sz * 0.6, 0, 0.3);
+      for (const [lx, lz] of [[0.6, 0.3], [0.6, -0.3], [-0.6, 0.3], [-0.6, -0.3]]) put(new THREE.CylinderGeometry(0.11, 0.09, 1.0, 6), b, lx, 0.5, lz);
+      return;
+    }
+    if (kind === 'bust') { // busto sobre columna
+      const b = metal('#6f5d43');
+      put(new THREE.CylinderGeometry(0.5, 0.6, 0.6, 10), b, 0, 0.3, 0);
+      put(new THREE.SphereGeometry(0.38, 12, 10), b, 0, 0.95, 0);
+      return;
+    }
+    if (kind === 'sculpture') { // escultura abstracta: volúmenes de metal
+      const b = metal('#9aa3ab');
+      put(new THREE.BoxGeometry(0.5, 2.6, 0.5), b, -0.3, 1.3, 0, 0, 0.4, 0.12);
+      put(new THREE.BoxGeometry(0.4, 1.8, 0.4), b, 0.35, 0.9, 0.1, 0, -0.3, -0.18);
+      put(new THREE.TorusGeometry(0.55, 0.12, 6, 14), b, 0, 2.5, 0, 0, 0.8, 0);
+      return;
+    }
     // Estatua de bronce: figura humana sencilla con un brazo en alto
     const bronze = new THREE.MeshLambertMaterial({ color: '#6f5d43' });
     const add = (geo, px, py, pz, rz = 0) => { const m = new THREE.Mesh(geo, bronze); m.position.set(x + px, y + 2.2 + py, z + pz); m.rotation.z = rz; this.meshes.push(m); };

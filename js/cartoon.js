@@ -8,9 +8,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=35';
-import { decodeMvt } from './mvt.js?v=35';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=35';
+import { RIDER_PARAMS } from './rider-params.js?v=41';
+import { decodeMvt } from './mvt.js?v=41';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=41';
 
 const Z = 14;           // nivel de tesela (≈ 2 km de lado en España)
 const SUB = 4;          // trozos por lado de tesela (≈ 500 m)
@@ -256,6 +256,10 @@ export class SceneCartoon {
     this.routeDem = null;
     this.routeReady = false;
     this.crowds = new Map();
+    this.osm = null;      // detalles exactos de OpenStreetMap a lo largo de la ruta (gradas, gasolineras, estatuas…)
+    this.osmP = null;
+    this.audit = [];      // revisión automática: lo corregido y lo dudoso, con su punto de la ruta
+    this.auditKeys = new Set();
     this.idx = null;
     this.heading = this.bikeHeading = this.camHeading = null;
     this.camLift = 0;
@@ -429,9 +433,153 @@ export class SceneCartoon {
         const c = cnt[b] - cnt[a];
         this.relev[i] = route.ele[i] + (c ? (diff[b] - diff[a]) / c : 0);
       }
+      // Regla del relieve: donde el terreno del mapa se separa más de 20 m de la carretera durante 60 m o más
+      // (puente o túnel sin marcar, gran desmonte o error del modelo), se anota como dudoso. Las diferencias
+      // menores son normales en carreteras de montaña (el modelo tiene celdas de 30 m) y el terreno junto a la
+      // carretera ya se ajusta solo a su altura.
+      let run = 0;
+      for (let i = 0; i < n; i++) {
+        const d = this.demAt(lon2x(route.lon[i]), lat2y(route.lat[i]));
+        const off = isNaN(d) ? 0 : d - this.relev[i];
+        if (Math.abs(off) > 20) run++;
+        else run = 0;
+        if (run === Math.max(3, Math.round(60 / route.step))) this._note(i, 0, 0, 'doubt', `El relieve del mapa está ${Math.round(Math.abs(off))} m ${off > 0 ? 'por encima' : 'por debajo'} de la carretera: posible desmonte, terraplén, puente o túnel`);
+      }
       this.routeReady = true;
     })();
     return this.routeDem;
+  }
+
+  // ---------- Reglas estrictas: detalles exactos del mapa ----------
+  // Los elementos especiales (gradas, marquesinas de gasolinera, estatuas, obeliscos, fuentes) SOLO se dibujan
+  // cuando OpenStreetMap los marca expresamente con su etiqueta. Si falta la etiqueta o algo no encaja,
+  // se dibuja lo neutro (un edificio normal o nada) y queda anotado en la revisión. Nunca se inventa.
+  _osmDetails() {
+    if (this.osmP) return this.osmP;
+    const { route } = this;
+    const key = 'rodillo3d.osm.' + (route.name || '') + '.' + Math.round(route.total);
+    this.osmP = (async () => {
+      let data = null;
+      try { data = JSON.parse(localStorage.getItem(key) || 'null'); } catch {}
+      if (!data && route.osmUrl) {
+        try { const res = await fetch(route.osmUrl); if (res.ok) data = (await res.json()).elements; } catch (e) { console.warn('Detalles guardados no disponibles', e); }
+      }
+      if (!data) {
+        // Rectángulo que contiene la ruta (consulta ligera); luego se descarta lo que esté a más de 150 m
+        let la0 = 90, la1 = -90, lo0 = 180, lo1 = -180;
+        for (let i = 0; i < route.n; i++) { la0 = Math.min(la0, route.lat[i]); la1 = Math.max(la1, route.lat[i]); lo0 = Math.min(lo0, route.lon[i]); lo1 = Math.max(lo1, route.lon[i]); }
+        const A = `(${(la0 - 0.002).toFixed(5)},${(lo0 - 0.002).toFixed(5)},${(la1 + 0.002).toFixed(5)},${(lo1 + 0.002).toFixed(5)})`;
+        const q = `[out:json][timeout:60];(
+          way["building"~"^(grandstand|stadium)$"]${A};
+          way["leisure"~"^(stadium|track|pitch)$"]${A};
+          nwr["amenity"="fuel"]${A};
+          way["building"="roof"]${A};
+          way["man_made"="canopy"]${A};
+          nwr["tourism"="artwork"]${A};
+          nwr["historic"~"^(memorial|monument)$"]${A};
+          nwr["amenity"="fountain"]${A};
+        );out tags geom qt;`;
+        const urls = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+        for (const url of [...urls, ...urls]) {
+          try {
+            const res = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const j = JSON.parse(await res.text()); // algunos servidores devuelven errores en XML: aquí fallan y se prueba otro
+            data = j.elements.map((e) => ({ t: e.tags || {}, p: e.lat != null ? [[e.lat, e.lon]] : e.center ? [[e.center.lat, e.center.lon]] : (e.geometry || []).map((g) => [g.lat, g.lon]) }))
+              .filter((e) => e.p.length);
+            try { localStorage.setItem(key, JSON.stringify(data)); } catch {}
+            break;
+          } catch (e) { console.warn('Detalles de OpenStreetMap no disponibles en', url, e); }
+        }
+      }
+      const o = { ok: !!data, stands: [], fields: [], fuels: [], roofs: [], art: [] };
+      for (const e of data || []) {
+        const xz = e.p.map(([la, lo]) => this.xz(la, lo));
+        { let cx = 0, cz = 0; for (const p of xz) { cx += p[0] / xz.length; cz += p[1] / xz.length; } if (!this.nearestRoute(cx, cz, 150)) continue; }
+        const ring = new Float32Array(xz.flat());
+        const c = xz.reduce((a, p) => [a[0] + p[0] / xz.length, a[1] + p[1] / xz.length], [0, 0]);
+        const t = e.t;
+        if (/^(grandstand|stadium)$/.test(t.building || '') && xz.length >= 4) o.stands.push({ ring, cx: c[0], cz: c[1], name: t.name || '' });
+        else if (/^(stadium|track|pitch)$/.test(t.leisure || '') && xz.length >= 4) o.fields.push({ ring, cx: c[0], cz: c[1], cls: t.leisure });
+        else if (t.amenity === 'fuel') o.fuels.push({ x: c[0], z: c[1], name: t.name || t.brand || '', ring: xz.length >= 4 ? ring : null });
+        else if ((t.building === 'roof' || t.man_made === 'canopy') && xz.length >= 4) o.roofs.push({ ring, cx: c[0], cz: c[1] });
+        else if (t.amenity === 'fountain') o.art.push({ kind: 'fountain', x: c[0], z: c[1], name: t.name || '' });
+        else {
+          const at = t.artwork_type || '', mem = t.memorial || '';
+          const nm = (t.name || '').toLowerCase();
+          const kind = /toro|bull|caballo|horse|león|leon|lion|águila|aguila/.test(nm) && /statue|sculpture/.test(at + mem) ? 'animal'
+            : /bust/.test(at + mem) ? 'bust'
+            : at === 'sculpture' && !/monumento a |homenaje|estatua/.test(nm) ? 'sculpture'
+            : /statue|sculpture/.test(at) || /statue/.test(mem) ? 'statue'
+            : mem === 'obelisk' || t.historic === 'monument' || at === 'obelisk' ? 'monument' : null;
+          if (kind) o.art.push({ kind, x: c[0], z: c[1], name: t.name || '' });
+          else if ((t.tourism === 'artwork' || t.historic) && !/plaque|graffiti|mural|stone|street_art|blue_plaque/.test(at + mem)) {
+            // Obra con nombre pero sin forma en el mapa: no se inventa, se marca para comprobarla
+            this._note(-1, c[0], c[1], t.name ? 'doubt' : 'info', (t.name ? `«${t.name}»` : 'Obra o recuerdo') + ': el mapa no dice qué forma tiene (' + (at || mem || t.historic || 'sin tipo') + '), no se dibuja');
+          }
+        }
+      }
+      if (!o.ok) this._note(0, this.rx[0], this.rz[0], 'doubt', 'No se pudieron leer los detalles de OpenStreetMap: no se dibuja ninguna grada, marquesina ni estatua');
+      this.osm = o;
+      return o;
+    })();
+    return this.osmP;
+  }
+
+  // ¿Pasa la ruta por dentro de este polígono?
+  _routeHits(ring, R) {
+    const q = this.nearestRoute(R.cx, R.cz, Math.max(R.L, R.W) / 2 + 2);
+    if (!q) return false;
+    for (let i = Math.max(0, q.i - 60); i < Math.min(this.route.n, q.i + 60); i++) if (inPoly([ring], this.rx[i], this.rz[i])) return true;
+    return false;
+  }
+
+  // Anota algo en la revisión automática (se agrupan los avisos iguales a menos de 80 m)
+  _note(i, x, z, level, text) {
+    if (i < 0) { const q = this.nearestRoute(x, z, 400); if (!q) return; i = q.i; }
+    const key = text.replace(/[0-9]+/g, '#') + '|' + Math.round(i * this.route.step / 80);
+    if (this.auditKeys.has(key)) return;
+    this.auditKeys.add(key);
+    this.audit.push({ d: i * this.route.step, level, text, lat: this.route.lat[i], lon: this.route.lon[i] });
+    this.audit.sort((a, b) => a.d - b.d);
+  }
+
+  // Revisión completa: lee el mapa de toda la ruta (sin construir el 3D) y aplica las reglas en cada tramo
+  auditAll(onProgress) {
+    if (this._auditAllP) return this._auditAllP;
+    const { route } = this;
+    const list = [];
+    const seen = new Set();
+    for (let i = 0; i < route.n; i++) {
+      const k = Math.floor(lon2x(route.lon[i])) + '/' + Math.floor(lat2y(route.lat[i]));
+      if (!seen.has(k)) { seen.add(k); list.push(k); }
+    }
+    let done = 0;
+    const gen = this.gen;
+    this._auditAllP = (async () => {
+      const worker = async () => {
+        while (list.length && gen === this.gen) {
+          const k = list.shift(), [x, y] = k.split('/').map(Number);
+          const t = this.tiles.get(k);
+          if (t) await t.p;
+          else {
+            // Solo el mapa (sin relieve ni 3D): se aplican las reglas y se descarta
+            await this._routeProfile(); await this._osmDetails();
+            let mvt = {};
+            try {
+              const res = await fetch(this.mvtUrl.replace('{z}', Z).replace('{x}', x).replace('{y}', y));
+              if (res.ok && res.status !== 204) mvt = decodeMvt(await res.arrayBuffer());
+            } catch (e) { this._note(-1, ...this.xz(y2lat(y + 0.5), x2lon(x + 0.5)), 'doubt', 'No se pudo leer el mapa de una zona de la ruta'); }
+            if (gen !== this.gen) return;
+            this._profile(x, y, this._prepTile(x, y, mvt));
+          }
+          onProgress?.(++done, seen.size);
+        }
+      };
+      await Promise.all([worker(), worker()]);
+      this.audited = gen === this.gen;
+    })();
+    return this._auditAllP;
   }
 
   // Calle (o lugar) y pueblo por donde va el ciclista
@@ -484,6 +632,7 @@ export class SceneCartoon {
       }
       await Promise.all(dems);
       await this._routeProfile();
+      await this._osmDetails();
       if (gen !== this.gen) return; // la ruta cambió mientras tanto
       t.data = this._prepTile(tx, ty, mvt || {});
       this._profile(tx, ty, t.data);
@@ -670,6 +819,20 @@ export class SceneCartoon {
       }
       this.surf[i] = surf;
     }
+    // Regla: ningún edificio puede tapar la ruta. Si el mapa pone uno encima del recorrido (calle cubierta,
+    // soportal, error del mapa o del GPS), no se levanta y se anota.
+    for (const per of data.per) for (const b of per.buildings) {
+      const o = b.rings[0];
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (let k = 0; k < o.length; k += 2) { x0 = Math.min(x0, o[k]); x1 = Math.max(x1, o[k]); z0 = Math.min(z0, o[k + 1]); z1 = Math.max(z1, o[k + 1]); }
+      const q = this.nearestRoute((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 2);
+      if (!q) continue;
+      for (let i = Math.max(0, q.i - 40); i < Math.min(route.n, q.i + 40); i++) {
+        const x = this.rx[i], z = this.rz[i];
+        if (x < x0 - 1 || x > x1 + 1 || z < z0 - 1 || z > z1 + 1) continue;
+        if (inPoly(b.rings, x, z)) { b.onRoute = true; this._note(i, 0, 0, 'fix', 'Edificio del mapa encima del recorrido: no se levanta'); break; }
+      }
+    }
     // Puentes y túneles: el perfil viene del GPX; aquí solo se marcan para no aplanar el terreno debajo
   }
 
@@ -720,7 +883,11 @@ export class SceneCartoon {
       if (!c) { this.queue.splice(q, 1); continue; }
       const t = this.tiles.get(Math.floor(c.gcx / SUB) + '/' + Math.floor(c.gcy / SUB));
       if (!t?.ready) { q++; continue; }
-      try { this._buildChunk(c, t.data); } catch (e) { console.warn('Error al construir el trozo', k, e); this.failed++; }
+      try { this._buildChunk(c, t.data); } catch (e) {
+        console.warn('Error al construir el trozo', k, e); this.failed++;
+        const [x, z] = this.xz(y2lat((c.gcy + 0.5) / SUB), x2lon((c.gcx + 0.5) / SUB));
+        this._note(-1, x, z, 'doubt', 'Una zona no se pudo construir: ' + (e.message || e));
+      }
       c.built = true;
       this.queue.splice(q, 1);
     }
@@ -865,41 +1032,44 @@ export class SceneCartoon {
       }
       if (a.cls === 'pitch') sports.pitch(a);
     }
-    // Gradas: SOLO donde el mapa tiene un edificio alargado pegado al campo dentro de un estadio (la grada real).
-    // Ese edificio se dibuja como grada con escalones, cubierta y público, mirando al campo.
-    const fields = areas.filter((p) => p.cls === 'track' || (p.cls === 'pitch' && !areas.some((t) => t.cls === 'track' && inPoly(t.rings, (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2))));
-    const stadiums = areas.filter((p) => p.cls === 'stadium');
+    // Elementos especiales: SOLO los que OpenStreetMap marca expresamente (ver _osmDetails)
     const special = new Set();
-    for (const b of sub.buildings) {
-      const R = orientedRect(b.rings[0]);
-      if (R.L < 20 || R.L / R.W < 2) continue;
-      const inStadium = stadiums.some((st) => inPoly(st.rings, R.cx, R.cz));
-      for (const f of fields) {
-        const F = orientedRect(f.rings[0]);
-        const dx = R.cx - F.cx, dz = R.cz - F.cz;
-        const along = Math.abs(dx * F.ux + dz * F.uz), across = Math.abs(dx * F.vx + dz * F.vz);
-        const parallel = Math.abs(R.ux * F.ux + R.uz * F.uz) > 0.85;
-        const besideLong = parallel && along < F.L / 2 && across > F.W / 2 - 2 && across < F.W / 2 + R.W + 25;
-        // Solo dentro de un recinto marcado como estadio en el mapa y junto a un campo o pista de tamaño real:
-        // un colegio o un pabellón al lado de una pista pequeña no es una grada.
-        if (besideLong && inStadium && F.L >= 60 && inPoly(stadiums.find((st) => inPoly(st.rings, R.cx, R.cz)).rings, F.cx, F.cz)) {
-          sports.grandstand(R, F, b.h, sub.buildings.filter((o) => o !== b).map((o) => [o.rings[0][0], o.rings[0][1]]));
-          special.add(b);
-          break;
-        }
+    const inChunk = (x, z) => x >= cX0 && x < cX1 && z >= cZ0 && z < cZ1;
+    const covers = (ring, b) => { const R = orientedRect(b.rings[0]); return inPoly([ring], R.cx, R.cz); };
+    const osm = this.osm || { stands: [], fields: [], fuels: [], roofs: [], art: [] };
+    for (const st of osm.stands) {
+      if (!inChunk(st.cx, st.cz)) continue;
+      const R = orientedRect(st.ring);
+      // Mira hacia el campo o la pista más cercana del mapa; sin campo a menos de 120 m no hay grada (edificio normal)
+      let F = null, fd = 120;
+      for (const f of osm.fields.concat(areas.filter((p) => p.cls === 'track' || p.cls === 'pitch').map((p) => ({ ring: p.rings[0], cls: p.cls })))) {
+        if (f.cls === 'stadium') continue;
+        const FR = orientedRect(f.ring), d = Math.hypot(FR.cx - R.cx, FR.cz - R.cz);
+        if (d < fd) { fd = d; F = FR; }
       }
+      if (!F) { this._note(-1, R.cx, R.cz, 'doubt', 'Grada en el mapa sin campo al lado: se deja como edificio'); continue; }
+      if (this._routeHits(st.ring, R)) { this._note(-1, R.cx, R.cz, 'fix', 'Grada del mapa encima del recorrido: no se levanta'); continue; }
+      const own = sub.buildings.filter((b) => covers(st.ring, b));
+      const h = own.reduce((m, b) => Math.max(m, b.h), 6);
+      sports.grandstand(R, F, h, []);
+      for (const b of own) special.add(b);
+      this._note(-1, R.cx, R.cz, 'info', 'Grada dibujada según el mapa' + (st.name ? ': ' + st.name : ''));
     }
-    // Gasolineras, estatuas, monumentos y fuentes, en su sitio del mapa
-    for (const sp of sub.spots || []) {
-      if (sp.kind === 'fuel') {
-        const shop = sub.buildings.filter((b) => !special.has(b)).map((b) => ({ b, R: orientedRect(b.rings[0]) }))
-          .filter(({ R }) => Math.hypot(R.cx - sp.x, R.cz - sp.z) < 45).sort((a, c) => Math.hypot(a.R.cx - sp.x, a.R.cz - sp.z) - Math.hypot(c.R.cx - sp.x, c.R.cz - sp.z));
-        // Una marquesina pequeña del mapa, en el mismo punto, ya es la marquesina. Si no la hay, solo se añade
-        // una marquesina cuando el sitio está despejado (nunca encima de casas).
-        const canopy = shop.find(({ b, R }) => b.h <= 7 && R.L * R.W < 450 && R.L * R.W > 60 && Math.hypot(R.cx - sp.x, R.cz - sp.z) < 10);
-        if (canopy) { special.add(canopy.b); sports.fuelStation(canopy.R, sp.x, sp.z); }
-        else if (!shop.some(({ R }) => Math.hypot(R.cx - sp.x, R.cz - sp.z) < 14 + Math.max(R.L, R.W) / 2)) sports.fuelStation(null, sp.x, sp.z);
-      } else sports.monument(sp.kind, sp.x, sp.z);
+    for (const fu of osm.fuels) {
+      if (!inChunk(fu.x, fu.z)) continue;
+      // Marquesina: solo la que el mapa dibuja (building=roof o canopy) dentro o junto a la gasolinera
+      const roof = osm.roofs.filter((r) => Math.hypot(r.cx - fu.x, r.cz - fu.z) < 40 && (!fu.ring || inPoly([fu.ring], r.cx, r.cz) || Math.hypot(r.cx - fu.x, r.cz - fu.z) < 25))
+        .sort((p, q) => Math.hypot(p.cx - fu.x, p.cz - fu.z) - Math.hypot(q.cx - fu.x, q.cz - fu.z))[0];
+      if (!roof) { this._note(-1, fu.x, fu.z, 'info', 'Gasolinera' + (fu.name ? ' ' + fu.name : '') + ' sin marquesina dibujada en el mapa: no se inventa'); continue; }
+      const R = orientedRect(roof.ring);
+      if (this._routeHits(roof.ring, R)) { this._note(-1, R.cx, R.cz, 'fix', 'Marquesina encima del recorrido: no se dibuja'); continue; }
+      for (const b of sub.buildings) if (covers(roof.ring, b)) special.add(b);
+      sports.fuelStation(R, fu.x, fu.z);
+    }
+    for (const ar of osm.art) {
+      if (!inChunk(ar.x, ar.z)) continue;
+      if (this.nearestRoute(ar.x, ar.z, 3)) { this._note(-1, ar.x, ar.z, 'fix', 'Monumento del mapa encima del recorrido: no se dibuja'); continue; }
+      sports.monument(ar.kind, ar.x, ar.z);
     }
     // La propia ruta, solo donde el mapa no tiene ya el camino o la calle por la que pasa:
     // tierra en el campo y asfalto en la ciudad. Si va por una calle o camino del mapa, se ve ese.
@@ -935,7 +1105,7 @@ export class SceneCartoon {
     // --- Edificios ---
     const wallGeos = [], roofGeos = [];
     for (const b of sub.buildings) {
-      if (special.has(b)) continue;
+      if (special.has(b) || b.onRoute) continue;
       const o = b.rings[0];
       let lo = Infinity, hi = -Infinity, cx = 0, cz = 0, n = 0;
       for (let k = 0; k < o.length; k += 2) {

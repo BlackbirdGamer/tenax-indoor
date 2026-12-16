@@ -13,7 +13,7 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=35" rel="stylesheet" />
+  <link href="css/style.css?v=41" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -291,6 +291,12 @@
       <canvas id="profile"></canvas>
     </div>
 
+    <div id="audit-panel" class="audit-panel box" hidden>
+      <div class="audit-head"><b>Revisión automática del recorrido</b><button id="audit-close" class="ghost">Cerrar</button></div>
+      <p class="audit-note">Reglas: solo se dibuja lo que el mapa indica expresamente. Lo corregido y lo dudoso queda aquí, con su punto. «Ver» lleva el visor a ese punto; «Mapa» lo abre en Google Maps para que lo compruebes tú.</p>
+      <div id="audit-sum" class="audit-sum"></div>
+      <ol id="audit-list" class="audit-list"></ol>
+    </div>
     <div id="viewer-bar" class="viewer-bar box" hidden>
       <div class="vw-info">
         <b>VISOR</b>
@@ -318,6 +324,7 @@
           <option value="drone">Cámara: pájaro</option>
           <option value="free">Cámara: libre</option>
         </select>
+        <button id="vw-audit" title="Revisión automática del recorrido" hidden>Revisión</button>
         <button id="vw-exit" class="danger">Salir</button>
       </div>
     </div>
@@ -354,6 +361,6 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=35"></script>
+  <script type="module" src="js/app.js?v=41"></script>
 </body>
 </html>
