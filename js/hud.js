@@ -1,6 +1,6 @@
 // HUD: valores en pantalla, minimapa, perfil de los próximos 2 km y perfil completo.
-import { gradeColor } from './gpx.js?v=50';
-import { powerZone, fmtTime } from './metrics.js?v=50';
+import { gradeColor } from './gpx.js?v=51';
+import { powerZone, fmtTime } from './metrics.js?v=51';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (x, d = 0) => (Number.isFinite(x) ? x.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–');
@@ -128,6 +128,7 @@ export class Hud {
     const r = this.route;
     const c = $('profile');
     const { ctx, w, h } = setupCanvas(c);
+    if (!w || !h) return; // oculto o minimizado
     if (!this.fullCache || this.fullCache.w !== w) {
       const off = document.createElement('canvas');
       off.width = c.width; off.height = c.height;
@@ -173,6 +174,7 @@ export class Hud {
     const r = this.route;
     const c = $('minimap');
     const { ctx, w, h } = setupCanvas(c);
+    if (!w || !h) return; // oculto o minimizado
     if (!this.mapCache || this.mapCache.w !== w) {
       let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
       for (let i = 0; i < r.n; i++) {
@@ -207,6 +209,24 @@ export class Hud {
     ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
   }
 }
+
+// Tabla de ciclistas cerca (visor: simulada)
+Hud.prototype.board = function (b) {
+  if (!b) return;
+  const gap = (s) => {
+    const a = Math.abs(Math.round(s)), m = Math.floor(a / 60), ss = String(a % 60).padStart(2, '0');
+    return (s > 0 ? '▲ ' : '▼ ') + (m ? `${m}:${ss}` : `0:${ss}`);
+  };
+  $('rd-pos').textContent = `${b.pos}º de ${b.total}`;
+  $('rd-list').innerHTML = b.rows.map((r) => `<li class="${r.me ? 'me' : r.gap > 0 ? 'ahead' : 'behind'}">
+    <span class="rd-place">${r.place}</span>
+    <span class="rd-who"><b>${r.name}</b>${r.flag ? `<i>${r.flag}</i>` : ''}</span>
+    <span class="rd-gap">${r.me ? '' : gap(r.gap)}</span>
+    <span class="rd-wkg">${fmt(r.wkg, 1)}<small> W/kg</small></span>
+    <span class="rd-km">${fmt(r.km, 1)}<small> km</small></span></li>`).join('');
+  const shown = b.rows.length;
+  $('rd-more').textContent = b.total > shown ? `+${b.total - shown} más en la ruta` : '';
+};
 
 let toastTimer = null;
 export function toast(msg, ms = 3500) {

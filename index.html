@@ -13,7 +13,7 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=50" rel="stylesheet" />
+  <link href="css/style.css?v=51" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -229,6 +229,7 @@
       <div class="box" data-min="Mapa">
         <div class="label" id="route-name">Ruta</div>
         <canvas id="minimap"></canvas>
+        <div id="minimap3d" class="minimap3d" hidden></div>
       </div>
       <div class="box devices">
         <button id="dev-trainer" class="dev" title="Rodillo">🚲</button>
@@ -284,6 +285,7 @@
     <div class="panel right">
       <div class="box" id="grade-tile" data-min="Pendiente"><span class="label">PENDIENTE</span><b class="grade"><span id="v-grade">0</span> %</b></div>
       <div class="box" data-min="Lo que viene"><span class="label">LO QUE VIENE · 2 km</span><canvas id="lookahead"></canvas></div>
+      <div class="box riders" id="riders-box" data-min="Ciclistas"><div class="label">CICLISTAS CERCA <span id="rd-pos" class="rd-pos"></span></div><ol id="rd-list" class="rd-list"></ol><div id="rd-more" class="rd-more"></div></div>
     </div>
 
     <div class="bottom box" data-min="Perfil">
@@ -363,6 +365,6 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=50"></script>
+  <script type="module" src="js/app.js?v=51"></script>
 </body>
 </html>

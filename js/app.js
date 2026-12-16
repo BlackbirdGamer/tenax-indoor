@@ -1,18 +1,37 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=50';
-import { BikePhysics } from './physics.js?v=50';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=50';
-import { SessionStats, fmtTime, POWER_ZONES } from './metrics.js?v=50';
-import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=50';
-import { readActivityFiles } from './activity.js?v=50';
-import { Scene3D } from './scene.js?v=50';
-import { Hud, toast } from './hud.js?v=50';
-import { buildTcx, download } from './tcx.js?v=50';
-import { Bridge } from './connect.js?v=50';
-import { PlaceNamer } from './places.js?v=50';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=51';
+import { BikePhysics } from './physics.js?v=51';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=51';
+import { SessionStats, fmtTime, POWER_ZONES } from './metrics.js?v=51';
+import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=51';
+import { readActivityFiles } from './activity.js?v=51';
+import { Scene3D } from './scene.js?v=51';
+import { Hud, toast } from './hud.js?v=51';
+import { buildTcx, download } from './tcx.js?v=51';
+import { Bridge } from './connect.js?v=51';
+import { PlaceNamer } from './places.js?v=51';
+import { ViewerSim } from './viewsim.js?v=51';
+const vsim = new ViewerSim();
+import { MiniEarth } from './minimap3d.js?v=51';
+const mini = new MiniEarth('minimap3d');
+// Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
+async function setupMini(toon) {
+  const want = toon && !!settings.ionToken;
+  if (want) { $('minimap3d').hidden = false; await mini.init(settings.ionToken); } // visible antes de crearlo (tamaño)
+  const on = want && mini.active;
+  $('minimap3d').hidden = !on;
+  $('minimap').hidden = on;
+  if (on) mini.setRoute(route);
+}
+let lastMini = 0;
+function miniTick(now) {
+  if ($('minimap3d').hidden || now - lastMini < 250) return;
+  lastMini = now;
+  mini.update(sampleAt(route, distance), sampleAt(route, Math.min(route.total, distance + 60)));
+}
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.8.1';
+const APP_VERSION = 'v0.9.0';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -183,10 +202,10 @@ async function pickRoute(key) {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
     setRouteStatus('Cargando ruta…');
-    const r = await fetch(x.file + '?v=50');
+    const r = await fetch(x.file + '?v=51');
     await loadText(await r.text(), x.label, x.label);
     // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=50';
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=51';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
@@ -449,7 +468,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=50');
+      const { SceneCartoon } = await import('./cartoon.js?v=51');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
@@ -471,6 +490,8 @@ async function startSession(m) {
   viewer.target = 0; viewer.playing = false; updatePlayBtn();
   scene.setRoute(route, bikeKind());
   if (!toon) namer.setRoute(route);
+  setupMini(toon);
+  if (mode === 'viewer') vsim.reset(route, { ftp: settings.ftp, riderKg: settings.riderKg, bikeKg: settings.bikeKg });
   // Gráficos realistas: solo la vista de pájaro (es la que se ve pulida con el 3D de Google)
   $('btn-cam').hidden = !toon;
   $('vw-cam').hidden = !toon;
@@ -513,7 +534,7 @@ function frame(now) {
   if (!running) return;
   const dt = Math.min(0.25, (now - lastFrame) / 1000);
   lastFrame = now;
-  if (mode === 'viewer') { viewerFrame(now, dt); scene.render(route, distance, !viewer.playing || viewer.speed <= 60); showAhead(now); requestAnimationFrame(frame); return; }
+  if (mode === 'viewer') { viewerFrame(now, dt); scene.render(route, distance, !viewer.playing || viewer.speed <= 60); showAhead(now); miniTick(now); requestAnimationFrame(frame); return; }
 
   const usingTrainer = trainer.connected;
   const power = usingTrainer ? (now - live.tPower < 3000 ? live.power : 0) : simWatts;
@@ -558,6 +579,7 @@ function frame(now) {
   }
   scene.render(route, distance);
   showAhead(now);
+  miniTick(now);
   requestAnimationFrame(frame);
 }
 
@@ -574,7 +596,7 @@ function showPlace() {
   const set = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
   set('pt-event', ev); set('pt-town', p?.town || ''); set('pt-street', p?.street || '');
   const top = document.querySelector('.hudtop');
-  const r = top && top.offsetParent ? top.getBoundingClientRect() : null;
+  const r = top && getComputedStyle(top).display !== 'none' ? top.getBoundingClientRect() : null;
   tag.style.top = (r && r.height ? r.bottom + 6 : 8) + 'px';
 }
 function showAhead(now) {
@@ -607,7 +629,17 @@ function viewerFrame(now, dt) {
   scene.update(pos, ahead.lat === pos.lat && ahead.lon === pos.lon ? sampleAt(route, distance - 40) : ahead,
     { dt, speed: vis, cadence: vis > 0.5 ? 60 + vis * 2 : 0 }, sampleAt(route, Math.min(route.total, distance + 6)));
   if (now - lastHud > 200) {
-    hud.updateTrack(distance, pos.grade);
+    // Datos simulados: así se verá la pantalla al entrenar (un ciclista virtual a un ritmo según tu FTP)
+    vsim.advanceTo(distance);
+    hud.update({
+      stats: vsim.stats, power: vsim.power, cadence: vsim.cadence, hr: vsim.hr, v: vsim.physics.v, grade: pos.grade,
+      ftp: settings.ftp, riderKg: settings.riderKg, distance,
+    });
+    // tantas filas como quepan entre la tabla y el perfil de abajo
+    const listTop = $('rd-list').getBoundingClientRect().top;
+    const floor = document.querySelector('#hud .bottom')?.getBoundingClientRect().top || innerHeight;
+    const fit = Math.floor((floor - listTop - 34) / 35);
+    hud.board(vsim.board(Math.max(1, Math.min(5, Math.floor((fit - 1) / 2)))));
     $('vw-km').textContent = `${(distance / 1000).toFixed(2)} / ${(route.total / 1000).toFixed(1)} km`;
     $('vw-ele').textContent = `${Math.round(pos.ele)} m`;
     $('vw-grade').textContent = `${pos.grade.toFixed(1)} %`;

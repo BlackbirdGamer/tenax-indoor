@@ -64,6 +64,12 @@ input, select {
 .panel.left { left: 10px; width: 210px; }
 .panel.left .box { padding: 8px; }
 #minimap { width: 100%; height: 130px; display: block; margin-top: 4px; }
+#minimap[hidden] { display: none; }
+.minimap3d { width: 100%; height: 150px; margin-top: 4px; border-radius: 8px; overflow: hidden; position: relative; }
+.minimap3d[hidden] { display: none; }
+.minimap3d .cesium-viewer, .minimap3d .cesium-widget, .minimap3d canvas { width: 100% !important; height: 100% !important; }
+.minimap3d .cesium-viewer-bottom, .minimap3d .cesium-viewer-toolbar { display: none !important; }
+@media (max-width: 640px) { .minimap3d { height: 100px; } }
 .devices { display: flex; gap: 6px; }
 .dev { flex: 1; padding: 6px; opacity: 0.55; }
 .dev.ok { opacity: 1; border-color: #6ee08f; }
@@ -132,7 +138,7 @@ input, select {
 
 /* Visor de terreno */
 .card .secondary-wide { width: 100%; padding: 12px; margin-top: 8px; }
-#hud.viewer .panel.center, #hud.viewer .stats, #hud.viewer #sim-box,
+#hud.viewer #sim-box,
 #hud.viewer #btn-pause, #hud.viewer #btn-end { display: none; }
 #hud.viewer #profile { cursor: pointer; }
 #hud.viewer .bottom { bottom: 150px; }
@@ -326,6 +332,27 @@ input, select {
 .place-tag { position: fixed; left: 50%; top: 8px; transform: translateX(-50%); z-index: 5; max-width: min(92vw, 560px); min-width: 200px;
   padding: 7px 20px 8px; border-radius: 14px; background: rgba(16, 22, 32, .84); color: #fff; text-align: center;
   box-shadow: 0 2px 12px rgba(0,0,0,.3); pointer-events: none; font-family: system-ui, sans-serif; }
+/* Ciclistas cerca (visor: simulados) */
+#hud:not(.viewer) .riders { display: none; }
+.riders { padding: 8px 6px 6px !important; }
+.riders .label { display: flex; justify-content: space-between; align-items: baseline; padding-left: 4px; }
+.rd-pos { font-weight: 800; color: #c9d48f; letter-spacing: 0; }
+.rd-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.rd-list li { display: grid; grid-template-columns: 22px 1fr auto; grid-template-areas: "pl who wkg" "pl gap km";
+  column-gap: 6px; align-items: center; padding: 4px 6px; border-radius: 8px; background: rgba(255,255,255,.06); font: 600 11px/1.2 system-ui, sans-serif; }
+.rd-list li.me { background: linear-gradient(90deg, #6b7a2a, #4B5320); color: #fff; box-shadow: 0 0 0 1px #c9d48f inset; }
+.rd-place { grid-area: pl; font-weight: 800; font-size: 13px; text-align: center; opacity: .85; }
+.rd-who { grid-area: who; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rd-who b { font-weight: 800; font-size: 12px; }
+.rd-who i { font-style: normal; margin-left: 4px; }
+.rd-gap { grid-area: gap; font-variant-numeric: tabular-nums; }
+.rd-list li.ahead .rd-gap { color: #ff9b6b; }
+.rd-list li.behind .rd-gap { color: #8fd18f; }
+.rd-wkg { grid-area: wkg; text-align: right; font-variant-numeric: tabular-nums; }
+.rd-km { grid-area: km; text-align: right; opacity: .75; font-variant-numeric: tabular-nums; }
+.rd-list small { font-weight: 500; font-size: 9px; opacity: .8; }
+.rd-more { text-align: center; font: 600 10px/1.6 system-ui, sans-serif; opacity: .7; margin-top: 3px; }
+@media (max-width: 640px) { .riders { display: none; } }
 .place-tag > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .place-tag .pt-event { font: 700 11px/1.3 system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #c9d48f; }
 .place-tag .pt-town { font: 800 19px/1.2 system-ui, sans-serif; }
@@ -406,3 +433,6 @@ html.touch .box > .label, html.touch #grade-tile, html.touch .vw-info, html.touc
   .panel.left { bottom: calc(var(--ctlh, 44px) + 120px); }
 }
 #btn-cam[hidden], #vw-cam[hidden] { display: none !important; }
+/* Visor: estadísticas compactas (el perfil y la barra del visor ocupan más abajo) */
+#hud.viewer .stats tr:nth-child(n+7) { display: none; }
+#hud.viewer .devices, #hud.viewer .terrain-ahead { display: none !important; }
