@@ -1,6 +1,12 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.79", "fecha": "2026-12-17", "novedades": [
+      "Tienda mucho más grande: más de 600 artículos. Cada marca tiene ahora maillots lisos, estampados (rayas, cuadros, chevron, lunares...) y mezclas de colores, además de culotes, calcetines y guantes.",
+      "Ruedas de carbono nuevas: la bici TENAX trae un perfil bajo de serie y con puntos desbloqueas perfiles de 35 a 85 mm y hasta una rueda lenticular.",
+      "Cascos con seis formas (ruta, aero, ligero, urbano, montaña con visera...) en varias tallas y colores, y dos marcas nuevas de cascos y dos de calcetines.",
+      "Una marca nueva de ruedas, Ventolera, y la letra de la espalda cambia con cada marca."
+    ] },
     { "version": "v0.9.78", "fecha": "2026-12-17", "novedades": [
       "Gráficos cartoon: todas las rutas empiezan bajo un arco hinchable TENAX de SALIDA y terminan en uno de META, con la línea de meta a cuadros en el suelo.",
       "Por el camino, cada pocos kilómetros, verás vallas y banderas TENAX junto a la carretera, y un aviso de ÚLTIMO KILÓMETRO.",

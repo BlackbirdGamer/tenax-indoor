@@ -4,7 +4,7 @@
 // Todo se calcula con el historial guardado (sesiones de la app y salidas importadas), así que también
 // cuentan las salidas de antes. Cada nivel o trofeo da puntos TENAX para la tienda al pulsar «Recoger».
 // Estado en localStorage 'rodillo3d.achv': { got: {clave: fecha}, claimed: {clave: fecha} }.
-import { history, records } from './store.js?v=145';
+import { history, records } from './store.js?v=154';
 
 const KEY = 'rodillo3d.achv';
 const $ = (id) => document.getElementById(id);
