@@ -1,0 +1,16 @@
+/* Tarjeta «Actualizar la app» en Configuración (PC/iPad y móvil). */
+#setup .upd-card .upd-top { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+#setup .upd-card .upd-top h3 { margin-bottom: 6px; }
+.upd-badge { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--g-line, #e1e4d5); color: var(--g-mut, #5f6552); white-space: nowrap; }
+.upd-badge.ok { background: #dfe8c8; color: #4B5320; }
+.upd-badge.new { background: var(--accent, #ff6a13); color: #fff; }
+.upd-badge.off { background: #f1e3d0; color: #8a5a1f; }
+#setup .upd-card #upd-btn { margin-top: 6px; }
+#upd-status { margin-left: 8px; color: var(--g-deep, #4B5320); font-weight: 600; }
+html.m #setup .upd-card #upd-btn { width: 100%; }
+html.m #upd-status { display: block; margin: 8px 0 0; }
+.upd-toast { position: fixed; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 9999;
+  background: #4B5320; color: #fff; padding: 10px 16px; border-radius: 12px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.25);
+  transition: opacity .4s; max-width: 90vw; text-align: center; }
+.upd-toast.out { opacity: 0; }
+#setup .upd-card #upd-btn.primary { background: var(--accent, #ff6a13); border-color: var(--accent, #ff6a13); color: #fff; font-weight: 700; }

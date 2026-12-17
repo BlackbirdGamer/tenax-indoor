@@ -13,8 +13,9 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=122" rel="stylesheet" />
+  <link href="css/style.css?v=123" rel="stylesheet" />
   <link href="css/mobile.css?v=2" rel="stylesheet" />
+  <link href="css/update.css?v=1" rel="stylesheet" />
   <script src="js/mobile.js?v=1"></script>
 </head>
 <body>
@@ -342,6 +343,12 @@
       <div id="pg-config" class="page" hidden>
         <button class="back" data-go="home">‹ Inicio</button>
         <h2 class="ptitle">Configuración</h2>
+        <div id="upd-card" class="block upd-card">
+          <div class="upd-top"><h3>Actualizar la app</h3><span id="upd-badge" class="upd-badge">…</span></div>
+          <p id="upd-info" class="mut small">Comprobando la versión…</p>
+          <p class="mut small">Si tienes la app instalada en la pantalla de inicio y no se actualiza sola, este botón descarga siempre la última versión publicada. Tus rutas, sesiones, ajustes y tienda no se borran.</p>
+          <button type="button" id="upd-btn">Actualizar a la última versión</button> <span id="upd-status" class="small"></span>
+        </div>
         <div id="ion-card" class="ion-card">
           <div class="ion-top">
             <span class="ion-ico"><svg viewBox="0 0 24 24"><path d="M3 20l6-10 4 6 3-4 5 8z"/><circle cx="17" cy="6" r="2"/></svg></span>
@@ -640,6 +647,7 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=122"></script>
+  <script type="module" src="js/app.js?v=123"></script>
+  <script src="js/update.js?v=1" defer></script>
 </body>
 </html>

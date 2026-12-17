@@ -1,27 +1,27 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=119';
-import { BikePhysics } from './physics.js?v=119';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=119';
-import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=119';
-import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=119';
-import { readActivityFiles } from './activity.js?v=119';
-import { Scene3D } from './scene.js?v=119';
-import { Hud, toast } from './hud.js?v=119';
-import { download } from './tcx.js?v=119';
-import { buildFit } from './fit.js?v=119';
-import { Bridge } from './connect.js?v=119';
-import { PlaceNamer } from './places.js?v=119';
-import { ViewerSim } from './viewsim.js?v=119';
-import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, blockStars } from './workouts.js?v=119';
-import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=119';
-import { TrainerDiag } from './diag.js?v=119';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=123';
+import { BikePhysics } from './physics.js?v=123';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=123';
+import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=123';
+import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=123';
+import { readActivityFiles } from './activity.js?v=123';
+import { Scene3D } from './scene.js?v=123';
+import { Hud, toast } from './hud.js?v=123';
+import { download } from './tcx.js?v=123';
+import { buildFit } from './fit.js?v=123';
+import { Bridge } from './connect.js?v=123';
+import { PlaceNamer } from './places.js?v=123';
+import { ViewerSim } from './viewsim.js?v=123';
+import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, blockStars } from './workouts.js?v=123';
+import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=123';
+import { TrainerDiag } from './diag.js?v=123';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=119';
-import { Weather, PRESETS } from './weather.js?v=119';
-import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState, equipped } from './shop.js?v=119';
-import { showHome3D } from './home3d.js?v=119';
-import { LiveCast, liveIdentity, liveLink } from './live.js?v=120';
-import { OutdoorRide } from './outdoor.js?v=120';
+import { MiniEarth } from './minimap3d.js?v=123';
+import { Weather, PRESETS } from './weather.js?v=123';
+import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState, equipped } from './shop.js?v=123';
+import { showHome3D } from './home3d.js?v=123';
+import { LiveCast, liveIdentity, liveLink } from './live.js?v=123';
+import { OutdoorRide } from './outdoor.js?v=123';
 const mini = new MiniEarth('minimap3d');
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
 async function setupMini(toon) {
@@ -41,7 +41,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.41';
+const APP_VERSION = 'v0.9.42';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -904,7 +904,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=119');
+      const { SceneCartoon } = await import('./cartoon.js?v=123');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
