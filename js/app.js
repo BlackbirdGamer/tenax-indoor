@@ -44,7 +44,7 @@ function miniTick(now) {
 const namer = new PlaceNamer();
 
 // Al subir la versión, añade arriba en novedades.json lo que trae (se enseña antes de actualizar).
-const APP_VERSION = 'v0.9.68';
+const APP_VERSION = 'v0.9.69';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },

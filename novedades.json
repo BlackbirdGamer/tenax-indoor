@@ -1,6 +1,12 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.69", "fecha": "2026-12-17", "novedades": [
+      "Cuenta TENAX gratis: entra con Google o con tu usuario y contraseña.",
+      "Tus entrenos, rutas, datos personales, tienda y logros en el PC, el iPad y el móvil, siempre al día.",
+      "Lo que ya tenías en este aparato se sube al crear la cuenta, y la app sigue funcionando sin conexión.",
+      "Para entrar en otro aparato basta un código de 8 letras desde Configuración › Tu cuenta."
+    ] },
     { "version": "v0.9.68", "fecha": "2026-12-17", "novedades": [
       "Nuevo correo de contacto de TENAX en Configuración: tenax.oficial.health@gmail.com."
     ] },

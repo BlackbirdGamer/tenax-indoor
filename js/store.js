@@ -37,9 +37,10 @@ export const myRoutes = {
   async save(r) {
     const rec = { id: r.id || `r${Date.now().toString(36)}`, added: Date.now(), ...r };
     await tx('readwrite', (s) => s.put(rec));
+    window.tenaxAccount?.dirty();
     return rec;
   },
-  async remove(id) { await tx('readwrite', (s) => s.delete(id)); },
+  async remove(id) { await tx('readwrite', (s) => s.delete(id)); window.tenaxAccount?.dirty(); },
 };
 
 // Archivos FIT de las últimas sesiones, para descargarlos o subirlos a Strava / Garmin cuando se quiera
@@ -50,6 +51,7 @@ export const sessionFiles = {
     const keys = await tx('readonly', (s) => s.getAllKeys(), 'fits');
     const old = (keys || []).sort((a, b) => b - a).slice(FIT_KEEP);
     if (old.length) await tx('readwrite', (s) => { for (const k of old) s.delete(k); }, 'fits');
+    window.tenaxAccount?.dirty();
   },
   async get(date) { return tx('readonly', (s) => s.get(date), 'fits'); },
   async dates() { return new Set((await tx('readonly', (s) => s.getAllKeys(), 'fits')) || []); },
@@ -140,6 +142,7 @@ export async function importAll(data) {
   if (data.history) localStorage.setItem(H_KEY, JSON.stringify(data.history));
   if (data.records) localStorage.setItem(R_KEY, JSON.stringify(data.records));
   for (const r of data.routes || []) await tx('readwrite', (s) => s.put(r));
+  window.tenaxAccount?.dirty();
 }
 
 // Pide al navegador que no borre estos datos aunque falte espacio
