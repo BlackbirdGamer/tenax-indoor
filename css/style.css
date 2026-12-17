@@ -910,3 +910,13 @@ a.hero.live-hero { text-decoration: none; color: inherit; margin-top: 10px; }
 #setup .trc-end { font-size: 12.5px; opacity: .9; }
 #setup .trc-others { margin-top: 4px; }
 #setup .trc-warn { background: #fff4e8; border-left: 3px solid #ff7a1a; padding: 8px 10px; border-radius: 6px; }
+#setup .trc-guide summary { cursor: pointer; font-weight: 700; font-size: 14px; color: #fff; }
+#setup .trc-strip { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 10px 2px 8px; -webkit-overflow-scrolling: touch; }
+#setup .trc-g { flex: 0 0 auto; width: 190px; margin: 0; scroll-snap-align: start; background: #fff; border-radius: 14px; padding: 8px 8px 10px; color: #1b1e12; }
+#setup .trc-g img { display: block; width: 100%; height: auto; }
+#setup .trc-g figcaption { font-size: 12.5px; line-height: 1.4; margin-top: 4px; }
+#setup .trc-gn { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #ff7a1a; color: #fff; font-size: 12px; margin-right: 2px; }
+html.m #setup .trc-g { width: 72%; }
+#setup .trc-card { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+#setup .trc-guide, #setup .trc-strip { min-width: 0; max-width: 100%; }
+html.m #setup .trc-g { width: 62vw; max-width: 240px; }
