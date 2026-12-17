@@ -1,6 +1,9 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.87", "fecha": "2026-12-17", "novedades": [
+      "Fichas de la tienda más limpias: fuera la frase que no aportaba nada."
+    ] },
     { "version": "v0.9.86", "fecha": "2026-12-17", "novedades": [
       "Inicio renovado: tu ciclista con su bici y tus anillos de la semana, juntos en una sola tarjeta. Nada más entrar ves a tu personaje y tus datos."
     ] },
