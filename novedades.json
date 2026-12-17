@@ -7,6 +7,10 @@
       "Debajo, tus datos destacados: FTP y su tendencia, el mes frente al anterior, mejores potencias, racha de semanas y tu última salida.",
       "Junto al FTP se explica de dónde sale (salidas en exterior y rodillo) y hay un botón para hacer un test FTP y afinarlo."
     ] },
+    { "version": "v0.9.73", "fecha": "2026-12-17", "novedades": [
+      "La dificultad del rodillo, el viento y la lluvia, las bajadas y la bici en pantalla se eligen ahora justo antes de empezar cada ruta, junto al clima.",
+      "Configuración más corta: ese apartado ya no está ahí. La app recuerda lo último que elegiste."
+    ] },
     { "version": "v0.9.72", "fecha": "2026-12-17", "novedades": [
       "Con Strava conectado, la app lee tus salidas en bici de los últimos 3 meses: tu FTP, tus mejores potencias y tu pulso máximo se calculan con ellas.",
       "Al conectar Strava se traen solas, y después cada día las nuevas. También puedes pulsar «Traer mis salidas» en el recuadro de Strava o en «Tu FTP».",
