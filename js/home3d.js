@@ -6,7 +6,7 @@
 // tiene el esqueleto: se aplica al modelo del ciclista por nombre de hueso, así no se descarga dos veces la malla.
 let stage = null;
 // Inicio «de calle» o «de ciclista» (botón bajo el muñeco). En ruta siempre va de ciclista.
-const LOOK_KEY = 'rodillo3d.homeLook', STREET_V = 1;
+const LOOK_KEY = 'rodillo3d.homeLook', GLASSES_KEY = 'rodillo3d.homeGlasses', STREET_V = 1; // gafas de calle: las elige el usuario
 export const homeLook = () => (localStorage.getItem(LOOK_KEY) === 'calle' ? 'calle' : 'ciclista');
 let pending = null;
 
@@ -31,10 +31,10 @@ export function releaseHome3D() { try { stage?.release(); } catch (e) { /* nada 
 async function makeStage(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=170');
-  const { applyKit } = await import('./kit.js?v=170');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=171');
+  const { applyKit } = await import('./kit.js?v=171');
   const ac = new AbortController(); // para quitar sus escuchas al liberarlo
-  const { ITEM } = await import('./shop-data.js?v=170');
+  const { ITEM } = await import('./shop-data.js?v=171');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -154,11 +154,21 @@ async function makeStage(box) {
     }
     for (const c of it.m.userData.gear?.grp?.children || []) {
       if (c.userData.part === 'casco') c.visible = !on;
-      if (c.userData.part === 'gafas') c.visible = !on || !!top.gafasCalle || !!look?.gafasCalle;
+      if (c.userData.part === 'gafas') c.visible = !on || localStorage.getItem(GLASSES_KEY) === '1';
     }
   }
   const lookBtn = box.querySelector('.h3d-look');
-  const paintBtn = () => { if (lookBtn) lookBtn.textContent = homeLook() === 'calle' ? '🚴 De ciclista' : '👕 De calle'; };
+  const glassBtn = box.querySelector('.h3d-glasses');
+  const paintBtn = () => {
+    if (lookBtn) lookBtn.textContent = homeLook() === 'calle' ? '🚴 De ciclista' : '👕 De calle';
+    if (glassBtn) { glassBtn.hidden = homeLook() !== 'calle'; const g = localStorage.getItem(GLASSES_KEY) === '1'; glassBtn.textContent = '🕶️ Gafas'; glassBtn.title = g ? 'Quitar las gafas' : 'Ponerle las gafas'; glassBtn.setAttribute('aria-pressed', g); }
+  };
+  glassBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    localStorage.setItem(GLASSES_KEY, localStorage.getItem(GLASSES_KEY) === '1' ? '0' : '1');
+    paintBtn();
+    if (cur && lastShow) dressStreet(cur, lastShow.look, homeLook() === 'calle');
+  }, { signal: ac.signal });
   paintBtn();
   lookBtn?.addEventListener('click', (e) => {
     e.stopPropagation();

@@ -109,7 +109,11 @@ html.m #setup .hs-pw b { font-size: 21px; }
 #setup .ftp-test .ftp-imp { border: 0; }
 html.m #setup .hs-mes, html.m #setup .hs-best { grid-column: 1 / -1; }
 /* Botón «De calle / De ciclista» bajo el ciclista del Inicio */
-#setup .home-3d .h3d-look { position: absolute; left: 50%; transform: translateX(-50%); bottom: 4px; min-height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35);
-  background: rgba(20, 24, 8, .55); color: #fff; font-size: 13.5px; font-weight: 700; white-space: nowrap; cursor: pointer; backdrop-filter: blur(4px); }
+#setup .home-3d .h3d-row { position: absolute; left: 50%; transform: translateX(-50%); bottom: 4px; display: flex; gap: 6px; white-space: nowrap; }
+#setup .home-3d .h3d-look, #setup .home-3d .h3d-glasses { min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35);
+  background: rgba(20, 24, 8, .55); color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; backdrop-filter: blur(4px); }
+#setup .home-3d .h3d-glasses[hidden] { display: none; }
+#setup .home-3d .h3d-glasses[aria-pressed=true] { background: rgba(255, 106, 19, .85); border-color: transparent; }
+html.m #setup .home-3d .h3d-glasses { width: 34px; padding: 0; font-size: 0; } html.m #setup .home-3d .h3d-glasses::before { content: '🕶️'; font-size: 16px; }
+html.m #setup .home-3d .h3d-look { padding: 0 10px; font-size: 12.5px; }
 #setup .rg-stage .h3d-go { bottom: 44px; }
-#setup .home-3d:not(.rg-stage .home-3d) .h3d-look { left: 10px; transform: none; bottom: 10px; color: #2f3514; background: rgba(255,255,255,.85); }

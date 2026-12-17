@@ -1,9 +1,9 @@
 // Tienda: puntos TENAX, compras y lo equipado (todo en este dispositivo), y su pantalla con vista previa 3D.
-import { history } from './store.js?v=170';
-import { achvPoints } from './achievements.js?v=170';
-import { BRANDS } from './shop-brands.js?v=170';
-import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS, GROUPS, BRAND_INFO, PATTERN_NAME } from './shop-data.js?v=170';
-import { itemIcon } from './shop-icons.js?v=170';
+import { history } from './store.js?v=171';
+import { achvPoints } from './achievements.js?v=171';
+import { BRANDS } from './shop-brands.js?v=171';
+import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS, GROUPS, BRAND_INFO, PATTERN_NAME } from './shop-data.js?v=171';
+import { itemIcon } from './shop-icons.js?v=171';
 
 const KEY = 'rodillo3d.shop';
 export const WELCOME_POINTS = 300;
@@ -228,8 +228,8 @@ export function releaseShopPreview() { try { preview?.release(); } catch (e) { /
 async function makePreview(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=170');
-  const { applyKit } = await import('./kit.js?v=170');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=171');
+  const { applyKit } = await import('./kit.js?v=171');
   const ac = new AbortController(); // para quitar sus escuchas al liberarlo
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
