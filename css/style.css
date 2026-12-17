@@ -953,3 +953,4 @@ html.m #setup .trc-g { width: 62vw; max-width: 240px; }
 #setup .sc-sync-st:empty { display: none; }
 #setup .ftp-imp.ftp-strava { border: 0; background: #fc4c02; color: #fff; }
 @media (max-width: 480px) { #setup .sc-sync { grid-template-columns: 1fr; } }
+#setup .rdetail .rd-sub { margin: 4px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--g-deep); }
