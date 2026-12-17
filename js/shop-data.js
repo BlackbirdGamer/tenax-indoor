@@ -128,7 +128,7 @@ export const DEFAULT_COLORS = {
   guantes: { g: '#1d1f23', ga: '#ff6a13' },
   calcetines: { k: '#f5f5f3', kb: '#ff6a13' },
   casco: { shell: '#f4f4f4', vent: '#151515' },
-  gafas: { lens: '#ff7a13', frame: '#f4f4f4' },
+  gafas: { lens: '#ff4a14', frame: '#17181b' },
   zapatillas: { up: '#e9e9e4', sole: '#151517' },
   bici_carretera: { frame: '#16181c', c1: '#4b5320', c2: '#ff6a13', wh: '#f0f0ee' },
   bici_montana: { frame: '#16181c', c1: '#4b5320', c2: '#ff6a13', wh: '#f0f0ee' },

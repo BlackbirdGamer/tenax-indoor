@@ -5,9 +5,9 @@
 // espalda del maillot (máscara models/kit_back.png: posición en la espalda de cada píxel) y en calcomanías planas
 // pegadas al tubo diagonal y a las llantas.
 import * as THREE from 'three';
-import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=143';
-import { buildGear, paintGear } from './gear.js?v=143';
-import { BRANDS } from './shop-brands.js?v=143';
+import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=144';
+import { buildGear, paintGear } from './gear.js?v=144';
+import { BRANDS } from './shop-brands.js?v=144';
 
 const BRAND = Object.fromEntries(BRANDS.map((b) => [b.id, b]));
 // rótulos TENAX en 3D del modelo, y casco y gafas de Blender (se cambian por los de gear.js, hechos a la medida de la cabeza)

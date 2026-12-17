@@ -25,8 +25,8 @@ export function stopHome3D() { stage?.stop(); }
 async function makeStage(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=143');
-  const { applyKit } = await import('./kit.js?v=143');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=144');
+  const { applyKit } = await import('./kit.js?v=144');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.outputColorSpace = THREE.SRGBColorSpace;

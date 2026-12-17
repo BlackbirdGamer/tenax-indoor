@@ -1,6 +1,11 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.77", "fecha": "2026-12-17", "novedades": [
+      "Casco nuevo: más ajustado a la cabeza, con rejillas abiertas de verdad, canto, barboquejo con cierres y rueda de ajuste en la nuca.",
+      "Gafas nuevas de espejo rojo-naranja con montura negra, pegadas a la cara y con las patillas por encima de las orejas.",
+      "Tu ciclista ahora tiene pelo corto, que asoma bajo el casco."
+    ] },
     { "version": "v0.9.76", "fecha": "2026-12-17", "novedades": [
       "Gafas nuevas para tu ciclista: ahora van pegadas a la cara, a la altura de los ojos y apoyadas en la nariz, con la montura arriba y las patillas por encima de las orejas.",
       "El casco deja la frente algo más despejada, así se ven bien las gafas en Inicio y en marcha."
