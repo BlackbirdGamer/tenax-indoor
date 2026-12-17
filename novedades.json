@@ -1,0 +1,53 @@
+{
+  "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
+  "versiones": [
+    { "version": "v0.9.52", "fecha": "2026-12-17", "novedades": [
+      "Antes de actualizar ves qué trae cada versión nueva: en el aviso de Inicio y en Configuración."
+    ] },
+    { "version": "v0.9.51", "fecha": "2026-12-17", "novedades": [
+      "Barra superior común con atrás, título, puntos, estado del rodillo y del pulso, perfil y ajustes.",
+      "Transiciones suaves entre pantallas y ventanas con el fondo difuminado.",
+      "Aviso antes de pedalear sin el rodillo conectado.",
+      "Inicio tipo panel en PC y en el móvil tumbado."
+    ] },
+    { "version": "v0.9.50", "fecha": "2026-12-17", "novedades": [
+      "Logros y trofeos: 15 logros con 5 niveles y 13 trofeos que dan puntos TENAX para la tienda."
+    ] },
+    { "version": "v0.9.49", "fecha": "2026-12-17", "novedades": [
+      "Entrenamientos ordenados por objetivo y por tipo, con buscador.",
+      "Tarjetas con el perfil del entreno, su dureza y si ya lo has hecho.",
+      "Tests de FTP y nombres más claros para Z1 y Z2."
+    ] },
+    { "version": "v0.9.48", "fecha": "2026-12-17", "novedades": [
+      "Tienda tipo garaje: Ropa, Equipo y Bicis, con dibujo de cada producto y ficha con descripción.",
+      "Ordenar y filtrar productos; la cámara se acerca a la cabeza o a los pies al probarte algo."
+    ] },
+    { "version": "v0.9.47", "fecha": "2026-12-17", "novedades": [
+      "El ciclista del inicio posa detrás de su bici y el bidón está bien colocado."
+    ] },
+    { "version": "v0.9.46", "fecha": "2026-12-17", "novedades": [
+      "TENAX Live con GPS, relojes y apps de seguimiento."
+    ] },
+    { "version": "v0.9.45", "fecha": "2026-12-17", "novedades": [
+      "Cartel naranja en Inicio cuando hay una actualización pendiente."
+    ] },
+    { "version": "v0.9.44", "fecha": "2026-12-17", "novedades": [
+      "TENAX Live explica para qué sirve: salidas con GPS, carreras y eventos, y rodillo."
+    ] },
+    { "version": "v0.9.43", "fecha": "2026-12-17", "novedades": [
+      "TENAX Live abierto a todos: «Directos» en Configuración y botón «Ver directos» en Inicio."
+    ] },
+    { "version": "v0.9.42", "fecha": "2026-12-17", "novedades": [
+      "Botón «Actualizar a la última versión» en Configuración."
+    ] },
+    { "version": "v0.9.41", "fecha": "2026-12-17", "novedades": [
+      "TENAX Live también al rodar en exterior con el GPS del móvil."
+    ] },
+    { "version": "v0.9.40", "fecha": "2026-12-17", "novedades": [
+      "TENAX Live: comparte tus entrenos en directo con quien quieras."
+    ] },
+    { "version": "v0.9.39", "fecha": "2026-12-17", "novedades": [
+      "Tu propia clave de Cesium ion, destacada en Configuración y con botón para comprobarla."
+    ] }
+  ]
+}

@@ -34,6 +34,20 @@
     return m[1];
   }
 
+  // Novedades de cada versión (novedades.json, la más nueva arriba). Si falla, sin novedades.
+  async function changelog() {
+    try {
+      const r = await fetch('novedades.json?chk=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return [];
+      const j = await r.json();
+      return Array.isArray(j.versiones) ? j.versiones : [];
+    } catch (e) { return []; }
+  }
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function newsHtml(list) {
+    return list.map((v) => `<div class="upd-v"><b>${esc(v.version)}</b><ul>${(v.novedades || []).map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>`).join('');
+  }
+
   // Descarga de nuevo, saltándose la caché, un archivo y los módulos que importa.
   const ORIGIN = location.origin;
   async function refetch(url, seen) {
@@ -88,7 +102,7 @@
       const cur = running();
       info.innerHTML = `Tienes la <b>${cur || '—'}</b>. Buscando la última publicada…`;
       try {
-        const last = await latest();
+        const [last, log] = await Promise.all([latest(), changelog()]);
         const newer = cur && cmp(last, cur) > 0;
         badge.textContent = newer ? 'Nueva versión' : 'Al día';
         badge.className = 'upd-badge ' + (newer ? 'new' : 'ok');
@@ -96,11 +110,31 @@
           ? `Tienes la <b>${cur}</b> y ya está publicada la <b>${last}</b>. Pulsa el botón para pasarte a ella.`
           : `Tienes la <b>${cur || last}</b>, que es la última publicada. Si algo se ve raro, puedes forzar la actualización igualmente.`;
         btn.classList.toggle('primary', !!newer);
+        // Novedades: las de todas las versiones que te faltan, o las de la tuya si estás al día.
+        const pending = newer ? log.filter((v) => cmp(v.version, cur) > 0 && cmp(v.version, last) <= 0) : [];
+        const shown = newer ? pending : log.filter((v) => cmp(v.version, cur || last) === 0);
+        const news = $('upd-news');
+        if (news) {
+          news.hidden = !shown.length;
+          news.innerHTML = shown.length
+            ? `<p class="upd-nt">${newer ? 'Qué trae la actualización' : 'Novedades de tu versión'}</p>${newsHtml(shown)}`
+            : '';
+        }
         // Cartel naranja en Inicio mientras haya una versión nueva sin instalar.
         const home = $('upd-home');
         if (home) {
           home.hidden = !newer;
-          if (newer) $('upd-home-tx').textContent = `Tienes la ${cur} y ya está la ${last}. Toca para ir a Configuración y actualizar.`;
+          if (newer) {
+            $('upd-home-tx').textContent = `Tienes la ${cur} y ya está la ${last}. Toca para ver las novedades y actualizar.`;
+            const items = pending.flatMap((v) => v.novedades || []);
+            const ul = $('upd-home-news');
+            if (ul) {
+              const max = 3;
+              ul.innerHTML = items.slice(0, max).map((n) => `<li>${esc(n)}</li>`).join('')
+                + (items.length > max ? `<li class="more">y ${items.length - max} más…</li>` : '');
+              ul.hidden = !items.length;
+            }
+          }
         }
       } catch (e) {
         badge.textContent = 'Sin conexión';
