@@ -20,6 +20,16 @@ const HR = { x: 0.106, y: 0.103, z: 0.134 }; // semiejes: 1,5 cm por fuera de la
 // altura del borde de la carcasa: por encima de las cejas delante, por encima de las orejas a los lados, nuca detrás
 const RIM = { front: 1.787, side: 1.768, back: 1.702 };
 const LINER = 0.94; // interior negro (se ve por las rejillas)
+// Forma del casco elegido en la tienda (colores.shape y colores.size): proporciones de la carcasa, cola y borde trasero
+const SHAPES = {
+  carretera: { x: 1, y: 1, z: 1, back: 0.07, rb: 0 },
+  aero: { x: 1, y: 1, z: 1, back: 0.07, rb: 0 },
+  aerocarretera: { x: 0.99, y: 0.95, z: 1.03, back: 0.17, rb: 0 }, // carretera rápida: lisa, algo más baja y con cola corta
+  ligero: { x: 0.99, y: 0.98, z: 1, back: 0.05, rb: 0.004 }, // escalador: muchas rejillas, perfil bajo
+  urbano: { x: 1.04, y: 1.05, z: 0.97, back: 0, rb: -0.012 }, // ciudad: redondo y que baja más por detrás
+  mtb: { x: 1.02, y: 1.02, z: 1.01, back: 0.1, rb: -0.02 }, // montaña: cubre más la nuca y lleva visera
+};
+let G = { ...SHAPES.carretera, s: 1 };
 
 // ---- gafas
 const EYE = {
@@ -48,7 +58,7 @@ function headBone(root) {
 // ---------------------------------------------------------------- casco
 // f = sen(phi): 1 delante, -1 detrás. Altura del borde para cada dirección.
 function rimY(f) {
-  return RIM.side + (f > 0 ? f * f * (RIM.front - RIM.side) : f * f * (RIM.back - RIM.side));
+  return RIM.side + (f > 0 ? f * f * (RIM.front - RIM.side) : f * f * (RIM.back + G.rb - RIM.side));
 }
 // punto de la carcasa: u 0..1 alrededor (0,25 delante, 0,75 detrás, 0,5 lado izquierdo), t 0 (arriba) .. 1 (borde)
 function shellPt(u, t, s, aero) {
@@ -56,11 +66,12 @@ function shellPt(u, t, s, aero) {
   const cosMax = THREE.MathUtils.clamp((rimY(f) - HC.y) / HR.y, -0.98, 0.98);
   const th = t * Math.acos(cosMax);
   const back = f < 0 ? f * f : 0;
-  const lz = HR.z * (1 + 0.07 * back); // la parte trasera algo más alargada (cola corta, como los cascos de carretera)
+  const lz = HR.z * G.z * (1 + G.back * back); // la parte trasera algo más alargada (cola corta, como los cascos de carretera)
+  const k = s * G.s;
   return [
-    -Math.cos(phi) * Math.sin(th) * HR.x * s,
-    HC.y + Math.cos(th) * HR.y * s - (aero ? 0 : 0.004 * back * Math.sin(th)),
-    HC.z + f * Math.sin(th) * lz * s,
+    -Math.cos(phi) * Math.sin(th) * HR.x * G.x * k,
+    HC.y + Math.cos(th) * HR.y * G.y * k - (aero ? 0 : 0.004 * back * Math.sin(th)),
+    HC.z + f * Math.sin(th) * lz * k,
   ];
 }
 function shellGeometry(s, aero) {
@@ -114,6 +125,18 @@ function drawShell(c, col, drawWord) {
   const slot = (u0, v0, u1, v1, w) => slots.push([u0, v0, u1, v1, w]);
   if (col.shape === 'aero') { // casco de contrarreloj: carcasa lisa con tres tomas delante
     for (const d of [-1, 0, 1]) slot(0.25 + d * 0.05, 0.72, 0.25 + d * 0.06, 0.5, 0.016);
+  } else if (col.shape === 'aerocarretera') { // carretera rápida: pocas tomas, delante y detrás
+    for (const d of [-1, 0, 1]) slot(0.25 + d * 0.06, 0.84, 0.25 + d * 0.07, 0.6, 0.024);
+    for (const d of [-0.5, 0.5]) slot(0.75 + d * 0.08, 0.8, 0.75 + d * 0.09, 0.55, 0.026);
+  } else if (col.shape === 'urbano') { // ciudad: rejillas pequeñas y redondeadas
+    for (const d of [-1, 0, 1]) slot(0.25 + d * 0.06, 0.62, 0.25 + d * 0.06, 0.56, 0.03);
+    for (const d of [-1.5, -0.5, 0.5, 1.5]) slot(0.25 + d * 0.09, 0.3, 0.25 + d * 0.09, 0.24, 0.026);
+    for (const d of [-0.5, 0.5]) slot(0.75 + d * 0.07, 0.62, 0.75 + d * 0.07, 0.56, 0.03);
+  } else if (col.shape === 'ligero') { // escalador: muchas rejillas finas
+    for (const d of [-3, -2, -1, 0, 1, 2, 3]) slot(0.25 + d * 0.04, 0.88 - Math.abs(d) * 0.03, 0.25 + d * 0.06, 0.4, 0.022);
+    for (const d of [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]) slot(0.25 + d * 0.045, 0.32, 0.25 + d * 0.15, 0.1, 0.02);
+    for (const s of [1, -1]) { slot(0.25 + s * 0.17, 0.8, 0.25 + s * 0.21, 0.5, 0.022); slot(0.25 + s * 0.27, 0.8, 0.25 + s * 0.3, 0.5, 0.02); }
+    for (const d of [-3, -2, -1, 0, 1, 2, 3]) slot(0.75 + d * 0.035, 0.88 - Math.abs(d) * 0.06, 0.75 + d * 0.05, 0.4, 0.022);
   } else {
     // delante: cinco tomas grandes sobre la frente que se abren hacia la coronilla
     for (const d of [-2, -1, 0, 1, 2]) slot(0.25 + d * 0.052, 0.86 - Math.abs(d) * 0.03, 0.25 + d * 0.075, 0.46, 0.032);
@@ -255,15 +278,21 @@ export function buildGear(root) {
   // ---- pelo corto (asoma bajo el casco: nuca, sienes, patillas)
   try { const hair = hairMesh(hb.skinned, hb.dy); if (hair) grp.add(hair); } catch (e) { console.warn('Pelo', e); }
 
-  // ---- casco
+  // ---- casco (se construye con la forma de serie; paintGear la cambia si el casco elegido tiene otra)
+  G = { ...SHAPES.carretera, s: 1 };
   const helmet = new THREE.Group();
   const sc = document.createElement('canvas'); sc.width = 1024; sc.height = 512;
   const stex = new THREE.CanvasTexture(sc); stex.colorSpace = THREE.SRGBColorSpace; stex.anisotropy = 4;
   const shellMat = new THREE.MeshStandardMaterial({ map: stex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.38, metalness: 0.02 });
-  helmet.add(new THREE.Mesh(shellGeometry(1), shellMat));
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x17181b, roughness: 0.85, side: THREE.DoubleSide });
-  helmet.add(new THREE.Mesh(shellGeometry(LINER), darkMat)); // interior
-  helmet.add(new THREE.Mesh(rimGeometry(), new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.8, side: THREE.DoubleSide })));
+  const shellM = new THREE.Mesh(shellGeometry(1), shellMat), linerM = new THREE.Mesh(shellGeometry(LINER), darkMat); // carcasa e interior
+  const rimM = new THREE.Mesh(rimGeometry(), new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.8, side: THREE.DoubleSide }));
+  helmet.add(shellM, linerM, rimM);
+  // visera (cascos de montaña)
+  const visorMat = new THREE.MeshStandardMaterial({ roughness: 0.4, side: THREE.DoubleSide });
+  const visor = new THREE.Mesh(new THREE.BufferGeometry(), visorMat);
+  visor.visible = false;
+  helmet.add(visor);
   // cola de contrarreloj (solo cascos aero): alarga la carcasa hacia la espalda
   const tailMat = new THREE.MeshStandardMaterial({ roughness: 0.28, metalness: 0.05 });
   const tg = new THREE.SphereGeometry(1, 48, 24);
@@ -337,16 +366,46 @@ export function buildGear(root) {
     grp.add(tube([[e[0], e[1], e[2]], [s * 0.089, EYE.y + 0.016, -0.075], [s * 0.094, EYE.y + 0.019, -0.112], [s * 0.091, EYE.y + 0.012, -0.142], [s * 0.08, EYE.y - 0.012, -0.165]], 0.003, frameMat));
   }
   grp.traverse((o) => { o.frustumCulled = false; });
-  return (root.userData.gear = { sc, stex, mc, mtex, lensMat, frameMat, tail, tailMat, key: '' });
+  return (root.userData.gear = { sc, stex, mc, mtex, lensMat, frameMat, tail, tailMat, shellM, linerM, rimM, visor, visorMat, shapeKey: 'carretera|1', key: '' });
 }
 
-// colores: { shell, vent, word, lens, frame, shape ('aero' = contrarreloj) }; drawWord(g, cx, cy, w, h, color) dibuja la marca del casco
+// Cambia la forma y la talla de la carcasa (rehace sus mallas; las correas y las gafas no cambian)
+function visorGeometry() {
+  const pos = [], idx = [], N = 24;
+  for (let i = 0; i <= N; i++) {
+    const u = 0.13 + (0.24 * i) / N, p = shellPt(u, 1, 1);
+    const dx = p[0] - HC.x, dz = p[2] - HC.z, l = Math.hypot(dx, dz) || 1, k = 1 - Math.pow(Math.abs(i / N - 0.5) * 2, 3) * 0.7;
+    pos.push(...p, p[0] + (dx / l) * 0.05 * k, p[1] - 0.016 * k, p[2] + (dz / l) * 0.05 * k);
+    if (i < N) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+function setShape(gear, shape, size) {
+  const key = shape + '|' + size;
+  if (gear.shapeKey === key) return;
+  gear.shapeKey = key;
+  G = { ...(SHAPES[shape] || SHAPES.carretera), s: size };
+  for (const [m, geo] of [[gear.shellM, () => shellGeometry(1)], [gear.linerM, () => shellGeometry(LINER)], [gear.rimM, rimGeometry]]) {
+    m.geometry.dispose(); m.geometry = geo();
+  }
+  gear.visor.geometry.dispose();
+  gear.visor.geometry = shape === 'mtb' ? visorGeometry() : new THREE.BufferGeometry();
+  gear.visor.visible = shape === 'mtb';
+  gear.tail.scale.set(HR.x * 0.95 * size, HR.y * 0.9 * size, HR.z * 0.93 * size);
+}
+
+// colores: { shell, vent, word, lens, frame, shape (carretera, aero, aerocarretera, ligero, urbano, mtb), size (talla) }; drawWord(g, cx, cy, w, h, color) dibuja la marca del casco
 export function paintGear(gear, col, drawWord) {
   const key = JSON.stringify(col);
   if (!gear || gear.key === key) return;
   gear.key = key;
+  setShape(gear, col.shape || 'carretera', col.size || 1);
   drawShell(gear.sc, col, drawWord);
   gear.stex.needsUpdate = true;
+  gear.visorMat.color.set(col.vent);
   gear.tail.visible = col.shape === 'aero';
   gear.tailMat.color.set(col.shell);
   // lente espejo iridiscente: más oscura arriba y más clara (amarillenta si es de color cálido) abajo

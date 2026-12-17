@@ -7,7 +7,9 @@
 //   zapatillas: up empeine, sole suela
 //   bici:       frame cuadro, c1 bandas, c2 detalles, wh piezas claras, tape cinta, saddle sillín, rim llantas
 //   maillot p:  dibujo opcional { type: bandas|degradado|diagonal|lunares|pecho, c: color, ... } (kit.js)
-//   casco shape: 'aero' = contrarreloj (cola larga, pocas rejillas)
+//   casco shape: carretera | aero (contrarreloj) | aerocarretera | ligero | urbano | mtb; size: talla 0,96..1,06
+//   ruedas:     depth perfil de la llanta (m), rim color, logo color de las letras, disc rueda trasera lenticular
+//   calcetines p: dibujo como el del maillot (bandas, lunares, degradado, cuadros, chevron)
 
 export const SLOTS = [
   { id: 'maillot', name: 'Maillots' },
@@ -19,6 +21,7 @@ export const SLOTS = [
   { id: 'calcetines', name: 'Calcetines' },
   { id: 'bici_carretera', name: 'Bicis de carretera' },
   { id: 'bici_montana', name: 'Bicis de montaña' },
+  { id: 'ruedas', name: 'Ruedas' },
 ];
 
 export const RARITY = {
@@ -36,6 +39,7 @@ const RAW = [
   ['tenax-calcetines', 'tenax', 'calcetines', 'Calcetines TENAX', 'comun', 0, null],
   ['tenax-carretera', 'tenax', 'bici_carretera', 'TENAX Aero Negra', 'comun', 0, null],
   ['tenax-montana', 'tenax', 'bici_montana', 'TENAX Trail Negra', 'comun', 0, null],
+  ['tenax-ruedas', 'tenax', 'ruedas', 'Ruedas TENAX 30 de serie', 'comun', 0, null],
   ['tenax-arena', 'tenax', 'maillot', 'Maillot TENAX Arena', 'rara', 600, { m: '#c8b48a', s: '#a8946a', w: '#4b5320', a: '#ff6a13', t: '#4b5320', logo: '#4b5320' }],
 
   ['velanima-corsa', 'velanima', 'maillot', 'Maillot Velánima Corsa', 'epica', 1500, { m: '#6d1a2a', s: '#4a0f1c', w: '#efe6d2', a: '#b8924a', t: '#2a0d13', logo: '#b8924a' }],
@@ -118,6 +122,126 @@ RAW.push(
   ['ruedaloca-chicle', 'ruedaloca', 'maillot', 'Maillot Ruedaloca Chicle', 'comun', 400, dib('#ffd23f', '#2a2140', { type: 'lunares', c: '#2a2140', g: 0.06, r: 0.016 })],
 );
 
+// ---------------------------------------------------------------- colección ampliada (v0.9.78)
+// Cada marca tiene su paleta y con ella salen muchos maillots (lisos, estampados y mezclas de colores), culotes,
+// calcetines y guantes. Los ids no cambian entre versiones (lo comprado se guarda por id).
+const PAL = {
+  tenax: [['Oliva', '#4b5320'], ['Naranja', '#ff6a13'], ['Blanco', '#f1f0ea'], ['Negro', '#16181c'], ['Arena', '#c8b48a'], ['Caqui', '#7a7d4a']],
+  velanima: [['Burdeos', '#6d1a2a'], ['Marfil', '#efe6d2'], ['Oro', '#b8924a'], ['Negro', '#1a1214'], ['Granate', '#4a0f1c'], ['Rosa viejo', '#c98b8f']],
+  solano: [['Terracota', '#c4572e'], ['Arena', '#e9d8b8'], ['Cacao', '#2a1f1a'], ['Mostaza', '#d9a441'], ['Salvia', '#8a9a6b'], ['Teja', '#a8431f']],
+  gelida: [['Hielo', '#8fd3f4'], ['Grafito', '#1f2a33'], ['Blanco', '#ffffff'], ['Glaciar', '#3d7ea6'], ['Niebla', '#b7c4cc'], ['Noche', '#0f1a24']],
+  nimbo: [['Lima', '#c6f432'], ['Grafito', '#2b2f36'], ['Blanco', '#f7f7f4'], ['Cielo', '#69b7e8'], ['Gris', '#8a9099'], ['Tormenta', '#3c4a5a']],
+  lucerna: [['Índigo', '#2d1e6b'], ['Coral', '#ff5a5f'], ['Sol', '#ffd23f'], ['Turquesa', '#38d6c4'], ['Lila', '#9b7fd1'], ['Noche', '#15102e']],
+  passeri: [['Nero', '#16161a'], ['Oro', '#c9a24a'], ['Bianco', '#f7f4ec'], ['Rosso', '#9e1b22'], ['Cuoio', '#8a5a33'], ['Grigio', '#5a5c61']],
+  ferrovento: [['Azul', '#12355b'], ['Rojo', '#b3262e'], ['Oro', '#d4a64a'], ['Crema', '#f2ead8'], ['Celeste', '#6fa3c8'], ['Verde', '#2e6b4a']],
+  windkant: [['Negro', '#111418'], ['Cian', '#00d2c4'], ['Blanco', '#f4f6f8'], ['Plata', '#a9b0b8'], ['Grafito', '#2a2f36'], ['Petróleo', '#0d5c63']],
+  montaraz: [['Bosque', '#23442e'], ['Mostaza', '#e0a526'], ['Corteza', '#8a6b4a'], ['Hueso', '#f4efe2'], ['Musgo', '#5c7a3a'], ['Roca', '#6b6a64']],
+  ruedaloca: [['Rosa', '#ff4f8b'], ['Amarillo', '#ffd23f'], ['Morado', '#2a2140'], ['Menta', '#5ce0b0'], ['Naranja', '#ff8a3d'], ['Azul', '#3d7bff']],
+  tobilla: [['Turquesa', '#00a6a6'], ['Ámbar', '#ffb000'], ['Blanco', '#ffffff'], ['Pino', '#0b4f4f'], ['Fresa', '#ff5d73'], ['Cielo', '#8fdcf0']],
+  calzurro: [['Rojo', '#d7263d'], ['Verde', '#1b998b'], ['Crema', '#f6f1e1'], ['Café', '#2b1b17'], ['Mostaza', '#e3b23c'], ['Marino', '#1d3557']],
+  cupula: [['Pizarra', '#3d5a80'], ['Coral', '#ee6c4d'], ['Hielo', '#e0fbfc'], ['Tinta', '#293241'], ['Cielo', '#98c1d9'], ['Arena', '#e9d6b4']],
+  aquilon: [['Negro', '#0b0c10'], ['Plata', '#e5e5e5'], ['Rojo', '#ff3c38'], ['Grafito', '#2b2d33'], ['Blanco', '#fafafa'], ['Carmín', '#a4161a']],
+  ventolera: [['Marino', '#14213d'], ['Naranja', '#fca311'], ['Perla', '#e5e5e5'], ['Negro', '#0d0d0f'], ['Acero', '#5b6b7f'], ['Arena', '#d8c3a5']],
+};
+const lum = (h) => { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+const far = (c, list) => list.map((x) => x[1]).filter((x) => x !== c).sort((a, b) => Math.abs(lum(b) - lum(c)) - Math.abs(lum(a) - lum(c)))[0];
+const BN = {};
+const has = new Set(RAW.map((r) => r[0]));
+const add = (r) => { if (!has.has(r[0])) { has.add(r[0]); RAW.push(r); } };
+const slug = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+// estampados del maillot: [tipo, nombre, parámetros]
+const PATS = [
+  ['bandas', 'Rayas', { w: 0.05 }], ['degradado', 'Degradado', {}], ['diagonal', 'Banda', {}], ['lunares', 'Lunares', {}],
+  ['pecho', 'Franja', { h: 1.37 }], ['verticales', 'Líneas', { w: 0.03 }], ['chevron', 'Uves', { w: 0.04 }], ['cuadros', 'Cuadros', { w: 0.045 }],
+  ['cintura', 'Cintura', { h: 1.2 }], ['bicolor', 'Partido', {}],
+];
+const MIX = [['Contraste', 1, 0, 1, 0], ['Mangas', 0, 0, 1, 2], ['Costados', 0, 1, 0, 2], ['Tricolor', 0, 1, 2, 1]];
+export function brandName(id) { return BN[id] || id; }
+for (const [brand, pal] of Object.entries(PAL)) {
+  const bn = { tenax: 'TENAX', velanima: 'Velánima', solano: 'Solano', gelida: 'Gélida', nimbo: 'Nimbo', lucerna: 'Lucerna', passeri: 'Passeri', ferrovento: 'Ferrovento', windkant: 'Windkant', montaraz: 'Montaraz', ruedaloca: 'Ruedaloca', tobilla: 'Tobilla', calzurro: 'Calzurro', cupula: 'Cúpula', aquilon: 'Aquilón', ventolera: 'Ventolera' }[brand];
+  BN[brand] = bn;
+  // maillots lisos: uno por color de la paleta
+  pal.forEach(([n, c]) => add([`${brand}-liso-${slug(n)}`, brand, 'maillot', `Maillot ${bn} ${n} liso`, 'comun', 300, liso(c, far(c, pal))]));
+  // estampados: cada dibujo con dos colores de la marca que contrasten
+  PATS.forEach(([type, pn, par], i) => {
+    const base = pal[i % pal.length][1], pc = far(base, pal.slice(0, 4));
+    add([`${brand}-${type}`, brand, 'maillot', `Maillot ${bn} ${pn}`, i % 3 === 2 ? 'epica' : 'rara', i % 3 === 2 ? 1300 + i * 30 : 600 + i * 30,
+      { ...liso(base, type === 'pecho' || type === 'bicolor' ? pc : far(base, pal)), p: { type, c: pc, ...par } }]);
+  });
+  // mezclas de colores por zonas (cuerpo, costados, mangas, franja)
+  MIX.forEach(([mn, im, is, iw, ia], k) => {
+    const sh = (o) => pal[(o + k) % pal.length][1];
+    const m = sh(im), w = sh(iw);
+    add([`${brand}-mezcla-${slug(mn)}`, brand, 'maillot', `Maillot ${bn} ${mn}`, k === 3 ? 'epica' : 'rara', k === 3 ? 1500 : 800,
+      { m, s: sh(is), w, a: sh(ia), t: w, logo: far(m, pal) }]);
+  });
+  // edición especial
+  add([`${brand}-campeon`, brand, 'maillot', `Maillot ${bn} Campeón`, 'legendaria', 4000,
+    { m: pal[0][1], s: pal[0][1], w: pal[2][1], a: pal[1][1], t: pal[1][1], logo: pal[1][1], p: { type: 'chevron', c: pal[1][1], w: 0.03 } }]);
+  // culotes: liso de cada uno de los tres primeros colores oscuros y con el borde de contraste
+  const dark = [...pal].sort((a, b) => lum(a[1]) - lum(b[1]));
+  dark.slice(0, 3).forEach(([n, c], k) => add([`${brand}-culote-${slug(n)}`, brand, 'culote', `Culote ${bn} ${n}${k ? ' con borde' : ''}`, k ? 'rara' : 'comun', k ? 450 : 250,
+    { b: c, h: k ? far(c, pal) : c }]));
+  // calcetines y guantes de la marca
+  [[0, 1], [2, 0], [1, 3]].forEach(([a, b], k) => add([`${brand}-calcetines-${k + 1}`, brand, 'calcetines', `Calcetines ${bn} ${pal[a][0]}`, 'comun', 120 + k * 30,
+    { k: pal[a][1], kb: pal[b][1] }]));
+  add([`${brand}-guantes-${slug(pal[0][0])}`, brand, 'guantes', `Guantes ${bn} ${pal[0][0]}`, 'comun', 200, { g: pal[0][1], ga: far(pal[0][1], pal) }]);
+}
+
+// Calcetines con dibujo (marcas de calcetines: Tobilla, Calzurro y Ruedaloca, y algunos de las demás)
+const SOCKP = [['bandas', 'a rayas', { w: 0.018 }], ['lunares', 'de lunares', { g: 0.022, r: 0.006 }], ['degradado', 'degradados', {}], ['cuadros', 'de cuadros', { w: 0.02 }], ['chevron', 'de uves', { w: 0.015 }]];
+for (const brand of ['tobilla', 'calzurro', 'ruedaloca']) {
+  const pal = PAL[brand], bn = BN[brand];
+  pal.forEach(([n, c], i) => {
+    const [type, pn, par] = SOCKP[i % SOCKP.length], pc = far(c, pal);
+    add([`${brand}-calcetin-${slug(n)}-${type}`, brand, 'calcetines', `Calcetines ${bn} ${n} ${pn}`, i > 3 ? 'rara' : 'comun', i > 3 ? 500 : 180 + i * 20,
+      { k: c, kb: pc, p: { type, c: pc, ...par } }]);
+  });
+  pal.slice(0, 3).forEach(([n, c]) => add([`${brand}-calcetin-${slug(n)}-liso`, brand, 'calcetines', `Calcetines ${bn} ${n} lisos`, 'comun', 100, { k: c, kb: c }]));
+}
+for (const brand of ['velanima', 'gelida', 'windkant', 'montaraz', 'solano']) {
+  const pal = PAL[brand], bn = BN[brand];
+  const [type, pn, par] = SOCKP[brand.length % SOCKP.length];
+  add([`${brand}-calcetin-${type}`, brand, 'calcetines', `Calcetines ${bn} ${pn}`, 'rara', 450, { k: pal[0][1], kb: pal[1][1], p: { type, c: pal[1][1], ...par } }]);
+}
+
+// Cascos: formas (carretera, aero, aerocarretera, ligero, urbano, mtb) y tallas (size: 0,96 compacto … 1,06 grande)
+const HSHAPE = { carretera: 'Ruta', aerocarretera: 'Aero', ligero: 'Escalador', urbano: 'Ciudad', mtb: 'Trail', aero: 'Crono' };
+const HELM = {
+  nimbo: [['carretera', 1], ['ligero', 0.98], ['aerocarretera', 1], ['mtb', 1.03], ['aero', 1]],
+  cupula: [['urbano', 1.05], ['urbano', 1.02], ['carretera', 1.01], ['mtb', 1.04], ['ligero', 1]],
+  aquilon: [['aero', 1], ['aerocarretera', 0.98], ['aero', 1.02], ['aerocarretera', 1], ['carretera', 0.97]],
+};
+for (const [brand, list] of Object.entries(HELM)) {
+  const pal = PAL[brand], bn = BN[brand];
+  list.forEach(([shape, size], i) => {
+    for (let k = 0; k < 3; k++) {
+      const [n, c] = pal[(i + k * 2) % pal.length], v = far(c, pal);
+      const rar = shape === 'aero' ? 'epica' : shape === 'aerocarretera' || shape === 'mtb' ? 'rara' : 'comun';
+      add([`${brand}-casco-${shape}-${i}-${slug(n)}`, brand, 'casco', `Casco ${bn} ${HSHAPE[shape]} ${n}`, rar,
+        { comun: 300, rara: 750, epica: 1600 }[rar] + k * 50, { shell: c, vent: v, shape, size }]);
+    }
+  });
+}
+for (const brand of ['tenax', 'velanima', 'ferrovento', 'windkant', 'montaraz', 'ruedaloca', 'gelida']) {
+  const pal = PAL[brand], bn = BN[brand], shape = { montaraz: 'mtb', windkant: 'aerocarretera', gelida: 'urbano' }[brand] || 'carretera';
+  [0, 1].forEach((i) => { const [n, c] = pal[i]; add([`${brand}-casco-${slug(n)}`, brand, 'casco', `Casco ${bn} ${n}`, 'rara', 650, { shell: c, vent: far(c, pal), shape, size: 1 }]); });
+}
+
+// Ruedas: perfil de la llanta de carbono (depth, m) y su color. Las de serie de TENAX tienen 30 mm.
+const WHEELS = [
+  ['ventolera', 'V35', 0.035, 'comun', 400], ['ventolera', 'V45', 0.045, 'rara', 900], ['ventolera', 'V55', 0.055, 'rara', 1300],
+  ['ventolera', 'V65', 0.065, 'epica', 2000], ['ventolera', 'V80', 0.08, 'epica', 2800], ['ventolera', 'Disco', 0.08, 'legendaria', 5000, true],
+  ['windkant', 'Tief 60', 0.06, 'epica', 1900], ['windkant', 'Tief 85', 0.085, 'legendaria', 4200],
+  ['ferrovento', 'Basso 40', 0.04, 'rara', 1000], ['montaraz', 'Trail 30', 0.03, 'comun', 500],
+];
+for (const [brand, model, depth, rar, price, disc] of WHEELS) {
+  const pal = PAL[brand], bn = BN[brand];
+  const looks = [['Carbono', '#17181b', pal[1][1]], ['Mate', '#2a2c30', '#f2f2f2'], [pal[2][0], pal[2][1], pal[0][1]]];
+  looks.slice(0, disc ? 1 : brand === 'ventolera' ? 3 : 2).forEach(([n, c, l], k) => add([`${brand}-ruedas-${slug(model)}-${slug(n)}`, brand, 'ruedas',
+    `Ruedas ${bn} ${model} ${n}`, rar, price + k * 100, { depth, rim: c, logo: l, disc: !!disc }]));
+}
+
 export const ITEMS = RAW.map(([id, brand, slot, name, rarity, price, colors]) => ({ id, brand, slot, name, rarity, price, colors }));
 export const ITEM = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
 
@@ -132,13 +256,14 @@ export const DEFAULT_COLORS = {
   zapatillas: { up: '#e9e9e4', sole: '#151517' },
   bici_carretera: { frame: '#16181c', c1: '#4b5320', c2: '#ff6a13', wh: '#f0f0ee' },
   bici_montana: { frame: '#16181c', c1: '#4b5320', c2: '#ff6a13', wh: '#f0f0ee' },
+  ruedas: { depth: 0.03, rim: '#17181b', logo: '#f1f0ea' },
 };
 
 // Grupos de la tienda (pestañas grandes) y sus huecos
 export const GROUPS = [
   { id: 'ropa', name: 'Ropa', slots: ['maillot', 'culote', 'calcetines', 'guantes'] },
   { id: 'equipo', name: 'Equipo', slots: ['casco', 'gafas', 'zapatillas'] },
-  { id: 'bicis', name: 'Bicis', slots: ['bici_carretera', 'bici_montana'] },
+  { id: 'bicis', name: 'Bicis', slots: ['bici_carretera', 'bici_montana', 'ruedas'] },
 ];
 
 // Lo que cuenta la ficha de cada marca (todas inventadas)
@@ -154,5 +279,10 @@ export const BRAND_INFO = {
   windkant: 'Bicis aerodinámicas de ingeniería alemana. Negro y cian.',
   montaraz: 'Bicis de montaña y gravel para salir del asfalto.',
   ruedaloca: 'Calcetines, guantes y maillots divertidos de colores chillones.',
+  tobilla: 'Calcetines alegres con dibujos: rayas, lunares y cuadros.',
+  calzurro: 'Calcetines y ropa de estilo retro, con rayas de toda la vida.',
+  cupula: 'Cascos redondos y cómodos para la ciudad, la carretera y el monte.',
+  aquilon: 'Cascos aerodinámicos de contrarreloj y de carretera rápida.',
+  ventolera: 'Ruedas de carbono de perfil alto: cuanto más perfil, más rápida parece la bici.',
 };
-export const PATTERN_NAME = { bandas: 'rayas', degradado: 'degradado', diagonal: 'banda diagonal', lunares: 'lunares', pecho: 'franja en el pecho' };
+export const PATTERN_NAME = { bandas: 'rayas', degradado: 'degradado', diagonal: 'banda diagonal', lunares: 'lunares', pecho: 'franja en el pecho', verticales: 'líneas verticales', chevron: 'uves', cuadros: 'cuadros', cintura: 'banda en la cintura', bicolor: 'dos mitades' };

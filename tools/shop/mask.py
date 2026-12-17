@@ -143,13 +143,13 @@ out=np.zeros((S,S,3),np.uint8);out[...,0]=lab*16;out[...,1]=np.clip(sh/2*255,0,2
 Image.fromarray(out).save('kit_mask.png')
 print('piel media', '#%02x%02x%02x'%tuple((skinmed*255).round().astype(int)))
 # posición en reposo de cada píxel de la equipación (para dibujos: rayas, degradados...):
-# altura h de 0.6 a 2.0 m en 15 bits (R bits 0-6 = parte alta, G = parte baja), R bit 7 = delante;
+# altura h de 0 a 2.0 m en 15 bits (v3: incluye piernas y calcetines) (R bits 0-6 = parte alta, G = parte baja), R bit 7 = delante;
 # B = lado x de -0.32 a 0.32 m (el cuerpo del maillot)
 P3=pos.reshape(S,S,3)
 ii=ndimage.distance_transform_edt(np.isnan(P3[...,0]),return_distances=False,return_indices=True)
 Pn=P3[ii[0],ii[1]]
 okp=(lab>0)
-hq=np.clip(np.round((Pn[...,1]-0.6)/1.4*32767),0,32767).astype(np.int32)
+hq=np.clip(np.round(Pn[...,1]/2.0*32767),0,32767).astype(np.int32)
 fr=(Pn[...,2]>-0.12).astype(np.int32)
 po=np.zeros((S,S,3),np.uint8)
 po[...,0]=np.where(okp,(fr<<7)|(hq>>8),0)

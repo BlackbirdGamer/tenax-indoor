@@ -21,6 +21,11 @@ function jersey(c) {
     else if (p.type === 'diagonal') pat = `<path d="M24 34 L36 22 L80 84 L68 92Z" fill="${p.c}"/>`;
     else if (p.type === 'lunares') for (let y = 34, r = 0; y < 92; y += 11, r++) for (let x = r % 2 ? 31 : 36; x < 74; x += 11) pat += `<circle cx="${x}" cy="${y}" r="3.2" fill="${p.c}"/>`;
     else if (p.type === 'pecho') pat = `<rect x="20" y="14" width="60" height="${p.h >= 1.38 ? 28 : 34}" fill="${p.c}"/>`;
+    else if (p.type === 'cintura') pat = `<rect x="20" y="66" width="60" height="30" fill="${p.c}"/>`;
+    else if (p.type === 'verticales') for (let x = 30; x < 74; x += 9) pat += `<rect x="${x}" y="14" width="4.5" height="82" fill="${p.c}"/>`;
+    else if (p.type === 'chevron') for (let y = 26; y < 100; y += 13) pat += `<path d="M20 ${y} L50 ${y + 14} L80 ${y}" fill="none" stroke="${p.c}" stroke-width="5.5"/>`;
+    else if (p.type === 'cuadros') for (let y = 22, r = 0; y < 96; y += 8, r++) for (let x = r % 2 ? 26 : 34; x < 76; x += 16) pat += `<rect x="${x}" y="${y}" width="8" height="8" fill="${p.c}"/>`;
+    else if (p.type === 'bicolor') pat = `<rect x="50" y="14" width="30" height="82" fill="${p.c}"/>`;
   }
   return `<defs><clipPath id="${id}"><path d="${torso}"/></clipPath></defs>
     <path d="${body}" fill="${c.w}" ${line}/>
@@ -41,6 +46,35 @@ function culote(c) {
 }
 
 function casco(c) {
+  if (c.shape === 'urbano') {
+    return `<path d="M10 70 Q8 24 50 20 Q92 24 90 70 Q70 66 50 66 Q30 66 10 70Z" fill="${c.shell}" ${line}/>
+      <path d="M34 34 L36 40 M50 30 L50 37 M66 34 L64 40" stroke="#16171a" stroke-width="6" stroke-linecap="round"/>
+      <path d="M14 60 Q50 50 86 60" fill="none" stroke="${c.vent}" stroke-width="4"/>
+      <path d="M10 70 Q30 66 50 66 Q70 66 90 70" fill="none" stroke="#1b1c1f" stroke-width="3"/>
+      <path d="M30 68 L40 84 L54 68" fill="none" stroke="#1b1c1f" stroke-width="2"/>`;
+  }
+  if (c.shape === 'aerocarretera') {
+    return `<path d="M12 68 Q10 30 50 24 Q84 22 94 62 Q72 62 50 64 Q30 64 12 68Z" fill="${c.shell}" ${line}/>
+      <path d="M30 50 L34 38 M44 46 L46 34 M58 46 L58 34" stroke="#16171a" stroke-width="5" stroke-linecap="round"/>
+      <path d="M20 58 Q52 44 88 56" fill="none" stroke="${c.vent}" stroke-width="4"/>
+      <path d="M12 68 Q30 64 50 64 Q72 62 94 62" fill="none" stroke="#1b1c1f" stroke-width="3"/>
+      <path d="M30 66 L40 84 L54 66" fill="none" stroke="#1b1c1f" stroke-width="2"/>`;
+  }
+  if (c.shape === 'mtb') {
+    return `<path d="M12 72 Q8 26 50 22 Q90 22 90 66 Q70 62 50 64 Q30 66 12 72Z" fill="${c.shell}" ${line}/>
+      <path d="M58 30 L66 46 M70 32 L76 46 M46 30 L54 46" stroke="#16171a" stroke-width="5" stroke-linecap="round"/>
+      <path d="M62 60 Q80 56 98 60 L96 66 Q80 62 64 66Z" fill="${c.vent}" ${line}/>
+      <path d="M12 72 Q30 66 50 64 Q70 62 90 66" fill="none" stroke="#1b1c1f" stroke-width="3"/>
+      <path d="M30 68 L40 86 L54 66" fill="none" stroke="#1b1c1f" stroke-width="2"/>`;
+  }
+  if (c.shape === 'ligero') {
+    let v = '';
+    for (let k = 0; k < 8; k++) { const x = 20 + k * 9; v += `<path d="M${x} ${56 - Math.abs(k - 3.5) * 2} L${x + 3} ${32 + Math.abs(k - 3.5) * 3}" stroke="#16171a" stroke-width="4" stroke-linecap="round"/>`; }
+    return `<path d="M12 66 Q10 30 52 24 Q90 24 90 66 Q70 60 50 62 Q30 62 12 66Z" fill="${c.shell}" ${line}/>
+      <path d="M16 58 Q50 46 88 56" fill="none" stroke="${c.vent}" stroke-width="3.5"/>${v}
+      <path d="M12 66 Q30 62 50 62 Q70 60 90 66" fill="none" stroke="#1b1c1f" stroke-width="3"/>
+      <path d="M30 64 L40 82 L54 64" fill="none" stroke="#1b1c1f" stroke-width="2"/>`;
+  }
   if (c.shape === 'aero') {
     return `<path d="M14 66 Q12 30 46 26 Q74 24 94 58 Q80 66 52 68 Z" fill="${c.shell}" ${line}/>
       <path d="M22 46 Q44 34 70 40" fill="none" stroke="${c.vent}" stroke-width="5" stroke-linecap="round"/>
@@ -80,7 +114,17 @@ function guantes(c) {
 }
 
 function calcetines(c) {
-  return `<path d="M34 6 L62 6 L62 62 Q62 70 70 74 L84 80 Q92 86 86 92 Q82 96 72 94 L40 88 Q30 86 32 76 L34 60Z" fill="${c.k}" ${line}/>
+  const id = 's' + (++uid), body = 'M34 6 L62 6 L62 62 Q62 70 70 74 L84 80 Q92 86 86 92 Q82 96 72 94 L40 88 Q30 86 32 76 L34 60Z';
+  let pat = '';
+  const p = c.p;
+  if (p) {
+    if (p.type === 'bandas') for (let y = 30; y < 96; y += 10) pat += `<rect x="20" y="${y}" width="80" height="5" fill="${p.c}"/>`;
+    else if (p.type === 'lunares') for (let y = 32, r = 0; y < 96; y += 9, r++) for (let x = r % 2 ? 34 : 39; x < 92; x += 10) pat += `<circle cx="${x}" cy="${y}" r="2.6" fill="${p.c}"/>`;
+    else if (p.type === 'degradado') pat = `<defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset=".3" stop-color="${p.c}" stop-opacity="0"/><stop offset="1" stop-color="${p.c}"/></linearGradient></defs><rect x="20" y="0" width="80" height="100" fill="url(#${id}g)"/>`;
+    else if (p.type === 'cuadros') for (let y = 28, r = 0; y < 96; y += 7, r++) for (let x = r % 2 ? 30 : 37; x < 92; x += 14) pat += `<rect x="${x}" y="${y}" width="7" height="7" fill="${p.c}"/>`;
+    else if (p.type === 'chevron') for (let y = 28; y < 100; y += 11) pat += `<path d="M30 ${y} L48 ${y + 9} L66 ${y}" fill="none" stroke="${p.c}" stroke-width="4"/>`;
+  }
+  return `<defs><clipPath id="${id}"><path d="${body}"/></clipPath></defs><path d="${body}" fill="${c.k}" ${line}/><g clip-path="url(#${id})">${pat}</g>
     <path d="M34 14 L62 14 L62 24 L34 24Z" fill="${c.kb}"/>
     <path d="M34 6 L62 6 L62 10 L34 10Z" fill="${sh(c.k, -0.2)}"/>
     <path d="M72 94 Q76 84 86 82" fill="none" stroke="${c.kb}" stroke-width="4"/>`;
@@ -102,6 +146,17 @@ function bici(c, mtb) {
     <circle cx="44" cy="66" r="4" fill="${c.wh || '#ccc'}" stroke="#333" stroke-width="1"/>`;
 }
 
+function ruedas(c) {
+  const R = 40, d = Math.max(4, c.depth * 260), cx = 50, cy = 50;
+  let spokes = '';
+  if (!c.disc) for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; spokes += `<path d="M${cx} ${cy} L${(cx + Math.cos(a) * (R - d)).toFixed(1)} ${(cy + Math.sin(a) * (R - d)).toFixed(1)}" stroke="#8d9097" stroke-width="1.2"/>`; }
+  return `<circle cx="${cx}" cy="${cy}" r="${R + 3}" fill="none" stroke="#1d1e22" stroke-width="5"/>
+    ${c.disc ? `<circle cx="${cx}" cy="${cy}" r="${R}" fill="${c.rim}"/>` : `<circle cx="${cx}" cy="${cy}" r="${R - d / 2}" fill="none" stroke="${c.rim}" stroke-width="${d}"/>`}
+    ${spokes}
+    <path d="M${cx - 16} ${cy - R + d / 2 + 1} L${cx + 16} ${cy - R + d / 2 + 1}" stroke="${c.logo}" stroke-width="${Math.min(5, d * 0.45)}" stroke-linecap="round" opacity=".95"/>
+    <circle cx="${cx}" cy="${cy}" r="5" fill="#6b6e75"/>`;
+}
+
 export function itemIcon(it) {
   const c = { ...(DEFAULT_COLORS[it.slot] || {}), ...(it.colors || {}) };
   let g = '';
@@ -115,6 +170,7 @@ export function itemIcon(it) {
     case 'calcetines': g = calcetines(c); break;
     case 'bici_carretera': g = bici(c, false); break;
     case 'bici_montana': g = bici(c, true); break;
+    case 'ruedas': g = ruedas(c); break;
   }
   return `<svg viewBox="0 0 100 100" aria-hidden="true">${g}</svg>`;
 }

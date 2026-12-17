@@ -45,12 +45,13 @@ export function equipped() {
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n).toLocaleString('es-ES');
 const SLOT_NAME = Object.fromEntries(SLOTS.map((s) => [s.id, s.name]));
-const ONE = { maillot: 'Maillot', culote: 'Culote', casco: 'Casco', gafas: 'Gafas', zapatillas: 'Zapatillas', guantes: 'Guantes', calcetines: 'Calcetines', bici_carretera: 'Bici de carretera', bici_montana: 'Bici de montaña' };
+const ONE = { maillot: 'Maillot', culote: 'Culote', casco: 'Casco', gafas: 'Gafas', zapatillas: 'Zapatillas', guantes: 'Guantes', calcetines: 'Calcetines', bici_carretera: 'Bici de carretera', bici_montana: 'Bici de montaña', ruedas: 'Ruedas' };
 const RANK = { comun: 0, rara: 1, epica: 2, legendaria: 3 };
 const ORDER = Object.fromEntries(ITEMS.map((it, i) => [it.id, i]));
 let group = 'ropa';
 let slot = 'maillot';
 let brandF = '', showF = '', sortF = 'price';
+let limit = 36; // tarjetas que se ven (botón «Ver más»)
 let sel = null; // producto elegido (se prueba sin comprar)
 let confirmId = null;
 let preview = null;
@@ -62,22 +63,23 @@ export function initShop() {
   $('shop-groups').addEventListener('click', (e) => {
     const b = e.target.closest('[data-group]');
     if (!b) return;
-    group = b.dataset.group; slot = GROUPS.find((g) => g.id === group).slots[0];
+    limit = 36; group = b.dataset.group; slot = GROUPS.find((g) => g.id === group).slots[0];
     sel = null; confirmId = null; $('shop-msg').textContent = '';
     renderShop();
   });
   $('shop-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-slot]');
     if (!b) return;
-    slot = b.dataset.slot; sel = null; confirmId = null; $('shop-msg').textContent = '';
+    slot = b.dataset.slot; limit = 36; sel = null; confirmId = null; $('shop-msg').textContent = '';
     renderShop();
   });
   $('shop-brand').innerHTML = '<option value="">Todas</option>' + BRANDS.map((b) => `<option value="${b.id}">${b.name}</option>`).join('');
-  $('shop-brand').addEventListener('change', (e) => { brandF = e.target.value; renderShop(); });
-  $('shop-show').addEventListener('change', (e) => { showF = e.target.value; renderShop(); });
-  $('shop-sort').addEventListener('change', (e) => { sortF = e.target.value; renderShop(); });
+  $('shop-brand').addEventListener('change', (e) => { brandF = e.target.value; limit = 36; renderShop(); });
+  $('shop-show').addEventListener('change', (e) => { showF = e.target.value; limit = 36; renderShop(); });
+  $('shop-sort').addEventListener('change', (e) => { sortF = e.target.value; limit = 36; renderShop(); });
   $('shop-grid').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-item]')) e.target.click(); });
   $('shop-grid').addEventListener('click', (e) => {
+    if (e.target.closest('[data-more]')) { limit += 36; return renderShop(); }
     const card = e.target.closest('[data-item]');
     if (!card) return;
     sel = sel === card.dataset.item ? null : card.dataset.item; confirmId = null;
@@ -130,7 +132,11 @@ function describe(it) {
   const bits = [BRAND_INFO[it.brand] || ''];
   if (c.p) bits.push(`Dibujo de ${PATTERN_NAME[c.p.type] || c.p.type}.`);
   else if (it.slot === 'maillot' && c.m && c.m === c.s && c.m === c.w) bits.push('Liso, de un solo color.');
-  if (c.shape === 'aero') bits.push('Casco de contrarreloj: carcasa lisa y cola larga.');
+  const SHP = { aero: 'Casco de contrarreloj: carcasa lisa y cola larga.', aerocarretera: 'Casco aero de carretera: pocas rejillas y cola corta.',
+    ligero: 'Casco de escalador: ligero y con muchas rejillas.', urbano: 'Casco de ciudad: redondo y que cubre más la nuca.', mtb: 'Casco de montaña con visera.' };
+  if (SHP[c.shape]) bits.push(SHP[c.shape]);
+  if (it.slot === 'casco' && c.size && c.size !== 1) bits.push(c.size > 1 ? 'Talla grande.' : 'Talla compacta.');
+  if (it.slot === 'ruedas') bits.push(c.disc ? `Rueda delantera de ${Math.round(c.depth * 1000)} mm y trasera de disco.` : `Llanta de carbono de ${Math.round((c.depth || 0.03) * 1000)} mm de perfil${it.price ? '' : ' (las de serie)'}. Llevan el nombre de la marca.`);
   if (it.slot.startsWith('bici')) bits.push('Lleva el nombre de la marca en el cuadro y en las ruedas.');
   else if (it.slot === 'maillot') bits.push('Con el símbolo de la marca en el pecho y su nombre en la espalda.');
   bits.push('Solo estético: no cambia la potencia ni la velocidad.');
@@ -175,7 +181,8 @@ export function renderShop() {
     && (!showF || (showF === 'mine' ? owns(s, i) : !owns(s, i)))).sort(sorter);
   $('shop-empty').hidden = list.length > 0;
   $('shop-empty').textContent = showF === 'buy' ? '¡Ya lo tienes todo de este tipo!' : 'No hay productos con estos filtros. Prueba con otra marca o con «Todas».';
-  $('shop-grid').innerHTML = list.map((it) => {
+  const shown = list.slice(0, limit);
+  $('shop-grid').innerHTML = shown.map((it) => {
     const br = BRAND[it.brand];
     const have = owns(s, it), on = eq[it.slot] === it.id;
     const tag = on ? '<span class="sh-tag on">✓ Equipado</span>' : have ? '<span class="sh-tag own">Tuyo</span>'
@@ -185,6 +192,7 @@ export function renderShop() {
       <span class="sh-nm"><small>${br.name}</small><b>${it.name}</b></span>
       ${tag}</div>`;
   }).join('');
+  if (list.length > shown.length) $('shop-grid').insertAdjacentHTML('beforeend', `<button type="button" class="ghost sh-more" data-more="1">Ver más (${fmt(list.length - shown.length)})</button>`);
   renderDetail(s, eq, pts);
   const look = { ...eq };
   if (sel) look[ITEM[sel].slot] = sel;

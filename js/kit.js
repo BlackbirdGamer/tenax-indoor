@@ -44,19 +44,19 @@ function loadImgData(url) {
 }
 const loadMask = () => loadImgData('models/kit_mask.png?v=6');
 const loadBack = () => loadImgData('models/kit_back.png?v=2');
-const loadPos = () => loadImgData('models/kit_pos.png?v=2');
+const loadPos = () => loadImgData('models/kit_pos.png?v=3');
 
 // Dibujos del maillot (sobre el color principal): p = { type, c, ... }. x = lado (+ izquierda), h = altura de pie (m).
 // Devuelve la mezcla 0..1 del color del dibujo, con borde suavizado (E m) para que no salga dentado.
 const E = 0.004;
 const edge = (d) => Math.max(0, Math.min(1, 0.5 - d / E)); // d < 0 dentro, > 0 fuera
-function patternMix(p, x, h, front) {
+// raya de anchura w cada 2w a lo largo de v (1 dentro de la raya, 0 fuera, con el borde suavizado)
+const stripe = (v, w) => { const f = ((v / w) % 2 + 2) % 2; return edge(f >= 1 ? -Math.min(f - 1, 2 - f) * w : Math.min(1 - f, f) * w); };
+// sock = true: calcetín (la pierna va de 0,1 a 0,4 m de altura)
+function patternMix(p, x, h, front, sock) {
   switch (p.type) {
-    case 'bandas': { // rayas horizontales
-      const w = p.w || 0.06, f = (((h - 1.0) / w) % 2 + 2) % 2; // 0..2: de 1 a 2 es raya
-      return edge(f >= 1 ? -Math.min(f - 1, 2 - f) * w : Math.min(1 - f, f) * w);
-    }
-    case 'degradado': return Math.max(0, Math.min(1, (1.5 - h) / 0.45));
+    case 'bandas': return stripe(h - 1.0, p.w || 0.06); // rayas horizontales
+    case 'degradado': return sock ? Math.max(0, Math.min(1, (0.36 - h) / 0.22)) : Math.max(0, Math.min(1, (1.5 - h) / 0.45));
     case 'diagonal': { // banda del hombro derecho a la cadera izquierda (y al revés detrás)
       const xx = front ? x : -x;
       return edge(Math.abs(h - (1.25 - xx * 1.35)) * 0.6 - (p.w || 0.045) * 0.6);
@@ -68,6 +68,11 @@ function patternMix(p, x, h, front) {
       return edge(Math.hypot(dx, dy) - r);
     }
     case 'pecho': return edge((p.h || 1.36) - h); // banda ancha arriba (pecho, hombros y espalda)
+    case 'cintura': return edge(h - (p.h || 1.2)); // banda ancha abajo
+    case 'verticales': return stripe(x + 0.5, p.w || 0.03);
+    case 'chevron': return stripe(h + Math.abs(sock ? Math.abs(x) - 0.11 : x) * 0.9, p.w || 0.04); // uves
+    case 'cuadros': { const w = p.w || 0.045; return Math.abs(stripe(x + 0.5, w) - stripe(h, w)); }
+    case 'bicolor': return edge(-x); // mitad izquierda del ciclista de otro color
     default: return 0;
   }
 }
@@ -89,6 +94,8 @@ export function lookColors(equip, bikeKind) {
   out.jerseyLogo = jer?.colors?.logo || (jer?.colors ? contrast(jer.colors.m) : '#f1f0ea');
   out.bikeBrand = bike?.brand || 'tenax';
   out.bikeLogo = bike?.colors?.logo || (bike?.colors ? contrast(bike.colors.frame) : '#f0f0ee');
+  const wh = ITEM[equip?.ruedas];
+  if (wh?.colors) { out.wheelBrand = wh.brand; out.wheelLogo = wh.colors.logo || contrast(wh.colors.rim); }
   return out;
 }
 const lum = (h) => { const [r, g, b] = hexRgb(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
@@ -129,9 +136,10 @@ export async function applyKit(root, equip, bikeKind) {
   try {
     const hel = ITEM[equip?.casco], cas = look.casco || DEFAULT_COLORS.casco, gaf = look.gafas || DEFAULT_COLORS.gafas;
     const brand = hel?.brand || 'tenax';
-    paintGear(buildGear(root), { shell: cas.shell, vent: cas.vent, word: contrast(cas.shell), brand, lens: gaf.lens, frame: gaf.frame, shape: cas.shape || '' },
+    paintGear(buildGear(root), { shell: cas.shell, vent: cas.vent, word: contrast(cas.shell), brand, lens: gaf.lens, frame: gaf.frame, shape: cas.shape || '', size: cas.size || 1 },
       (g, cx, cy, w, h, color) => drawWord(g, brand, cx, cy, w, h, color));
   } catch (e) { console.warn('Casco y gafas', e); }
+  try { deepRims(root, look); } catch (e) { console.warn('Ruedas', e); }
   try { bikeDecals(root, logos, look); } catch (e) { console.warn('Rótulos de la bici', e); }
   if (skin) await paintSkin(skin, look).catch((e) => console.warn('No se pudo pintar la equipación', e));
 }
@@ -168,26 +176,74 @@ function trimShoe(mesh) {
 }
 
 // ---------- rótulos de la bici: calcomanías planas donde estaban las letras 3D ----------
+function decalMat() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.25, depthWrite: false, roughness: 0.5,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  return { c, tex, mat };
+}
 function bikeDecals(root, logos, look) {
   let d = root.userData.decals;
   if (!d) {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 128;
-    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.25, depthWrite: false, roughness: 0.5,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    d = root.userData.decals = { c, tex, mat, key: '' };
-    for (const o of logos) addDecals(o, mat);
+    // cuadro con la marca de la bici; ruedas con la marca de las ruedas (si son las de serie, la de la bici)
+    d = root.userData.decals = { frame: decalMat(), wheel: decalMat(), key: '' };
+    for (const o of logos) addDecals(o, d.frame.mat, d.wheel.mat);
   }
-  const key = look.bikeBrand + look.bikeLogo;
+  const wb = look.wheelBrand || look.bikeBrand, wl = look.wheelBrand ? look.wheelLogo : look.bikeLogo;
+  const key = [look.bikeBrand, look.bikeLogo, wb, wl].join();
   if (d.key === key) return;
   d.key = key;
-  const g = d.c.getContext('2d');
-  g.clearRect(0, 0, 512, 128);
-  drawWord(g, look.bikeBrand, 256, 64, 500, 112, look.bikeLogo);
-  d.tex.needsUpdate = true;
+  for (const [t, b, col] of [[d.frame, look.bikeBrand, look.bikeLogo], [d.wheel, wb, wl]]) {
+    const g = t.c.getContext('2d');
+    g.clearRect(0, 0, 512, 128);
+    drawWord(g, b, 256, 64, 500, 112, col);
+    t.tex.needsUpdate = true;
+  }
 }
 
-function addDecals(mesh, mat) {
+// ---------- ruedas: llanta de carbono con el perfil elegido (y rueda lenticular detrás si es de disco) ----------
+function deepRims(root, look) {
+  const w = look.ruedas || DEFAULT_COLORS.ruedas;
+  const wheels = new Map();
+  root.traverse((o) => { if (o.isMesh && o.material?.name === 'bike_rim' && o.parent) wheels.set(o.parent, o); });
+  for (const [node, rimMesh] of wheels) {
+    let rd = node.userData.deepRim;
+    if (!rd) {
+      const pos = rimMesh.geometry.attributes.position;
+      let r = 0;
+      for (let i = 0; i < pos.count; i++) r = Math.max(r, Math.hypot(pos.getY(i), pos.getZ(i)));
+      const mat = new THREE.MeshPhysicalMaterial({ color: 0x17181b, roughness: 0.32, metalness: 0.1, clearcoat: 0.7, clearcoatRoughness: 0.2, side: THREE.DoubleSide });
+      rd = node.userData.deepRim = { r: r - 0.002, mat, mesh: null, disc: null, depth: -1, isRear: /rear/i.test(node.name) };
+    }
+    rd.mat.color.set(w.rim);
+    rimMesh.material.color.set(w.rim);
+    if (rd.depth !== w.depth) {
+      if (rd.mesh) { node.remove(rd.mesh); rd.mesh.geometry.dispose(); }
+      const R = rd.r, D = w.depth, W0 = 0.0112;
+      // sección de la llanta (radio, ancho): ancha en el borde del neumático y redondeada hacia los radios
+      const prof = [[R, -W0], [R - D * 0.55, -W0 * 0.97], [R - D * 0.9, -W0 * 0.7], [R - D, -W0 * 0.3], [R - D, W0 * 0.3], [R - D * 0.9, W0 * 0.7], [R - D * 0.55, W0 * 0.97], [R, W0]];
+      const g = new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a, b)), 96);
+      rd.mesh = new THREE.Mesh(g, rd.mat);
+      rd.mesh.rotation.z = Math.PI / 2; // el eje del torno (y) pasa a ser el de la rueda (x)
+      rd.mesh.name = 'deep_rim'; rd.mesh.frustumCulled = false;
+      node.add(rd.mesh);
+      rd.depth = w.depth;
+    }
+    const wantDisc = !!w.disc && rd.isRear;
+    if (wantDisc && !rd.disc) {
+      const R = rd.r - 0.004;
+      const prof = [[0.012, -0.021], [R * 0.5, -0.017], [R, -0.0105], [R, 0.0105], [R * 0.5, 0.017], [0.012, 0.021]];
+      rd.disc = new THREE.Mesh(new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a, b)), 96), rd.mat);
+      rd.disc.rotation.z = Math.PI / 2; rd.disc.name = 'disc_wheel'; rd.disc.frustumCulled = false;
+      node.add(rd.disc);
+    }
+    if (rd.disc) rd.disc.visible = wantDisc;
+    node.traverse((o) => { if (o.isMesh && o.material?.name === 'bike_metal' && o !== rd.mesh) o.visible = !wantDisc; }); // radios
+  }
+}
+
+function addDecals(mesh, mat, wheelMat = mat) {
   const pos = mesh.geometry.attributes.position, idx = mesh.geometry.index;
   const used = new Set(idx ? idx.array : Array.from({ length: pos.count }, (_, i) => i));
   const pts = [...used].map((i) => [pos.getX(i), pos.getY(i), pos.getZ(i)]);
@@ -213,7 +269,7 @@ function addDecals(mesh, mat) {
       a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); xm = Math.max(xm, Math.abs(p[0]));
     }
     const L = (a1 - a0) * 1.7;
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(L, L / 4), mat);
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(L, L / 4), wheel ? wheelMat : mat);
     const ca = (a0 + a1) / 2, cb = (b0 + b1) / 2;
     plane.position.set(sx * (xm + 0.0008), my + ca * dy + cb * up.y, mz + ca * dz + cb * up.z);
     plane.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(read, up, normal));
@@ -243,10 +299,10 @@ function symbolImg(brand) {
 async function paintSkin(mat, look) {
   if (!mat.userData.map0) mat.userData.map0 = mat.map;
   const map0 = mat.userData.map0;
-  const pat = look.maillot?.p || null;
-  const key = JSON.stringify([REGIONS.map((r) => r && look[r[0]]?.[r[1]]), look.jerseyBrand, look.jerseyLogo, pat]);
+  const pat = look.maillot?.p || null, spat = look.calcetines?.p || null;
+  const key = JSON.stringify([REGIONS.map((r) => r && look[r[0]]?.[r[1]]), look.jerseyBrand, look.jerseyLogo, pat, spat]);
   if (mat.userData.key === key) return;
-  const [mask, back, pos] = await Promise.all([loadMask(), loadBack(), pat ? loadPos() : null]);
+  const [mask, back, pos] = await Promise.all([loadMask(), loadBack(), pat || spat ? loadPos() : null]);
   const img = map0.image;
   const W = mask.width, H = mask.height;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -264,20 +320,24 @@ async function paintSkin(mat, look) {
     const s = mk[i + 1] / 127.5; // sombreado (pliegues y volumen) guardado en el canal verde
     px[i] = Math.min(255, col[0] * s); px[i + 1] = Math.min(255, col[1] * s); px[i + 2] = Math.min(255, col[2] * s);
   }
-  if (pat && pos) { // dibujo del maillot sobre el tronco (cuerpo, costados, canesú y franja; no en las mangas)
-    const pc = hexRgb(pat.c), ps = pos.data;
+  // dibujos: el del maillot sobre el tronco (cuerpo, costados, canesú y franja; no en las mangas) y el de los calcetines.
+  // kit_pos.png (tools/shop/mask.py): h de 0 a 2 m en 15 bits (R, G), bit alto de R = delante, x en B (-0,32..0,32 m)
+  if ((pat || spat) && pos) {
+    const pc = pat && hexRgb(pat.c), sc = spat && hexRgb(spat.c), ps = pos.data;
     for (let i = 0; i < px.length; i += 4) {
       const r = (mk[i] + 8) >> 4;
-      if (r < 1 || r > 4) continue;
-      if (ps[i + 2] <= 1 || ps[i + 2] >= 255) continue; // fuera del tronco (mangas): sin dibujo // ver tools/shop/mask.py: h en 15 bits (R, G), bit alto de R = delante, x en B
-      const h = 0.6 + (((ps[i] & 127) << 8) | ps[i + 1]) / 32767 * 1.4, x = ((ps[i + 2] - 1) / 254) * 0.64 - 0.32;
+      const sock = r === 10 || r === 13;
+      if (sock ? !spat : (!pat || r < 1 || r > 4)) continue;
+      if (ps[i + 2] <= 1 || ps[i + 2] >= 255) continue; // fuera del tronco (mangas): sin dibujo
+      const h = (((ps[i] & 127) << 8) | ps[i + 1]) / 32767 * 2, x = ((ps[i + 2] - 1) / 254) * 0.64 - 0.32;
       const front = ps[i] > 127;
+      const P = sock ? spat : pat;
       // detrás, el nombre de la marca va sobre el color de base (si no, rayas o lunares lo harían ilegible)
-      if (!front && (pat.type === 'bandas' || pat.type === 'lunares') && Math.abs(x) < 0.11 && h > 1.282 && h < 1.342) continue;
-      const a = patternMix(pat, x, h, front);
+      if (!sock && !front && !['degradado', 'pecho', 'diagonal', 'cintura', 'bicolor'].includes(P.type) && Math.abs(x) < 0.11 && h > 1.282 && h < 1.342) continue;
+      const a = patternMix(P, x, h, front, sock);
       if (!a) continue;
-      const s = mk[i + 1] / 127.5;
-      for (let k = 0; k < 3; k++) px[i + k] = px[i + k] * (1 - a) + Math.min(255, pc[k] * s) * a;
+      const s = mk[i + 1] / 127.5, c = sock ? sc : pc;
+      for (let k = 0; k < 3; k++) px[i + k] = px[i + k] * (1 - a) + Math.min(255, c[k] * s) * a;
     }
   }
   // nombre de la marca en la espalda: se dibuja en un plano (x, altura) y cada píxel de la espalda lo toma de ahí

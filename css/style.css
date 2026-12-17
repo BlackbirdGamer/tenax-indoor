@@ -955,3 +955,4 @@ html.m #setup .trc-g { width: 62vw; max-width: 240px; }
 @media (max-width: 480px) { #setup .sc-sync { grid-template-columns: 1fr; } }
 #setup .rdetail .rd-sub { margin: 4px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--g-deep); }
 #setup .trc-manual .gps-box .fld { color: #e9ecdc; }
+#setup .sh-more { grid-column: 1 / -1; min-height: 44px; font-weight: 700; }

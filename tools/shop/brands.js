@@ -78,4 +78,40 @@ module.exports = [
   <circle cx="38" cy="42" r="6" fill="${c.c}"/><circle cx="62" cy="42" r="6" fill="${c.c}"/>
   <path d="M34 58c8 12 24 12 32 0" stroke="${c.c}" stroke-width="6" fill="none" stroke-linecap="round"/>`
 },
+{
+  id:'tobilla', name:'Tobilla', cat:'Calcetines divertidos', font:'Pacifico', word:'Tobilla', ls:0,
+  c:{a:'#00a6a6', b:'#ffb000', c:'#ffffff', ink:'#0b4f4f'},
+  sym:c=>`<circle cx="50" cy="50" r="46" fill="${c.a}"/>
+  <path d="M38 16h22v38c0 4 2 6 6 8l12 6c6 3 6 12-1 14-4 1-8 0-12-1L40 76c-6-2-8-6-8-12V16Z" fill="${c.c}"/>
+  <path d="M38 22h22v8H38zM38 36h22v6H38z" fill="${c.b}"/><circle cx="72" cy="76" r="4" fill="${c.b}"/>`
+},
+{
+  id:'calzurro', name:'Calzurro', cat:'Calcetines retro', font:'Bungee', word:'CALZURRO', ls:1,
+  c:{a:'#d7263d', b:'#1b998b', c:'#f6f1e1', ink:'#2b1b17'},
+  sym:c=>`<rect x="6" y="6" width="88" height="88" rx="22" fill="${c.c}"/>
+  <rect x="6" y="6" width="88" height="88" rx="22" fill="none" stroke="${c.a}" stroke-width="6"/>
+  <path d="M20 30h60M20 44h60" stroke="${c.a}" stroke-width="8"/><path d="M20 58h60" stroke="${c.b}" stroke-width="8"/>
+  <path d="M20 72h60" stroke="${c.a}" stroke-width="8"/>`
+},
+{
+  id:'cupula', name:'Cúpula', cat:'Cascos de ciudad y carretera', font:'Righteous', word:'CÚPULA', ls:3,
+  c:{a:'#3d5a80', b:'#ee6c4d', c:'#e0fbfc', ink:'#293241'},
+  sym:c=>`<circle cx="50" cy="50" r="46" fill="${c.a}"/>
+  <path d="M16 66a34 34 0 0 1 68 0Z" fill="${c.c}"/><path d="M28 66a22 22 0 0 1 44 0" fill="none" stroke="${c.b}" stroke-width="7"/>
+  <path d="M12 72h76" stroke="${c.b}" stroke-width="6" stroke-linecap="round"/>`
+},
+{
+  id:'aquilon', name:'Aquilón', cat:'Cascos aerodinámicos', font:'Orbitron', word:'AQUILÓN', ls:4,
+  c:{a:'#0b0c10', b:'#e5e5e5', c:'#ff3c38', ink:'#0b0c10'},
+  sym:c=>`<path d="M50 4 94 50 50 96 6 50Z" fill="${c.a}"/>
+  <path d="M22 60c0-16 12-26 30-26 14 0 24 6 30 18-14-2-26 2-36 10Z" fill="${c.b}"/>
+  <path d="M18 70h30M26 78h24" stroke="${c.c}" stroke-width="5" stroke-linecap="round"/>`
+},
+{
+  id:'ventolera', name:'Ventolera', cat:'Ruedas de carbono', font:'RussoOne', word:'VENTOLERA', ls:2,
+  c:{a:'#14213d', b:'#fca311', c:'#e5e5e5', ink:'#14213d'},
+  sym:c=>`<circle cx="50" cy="50" r="46" fill="${c.a}"/><circle cx="50" cy="50" r="33" fill="none" stroke="${c.c}" stroke-width="10"/>
+  <circle cx="50" cy="50" r="33" fill="none" stroke="${c.b}" stroke-width="10" stroke-dasharray="40 64" />
+  <circle cx="50" cy="50" r="7" fill="${c.b}"/><path d="M50 50 28 24M50 50l30 6M50 50l-6 30" stroke="${c.c}" stroke-width="2"/>`
+},
 ];
