@@ -1,24 +1,24 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=102';
-import { BikePhysics } from './physics.js?v=102';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=102';
-import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=102';
-import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=102';
-import { readActivityFiles } from './activity.js?v=102';
-import { Scene3D } from './scene.js?v=102';
-import { Hud, toast } from './hud.js?v=102';
-import { download } from './tcx.js?v=102';
-import { buildFit } from './fit.js?v=102';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=103';
+import { BikePhysics } from './physics.js?v=103';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=103';
+import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=103';
+import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=103';
+import { readActivityFiles } from './activity.js?v=103';
+import { Scene3D } from './scene.js?v=103';
+import { Hud, toast } from './hud.js?v=103';
+import { download } from './tcx.js?v=103';
+import { buildFit } from './fit.js?v=103';
 import { Bridge } from './connect.js?v=104';
-import { PlaceNamer } from './places.js?v=102';
-import { ViewerSim } from './viewsim.js?v=102';
-import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, blockStars } from './workouts.js?v=102';
-import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=102';
-import { TrainerDiag } from './diag.js?v=102';
+import { PlaceNamer } from './places.js?v=103';
+import { ViewerSim } from './viewsim.js?v=103';
+import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, blockStars } from './workouts.js?v=103';
+import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=103';
+import { TrainerDiag } from './diag.js?v=103';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=102';
-import { Weather, PRESETS } from './weather.js?v=102';
-import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState } from './shop.js?v=102';
+import { MiniEarth } from './minimap3d.js?v=103';
+import { Weather, PRESETS } from './weather.js?v=103';
+import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState } from './shop.js?v=103';
 const mini = new MiniEarth('minimap3d');
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
 async function setupMini(toon) {
@@ -38,7 +38,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.26';
+const APP_VERSION = 'v0.9.27';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -49,7 +49,7 @@ const SAMPLES = [
 const DEFAULTS = {
   riderKg: 75, bikeKg: 9, ftp: 220, difficulty: 100, googleKey: '', ionToken: '', mlyToken: '', bikeType: 'auto',
   name: '', heightCm: '', birthYear: '', hrMax: '', hrRest: '', vo2max: '', autoFtp: true, graphics: 'toon',
-  workerUrl: '', workerKey: '', descent: 'real', autoStrava: false, weather: 'real', weatherHour: 'real',
+  workerUrl: '', workerKey: '', descent: 'real', autoStrava: false, weather: 'real', weatherHour: 'real', wxResist: 'on',
 };
 const settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}') };
 const SETTING_FIELDS = Object.keys(DEFAULTS);
@@ -253,10 +253,10 @@ async function pickRoute(key) {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
     setRouteStatus('Cargando ruta…');
-    const r = await fetch(x.file + '?v=102');
+    const r = await fetch(x.file + '?v=103');
     await loadText(await r.text(), x.label, x.label);
     // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=102';
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=103';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
@@ -791,7 +791,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=102');
+      const { SceneCartoon } = await import('./cartoon.js?v=103');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
@@ -867,6 +867,26 @@ function trainerGrade(g) {
   return g < 0 && settings.descent === 'half' ? g * 0.5 * k : g * k;
 }
 
+// Clima en la física y en el rodillo: viento de cara o a favor (a la altura del ciclista sopla ~65 % de lo que
+// marca la estación a 10 m), más rodadura con suelo mojado (+25 %) o nevado (+40 %) y aire más denso con frío.
+let wxGrade = 0; // pendiente extra por el clima (%), suavizada
+function weatherHeadwind() {
+  const a = sampleAt(route, distance), b = sampleAt(route, Math.min(route.total, distance + 30));
+  if (a.lat === b.lat && a.lon === b.lon) return 0;
+  const hdg = (Math.atan2((b.lon - a.lon) * Math.cos((a.lat * Math.PI) / 180), b.lat - a.lat) * 180) / Math.PI;
+  const rel = ((weather.windDir + 180 - hdg) * Math.PI) / 180; // 0 = sopla hacia donde vas
+  return -Math.cos(rel) * weather.cur.wind * 0.65;
+}
+function updateWeatherPhysics(dt, here) {
+  const k = settings.wxResist === 'off' ? 0 : settings.wxResist === 'half' ? 0.5 : 1;
+  const t = weather.temp;
+  physics.env.headwind = weatherHeadwind() * k;
+  physics.env.crrMul = 1 + k * (0.25 * weather.wet + 0.4 * weather.cover);
+  physics.env.rhoMul = t != null && k ? 288.15 / (273.15 + t) : 1;
+  const g = k ? physics.weatherGrade(here.grade, here.ele) : 0;
+  wxGrade += (g - wxGrade) * Math.min(1, dt / 2);
+}
+
 // ---------- Bucle ----------
 function frame(now) {
   if (!running) return;
@@ -883,6 +903,7 @@ function frame(now) {
   const hr = now - live.tHr < 5000 ? live.hr : 0;
   const here = sampleAt(route, distance);
 
+  updateWeatherPhysics(dt, here);
   if (!paused && !finished) {
     const v = physics.step(dt, power, here.grade, here.ele);
     const prevEle = here.ele;
@@ -909,7 +930,7 @@ function frame(now) {
     lastTrainerSend = now;
     if (paused || finished) trainer.setSimulation(0);
     else if (ergTarget != null) trainer.setTargetPower(ergTarget);
-    else trainer.setSimulation(trainerGrade(sampleAt(route, distance).grade));
+    else trainer.setSimulation(trainerGrade(sampleAt(route, distance).grade) + wxGrade * settings.difficulty / 100);
   }
   const pos = sampleAt(route, distance);
   const ahead = sampleAt(route, Math.min(route.total, distance + 40));
@@ -956,6 +977,15 @@ function wxHud(force) {
   set('wx-wind', String(kmh));
   const side = kmh < 4 ? 'calma' : rel < 45 || rel > 315 ? 'a favor' : rel > 135 && rel < 225 ? 'de cara' : 'lateral';
   set('wx-sub', `${l.text} · viento ${side}`);
+  const arrow = $('wx-arrow');
+  arrow.className = kmh < 4 ? '' : side === 'de cara' ? 'head' : side === 'a favor' ? 'tail' : 'cross';
+  const eff = mode === 'ride' && settings.wxResist !== 'off' && Math.abs(wxGrade) >= 0.05;
+  $('wx-eff').hidden = !eff;
+  if (eff) {
+    const why = [kmh >= 4 && side !== 'lateral' ? `viento ${side}` : '', weather.wet > 0.2 ? 'suelo mojado' : '', weather.cover > 0.2 ? 'nieve' : ''].filter(Boolean).join(', ');
+    set('wx-eff', `Rodillo ${wxGrade > 0 ? '+' : '−'}${Math.abs(wxGrade).toFixed(1).replace('.', ',')} %${why ? ' · ' + why : ''}`);
+    $('wx-eff').className = 'wx-eff ' + (wxGrade > 0 ? 'up' : 'down');
+  }
   $('wx-box').title = `${l.text}. ${l.source}. Toca para cambiar el clima o la hora.`;
   if (force) { $('wx-mode').value = weather.mode; $('wx-hour').value = weather.hour; }
 }

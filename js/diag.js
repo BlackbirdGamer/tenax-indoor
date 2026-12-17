@@ -1,5 +1,5 @@
 // Pantalla «Comprobar el rodillo»: datos en directo, órdenes enviadas con su confirmación y pruebas automáticas.
-import { log, logText } from './ble.js?v=102';
+import { log, logText } from './ble.js?v=103';
 
 const $ = (id) => document.getElementById(id);
 const f1 = (x) => (x == null || !Number.isFinite(x) ? '–' : x.toLocaleString('es-ES', { maximumFractionDigits: 1 }));
