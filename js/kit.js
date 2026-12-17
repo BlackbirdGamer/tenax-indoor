@@ -5,9 +5,9 @@
 // espalda del maillot (máscara models/kit_back.png: posición en la espalda de cada píxel) y en calcomanías planas
 // pegadas al tubo diagonal y a las llantas.
 import * as THREE from 'three';
-import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=177';
-import { buildGear, paintGear } from './gear.js?v=177';
-import { BRANDS } from './shop-brands.js?v=177';
+import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=178';
+import { buildGear, paintGear } from './gear.js?v=178';
+import { BRANDS } from './shop-brands.js?v=178';
 
 const BRAND = Object.fromEntries(BRANDS.map((b) => [b.id, b]));
 // rótulos TENAX en 3D del modelo, y casco y gafas de Blender (se cambian por los de gear.js, hechos a la medida de la cabeza)
@@ -42,10 +42,10 @@ function loadImgData(url) {
   }
   return imgData[url];
 }
-const loadMask = () => loadImgData('models/kit_mask.png?v=177');
-const loadBack = () => loadImgData('models/kit_back.png?v=177');
-const loadLimb = () => loadImgData('models/kit_limb.png?v=177');
-const loadPos = () => loadImgData('models/kit_pos.png?v=177');
+const loadMask = () => loadImgData('models/kit_mask.png?v=178');
+const loadBack = () => loadImgData('models/kit_back.png?v=178');
+const loadLimb = () => loadImgData('models/kit_limb.png?v=178');
+const loadPos = () => loadImgData('models/kit_pos.png?v=178');
 
 // Dibujos del maillot (sobre el color principal): p = { type, c, ... }. x = lado (+ izquierda), h = altura de pie (m).
 // Devuelve la mezcla 0..1 del color del dibujo, con borde suavizado (E m) para que no salga dentado.
@@ -90,6 +90,12 @@ export function lookColors(equip, bikeKind) {
   }
   // Inicio «de calle»: manos sin guantes (se pintan del color de la piel)
   if (equip?.__bareHands) { out.guantes = { g: '#d89a7a', ga: '#d89a7a' }; out.bareHands = true; }
+  // de calle: el calcetín se pinta del color del pantalón de chándal; si la pierna asoma por el puño del tobillo, no se nota
+  if (equip?.__bareHands) {
+    const pants = ITEM[equip?.calle_abajo]?.colors?.c1 || DEFAULT_COLORS.calle_abajo?.c1 || '#5b5e63';
+    out.calcetines = { k: pants, kb: pants };
+    out.zapatillas = { ...(out.zapatillas || DEFAULT_COLORS.zapatillas), up: pants }; // el pie dentro de la zapatilla de calle, también del color del pantalón
+  }
   const bk = bikeKind === 'montana' ? 'bici_montana' : 'bici_carretera';
   out.bici = out[bk] || null;
   // marcas y color de los rótulos
