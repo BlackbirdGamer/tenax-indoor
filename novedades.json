@@ -1,6 +1,10 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.57", "fecha": "2026-12-17", "novedades": [
+      "La velocidad del rodillo Zycle se ve bien (antes salía diez veces más baja).",
+      "El informe del rodillo ya no muestra un nivel de resistencia sin sentido."
+    ] },
     { "version": "v0.9.56", "fecha": "2026-12-17", "novedades": [
       "Comprobar el rodillo: nueva «Prueba del freno», que mueve la dureza directamente para saber si el rodillo endurece aunque no haga caso a la pendiente.",
       "La prueba de pendiente ya no se equivoca si cambias de cadencia o paras un momento: compara la fuerza en el pedal (vatios por rpm).",

@@ -441,12 +441,36 @@ export class Trainer extends EventTarget {
     if (flags & 0x0002) o += 2; // velocidad media
     if (flags & 0x0004) { d.cadence = v.getUint16(o, true) / 2; o += 2; }
     if (flags & 0x0008) o += 2; // cadencia media
-    if (flags & 0x0010) o += 3; // distancia total
-    if (flags & 0x0020) { d.resistance = v.getInt16(o, true); o += 2; } // nivel de resistencia
+    let dist = null;
+    if (flags & 0x0010) { dist = v.getUint16(o, true) + (v.getUint8(o + 2) << 16); o += 3; } // distancia total (m)
+    if (flags & 0x0020) {
+      // Nivel de resistencia: algunos rodillos (Zycle) mandan un valor fijo sin sentido; fuera del rango publicado se descarta
+      const r = v.getInt16(o, true); o += 2;
+      if (!this.resRange || (r >= this.resRange.min * 10 - 1 && r <= this.resRange.max * 10 + 1)) d.resistance = r;
+    }
     if (flags & 0x0040) { d.power = v.getInt16(o, true); o += 2; }
     if (flags & 0x0080) o += 2; // potencia media
     if (flags & 0x0100) o += 5; // energía
     if (flags & 0x0200) { d.hr = v.getUint8(o); o += 1; }
+    // Velocidad: la norma es 0,01 km/h, pero el Zycle ZPro la manda en 0,1 km/h. Se comprueba con la distancia que suma el propio rodillo.
+    if (d.speed !== undefined) this._rawSpeed = d.speed;
+    if (dist != null) {
+      const now = performance.now();
+      const ref = this._distRef;
+      if (!ref || dist < ref.dist) this._distRef = { dist, t: now };
+      else if (now - ref.t > 20000) {
+        const kmh = ((dist - ref.dist) / ((now - ref.t) / 1000)) * 3.6;
+        const rep = this._rawSpeed;
+        if (kmh > 3 && rep > 0) {
+          const k = kmh / rep;
+          const scale = k > 6 && k < 15 ? 10 : k > 0.6 && k < 1.6 ? 1 : this.speedScale || 1;
+          if (scale !== (this.speedScale || 1)) log(`Rodillo: la velocidad viene en otra unidad (×${scale}); corregida con la distancia`);
+          this.speedScale = scale;
+        }
+        this._distRef = { dist, t: now };
+      }
+    }
+    if (d.speed !== undefined) { this._rawSpeed = d.speed; if (this.speedScale) d.speed *= this.speedScale; }
     this._noteData(d);
     this.dispatchEvent(new CustomEvent('data', { detail: d }));
   }
