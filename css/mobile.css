@@ -364,3 +364,4 @@ html.m #hud #grade-tile:not(.is-min) { display: grid !important; grid-template-c
 html.m #hud #grade-tile .tr-state:not([hidden]) { display: block; grid-column: 1 / -1; font-weight: 700; }
 html.m #hud #grade-tile .tr-state.bad { color: #7a0d00; }
 html.m #setup .m-tabs button[data-tab=live] svg { stroke: #e0392b; }
+html.m #setup .rdetail input[type=number] { padding: 8px; font-size: 15px; }
