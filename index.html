@@ -13,14 +13,15 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=161" rel="stylesheet" />
-  <link href="css/mobile.css?v=161" rel="stylesheet" />
-  <link href="css/update.css?v=161" rel="stylesheet" />
-  <link href="css/achv.css?v=161" rel="stylesheet" />
-  <link href="css/shell.css?v=161" rel="stylesheet" />
-  <link href="css/account.css?v=161" rel="stylesheet" />
-  <link href="css/rings.css?v=161" rel="stylesheet" />
-  <script src="js/mobile.js?v=161"></script>
+  <link href="css/style.css?v=162" rel="stylesheet" />
+  <link href="css/mobile.css?v=162" rel="stylesheet" />
+  <link href="css/update.css?v=162" rel="stylesheet" />
+  <link href="css/achv.css?v=162" rel="stylesheet" />
+  <link href="css/shell.css?v=162" rel="stylesheet" />
+  <link href="css/account.css?v=162" rel="stylesheet" />
+  <link href="css/rings.css?v=162" rel="stylesheet" />
+  <script src="js/mobile.js?v=162"></script>
+  <link href="css/compe.css?v=162" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -275,6 +276,32 @@
           <h4 class="rd-sub">Carrera</h4>
           <div class="wx-row">
             <label class="fld">Tipo de carrera<select id="set-raceType"><option value="civil">Normal (avituallamientos con voluntarios)</option><option value="militar">Militar (avituallamientos del ejército)</option></select></label>
+          </div>
+          <h4 class="rd-sub">Carrera y grupeta</h4>
+          <div id="cp" class="cp">
+            <div class="seg cp-modes" role="group" aria-label="Con quién ruedas">
+              <button type="button" data-cpm="off">Rodar solo</button>
+              <button type="button" data-cpm="race">Carrera</button>
+              <button type="button" data-cpm="group">Solo mi grupeta</button>
+            </div>
+            <p id="cp-wk" class="small mut" hidden>Con un entrenamiento ERG no hay carrera: el rodillo pone los vatios. Quita el entrenamiento para correr contra rivales.</p>
+            <div id="cp-goal-box">
+              <p class="small mut" id="cp-goal-txt">¿En cuánto quieres acabar?</p>
+              <div id="cp-paces" class="cp-paces"></div>
+              <label class="cp-own">Otro tiempo <input id="cp-goal" type="text" inputmode="numeric" placeholder="h:mm" autocomplete="off" /></label>
+            </div>
+            <div class="wx-row" id="cp-race-opts">
+              <label class="fld">Participantes<select id="cp-n"><option value="10">10</option><option value="20">20</option><option value="30">30</option><option value="40">40</option><option value="50">50</option></select></label>
+              <label class="fld">Nivel de los rivales<select id="cp-level"><option value="easy">Fácil</option><option value="normal">Normal</option><option value="hard">Difícil (competitivo)</option><option value="extreme">Extremo</option></select></label>
+            </div>
+            <div class="wx-row" id="cp-who">
+              <label class="fld" id="cp-scope-f">Rivales de<select id="cp-scope"><option value="world">Todo el mundo</option><option value="country">Solo de mi país</option></select></label>
+              <label class="fld">Tu país<select id="cp-country"></select></label>
+            </div>
+            <div class="wx-row" id="cp-group-row">
+              <label class="fld">Compañeros de grupeta<select id="cp-group"><option value="0">Ninguno</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
+            </div>
+            <p id="cp-note" class="cp-note small"></p>
           </div>
           <p id="rd-save-wrap" class="small" hidden><a href="#" id="rd-save">Guardar esta ruta en «Mis rutas»</a></p>
           <div class="rbtns">
@@ -639,6 +666,7 @@
   <section id="hud" hidden>
     <div id="live-badge" class="live-badge" hidden><i></i><b>EN DIRECTO</b><span id="live-viewers"></span></div>
     <div class="panel left">
+      <div id="race-chip" class="race-chip" hidden></div>
       <div id="place-tag" class="place-tag" hidden><div class="pt-event" id="pt-event"></div><div class="pt-town" id="pt-town"></div><div class="pt-street" id="pt-street"></div></div>
       <div class="box" data-min="Mapa">
         <div class="label" id="route-name">Ruta</div>
@@ -805,6 +833,7 @@
     <div class="card">
       <h1 id="summary-title">Sesión terminada</h1>
       <table id="summary-table"></table>
+      <div id="summary-race" class="summary-race" hidden></div>
       <div class="saveto">
         <h3>Guarda tu entrenamiento</h3>
         <div class="saveto-grid">
@@ -830,9 +859,9 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/account.js?v=161"></script>
-  <script type="module" src="js/app.js?v=161"></script>
-  <script src="js/update.js?v=161" defer></script>
-  <script src="js/shell.js?v=161" defer></script>
+  <script type="module" src="js/account.js?v=162"></script>
+  <script type="module" src="js/app.js?v=162"></script>
+  <script src="js/update.js?v=162" defer></script>
+  <script src="js/shell.js?v=162" defer></script>
 </body>
 </html>

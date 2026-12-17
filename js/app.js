@@ -1,30 +1,33 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=161';
-import { BikePhysics } from './physics.js?v=161';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=161';
-import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=161';
-import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=161';
-import { readActivityFiles, summarize } from './activity.js?v=161';
-import { Scene3D } from './scene.js?v=161';
-import { Hud, toast } from './hud.js?v=161';
-import { download } from './tcx.js?v=161';
-import { buildFit } from './fit.js?v=161';
-import { Bridge } from './connect.js?v=161';
-import { PlaceNamer } from './places.js?v=161';
-import { ViewerSim } from './viewsim.js?v=161';
-import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=161';
-import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=161';
-import { TrainerDiag } from './diag.js?v=161';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=162';
+import { BikePhysics } from './physics.js?v=162';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=162';
+import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=162';
+import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=162';
+import { readActivityFiles, summarize } from './activity.js?v=162';
+import { Scene3D } from './scene.js?v=162';
+import { Hud, toast } from './hud.js?v=162';
+import { download } from './tcx.js?v=162';
+import { buildFit } from './fit.js?v=162';
+import { Bridge } from './connect.js?v=162';
+import { PlaceNamer } from './places.js?v=162';
+import { ViewerSim } from './viewsim.js?v=162';
+import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=162';
+import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=162';
+import { TrainerDiag } from './diag.js?v=162';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=161';
-import { Weather, PRESETS } from './weather.js?v=161';
-import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState, equipped } from './shop.js?v=161';
-import { initAchv, renderAchv, achvCheck, achvOverview, achvSummaryText } from './achievements.js?v=161';
-import { showHome3D } from './home3d.js?v=161';
-import { ringsHtml, statsHtml, saveGoals } from './homestats.js?v=161';
-import { LiveCast, liveIdentity, liveLink } from './live.js?v=161';
-import { OutdoorRide } from './outdoor.js?v=161';
-import { activeRace, loadRace, initRaceUI } from './race.js?v=161';
+import { MiniEarth } from './minimap3d.js?v=162';
+import { Weather, PRESETS } from './weather.js?v=162';
+import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState, equipped } from './shop.js?v=162';
+import { initAchv, renderAchv, achvCheck, achvOverview, achvSummaryText } from './achievements.js?v=162';
+import { showHome3D } from './home3d.js?v=162';
+import { ringsHtml, statsHtml, saveGoals } from './homestats.js?v=162';
+import { LiveCast, liveIdentity, liveLink } from './live.js?v=162';
+import { OutdoorRide } from './outdoor.js?v=162';
+import { activeRace, loadRace, initRaceUI } from './race.js?v=162';
+import { Race, fmtHMS, country3 } from './compe.js?v=162';
+import { initCompeUI } from './compe-ui.js?v=162';
+import { flagImg } from './flags.js?v=162';
 const mini = new MiniEarth('minimap3d');
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
 async function setupMini(toon) {
@@ -45,7 +48,7 @@ function miniTick(now) {
 const namer = new PlaceNamer();
 
 // Al subir la versión, añade arriba en novedades.json lo que trae (se enseña antes de actualizar).
-const APP_VERSION = 'v0.9.86';
+const APP_VERSION = 'v0.9.87';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -82,6 +85,7 @@ for (const k of SETTING_FIELDS) {
   $('set-' + k).addEventListener('change', () => {
     readSettings();
     renderProfile();
+    try { compeUI?.refresh(); } catch { /* nada */ }
     clearTimeout(savedTimer);
     savedTimer = setTimeout(() => toast('Guardado', 1200), 150);
   });
@@ -132,6 +136,8 @@ updateIonUi();
 
 // ---------- Estado ----------
 let route = null;
+// Tarjeta «Carrera y grupeta» de la ruta elegida
+const compeUI = initCompeUI({ $, getRoute: () => route, getMe: () => ({ ftp: settings.ftp, kg: settings.riderKg, bikeKg: settings.bikeKg }) });
 const trainer = new Trainer();
 const hrm = new HeartRate();
 const physics = new BikePhysics();
@@ -152,6 +158,7 @@ let distance = 0;
 let running = false, paused = false, finished = false;
 let lastFrame = 0, lastHud = 0;
 let startTime = null;
+let race = null; // carrera con rivales simulados o grupeta (compe.js)
 let wakeLock = null;
 
 // ---------- Navegación de la pantalla principal ----------
@@ -402,10 +409,10 @@ async function pickRoute(key) {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
     setRouteStatus('Cargando ruta…');
-    const r = await fetch(x.file + '?v=161');
+    const r = await fetch(x.file + '?v=162');
     await loadText(await r.text(), x.label, x.label);
     // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=161';
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=162';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
@@ -588,6 +595,7 @@ async function loadText(text, fallbackName, forceName) {
     await fillMissingElevation(pts, (p) => setRouteStatus(`Obteniendo altitudes… ${Math.round(p * 100)} %`));
     route = buildRoute(forceName || (name && name !== 'Ruta' ? name : fallbackName), pts);
     route.type = type;
+    try { compeUI?.refresh(); } catch (e) { console.warn('Ritmos', e); }
     const climbs = route.climbs.length;
     setRouteStatus(
       `${(route.total / 1000).toFixed(1)} km · +${Math.round(route.gain)} m · ${climbs} subida${climbs === 1 ? '' : 's'} · bici de ${bikeKind() === 'montana' ? 'montaña' : 'carretera'}`
@@ -897,6 +905,7 @@ function showRouteWorkout() {
   $('rd-workout').hidden = !workout;
   if (workout) $('rd-wk-name').textContent = `${workout.name} (${fmtTime(totalTime(workout))})`;
   $('btn-start').textContent = workout ? 'Empezar entrenamiento' : 'Empezar a pedalear';
+  compeUI?.setWorkout(!!workout);
 }
 $('rd-wk-clear').onclick = () => { workout = null; showRouteWorkout(); };
 $('go-diag').onclick = (e) => { e.preventDefault(); go('diag'); };
@@ -1027,7 +1036,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=161');
+      const { SceneCartoon } = await import('./cartoon.js?v=162');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
@@ -1064,6 +1073,17 @@ async function startSession(m) {
   else if (mode === 'viewer') scene.setCameraMode($('vw-cam').value); else setRideCam(rideCam);
   hud.setRoute(route);
   distance = 0; physics.v = 0; stats.reset();
+  // Carrera o grupeta: rivales simulados con sus tiempos, y sus muñecos (solo en cartoon)
+  race = null;
+  if ((mode === 'ride' && !workout) || mode === 'viewer') {
+    try {
+      const cc = compeUI?.session();
+      if (cc) race = new Race(route, cc, { ftp: settings.ftp, kg: settings.riderKg, bikeKg: settings.bikeKg, equip: equipped(), mobile: document.documentElement.classList.contains('m') || matchMedia('(pointer: coarse)').matches });
+    } catch (e) { console.warn('Carrera', e); race = null; }
+  }
+  scene.setPeloton?.(race ? race.teams : null);
+  $('hud').classList.toggle('race', !!race);
+  $('race-chip').hidden = !race;
   $('v-tr').hidden = true;
   player = mode === 'ride' && workout ? new WorkoutPlayer(workout, settings.ftp) : null;
   ergOn = true; workoutDoneShown = false;
@@ -1159,6 +1179,7 @@ function frame(now) {
     // Con entrenamiento en marcha, la ruta vuelve a empezar si se acaba antes
     if (newDist >= route.total && player && !player.done) { newDist = 0; toast('Ruta completada: vuelta a empezar mientras termina el entrenamiento', 5000); }
     distance = newDist;
+    race?.tick(dt);
     if (distance >= route.total) finish(true);
   }
 
@@ -1174,6 +1195,7 @@ function frame(now) {
   const ahead = sampleAt(route, Math.min(route.total, distance + 40));
   if (!finished) scene.update(pos, ahead.lat === pos.lat && ahead.lon === pos.lon ? sampleAt(route, distance - 40) : ahead,
     { dt: paused ? 0 : dt, speed: physics.v, cadence: paused ? 0 : cadence, power: paused ? 0 : live.power, ftp: settings.ftp }, sampleAt(route, Math.min(route.total, distance + 6)));
+  if (race && !finished && scene.updatePeloton) scene.updatePeloton(race.others(distance, paused ? 0 : physics.v, paused ? 0 : cadence), distance, paused ? 0 : dt);
 
   if (now - lastHud > 250) {
     hud.update({
@@ -1182,6 +1204,7 @@ function frame(now) {
     });
     trainerTile();
     if (player) wkHud(power);
+    if (race) raceHud(power);
     lastHud = now;
   }
   liveCast.tick({ d: distance, p: paused ? 0 : power, hr, cad: paused ? 0 : cadence, v: paused ? 0 : physics.v, g: pos.grade, el: stats.elapsed, pause: paused, wx: settings.weather }, now);
@@ -1190,6 +1213,19 @@ function frame(now) {
   showAhead(now);
   miniTick(now);
   requestAnimationFrame(frame);
+}
+
+// Tabla «Ciclistas» en carrera y aviso pequeño en el móvil (puesto y quién va justo delante)
+function raceHud(power, v = physics.v) {
+  const listTop = $('rd-list').getBoundingClientRect().top;
+  const floor = document.querySelector('#hud .bottom')?.getBoundingClientRect().top || innerHeight;
+  const fit = Math.floor((floor - listTop - 34) / 35);
+  const b = race.board(distance, v, (paused ? 0 : power) / settings.riderKg, Math.max(1, Math.min(5, Math.floor((fit - 1) / 2))), settings.name || 'Tú');
+  for (const r of b.rows) r.flag = flagImg(r.cc);
+  if (listTop > 0) hud.board(b);
+  const gap = (s) => { const a = Math.abs(Math.round(s)), m = Math.floor(a / 60); return `${m}:${String(a % 60).padStart(2, '0')}`; };
+  const t = `<b>${b.pos}º</b><span>de ${b.total}</span>` + (b.ahead ? `<i>▲ ${gap(b.ahead.gap)} ${esc(b.ahead.name.split(' ').slice(-1)[0])}</i>` : '<i>¡En cabeza!</i>');
+  if ($('race-chip').innerHTML !== t) $('race-chip').innerHTML = t;
 }
 
 // ---------- Clima ----------
@@ -1291,6 +1327,12 @@ function viewerFrame(now, dt) {
   const vis = dt > 0 ? Math.min(14, Math.abs(distance - before) / dt) : 0; // velocidad para la animación
   scene.update(pos, ahead.lat === pos.lat && ahead.lon === pos.lon ? sampleAt(route, distance - 40) : ahead,
     { dt, speed: vis, cadence: vis > 0.5 ? 60 + vis * 2 : 0, power: vsim.power, ftp: settings.ftp }, sampleAt(route, Math.min(route.total, distance + 6)));
+  // Carrera o grupeta también en el visor: el reloj es el del ciclista virtual al llegar a este punto
+  if (race) {
+    vsim.advanceTo(distance);
+    race.t = Math.max(0, vsim.t - (vsim.d - distance) / Math.max(1, vsim.physics.v));
+    scene.updatePeloton?.(race.others(distance, vis, vis > 0.5 ? 60 + vis * 2 : 0), distance, dt);
+  }
   if (now - lastHud > 200) {
     // Datos simulados: así se verá la pantalla al entrenar (un ciclista virtual a un ritmo según tu FTP)
     vsim.advanceTo(distance);
@@ -1302,7 +1344,8 @@ function viewerFrame(now, dt) {
     const listTop = $('rd-list').getBoundingClientRect().top;
     const floor = document.querySelector('#hud .bottom')?.getBoundingClientRect().top || innerHeight;
     const fit = Math.floor((floor - listTop - 34) / 35);
-    hud.board(vsim.board(Math.max(1, Math.min(5, Math.floor((fit - 1) / 2)))));
+    if (race) raceHud(vsim.power, vsim.physics.v);
+    else hud.board(vsim.board(Math.max(1, Math.min(5, Math.floor((fit - 1) / 2)))));
     $('vw-km').textContent = `${(distance / 1000).toFixed(2)} / ${(route.total / 1000).toFixed(1)} km`;
     $('vw-ele').textContent = `${Math.round(pos.ele)} m`;
     $('vw-grade').textContent = `${pos.grade.toFixed(1)} %`;
@@ -1378,7 +1421,7 @@ $('vw-fwd1k').onclick = () => viewerJump(1000);
 $('vw-play').onclick = () => { viewer.playing = !viewer.playing; if (viewer.target >= route.total) viewer.target = 0; updatePlayBtn(); };
 $('vw-speed').onchange = (e) => { viewer.speed = Number(e.target.value); };
 $('vw-cam').onchange = (e) => scene.setCameraMode(e.target.value);
-$('vw-exit').onclick = () => { $('audit-panel').hidden = true; running = false; viewer.playing = false; $('hud').hidden = true; $('setup').hidden = false; go('route'); };
+$('vw-exit').onclick = () => { $('audit-panel').hidden = true; running = false; race = null; scene.setPeloton?.(null); $('hud').classList.remove('race'); $('race-chip').hidden = true; viewer.playing = false; $('hud').hidden = true; $('setup').hidden = false; go('route'); };
 // Clic en el perfil inferior: saltar a ese punto (en el visor)
 $('profile').addEventListener('click', (e) => {
   if (mode !== 'viewer' || !route) return;
@@ -1461,7 +1504,18 @@ function finish(completed) {
     const fresh = achvCheck();
     if (fresh.length) rows.push(['Logros y trofeos nuevos', esc(achvSummaryText(fresh))]);
   }
-  $('summary-title').textContent = completed ? '¡Ruta completada!' : 'Sesión terminada';
+  let raceRes = null;
+  if (race) {
+    try { raceRes = race.result(race.t, completed, distance, settings.name || 'Tú'); } catch (e) { console.warn('Clasificación', e); }
+    scene.setPeloton?.(null);
+  }
+  if (raceRes?.race) {
+    rows.unshift(raceRes.me ? ['Clasificación', `<b>${raceRes.me.place}º de ${raceRes.rows.length}</b> · ${fmtHMS(raceRes.me.time)} (${raceRes.level === 'auto' ? 'tiempo estimado con tu FTP' : 'objetivo'} ${fmtHMS(raceRes.goal)})`]
+      : ['Clasificación', `Retirado en el km ${fmtN(raceRes.ret.km, 1)} (ibas ${raceRes.ret.pos}º de ${raceRes.ret.total})`]);
+  }
+  $('summary-race').hidden = !raceRes?.race;
+  if (raceRes?.race) $('summary-race').innerHTML = raceTable(raceRes);
+  $('summary-title').textContent = completed ? (raceRes?.me?.place === 1 ? '¡Has ganado la carrera!' : raceRes?.me ? `¡Carrera terminada! ${raceRes.me.place}º` : '¡Ruta completada!') : 'Sesión terminada';
   $('summary-table').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
   $('strava-up').textContent = bridge.strava ? 'Tu Strava está conectado: se sube con un toque.' : 'Se descarga el archivo y se abre Strava: pulsa «Elegir archivo» y elige el .fit descargado.';
   $('btn-strava-manual').hidden = !!bridge.strava;
@@ -1469,6 +1523,21 @@ function finish(completed) {
   $('summary').hidden = false;
   if (settings.autoStrava && bridge.strava && mode === 'ride' && stats.elapsed >= 60) $('btn-upload-strava').click();
   scene.flyOverview(route);
+}
+// Clasificación final: los 10 primeros y, si quedas más abajo, tu zona
+function raceTable(res) {
+  const rows = res.rows, me = res.me;
+  const show = new Set(rows.slice(0, 10));
+  if (me) for (const r of rows.slice(Math.max(0, me.place - 3), me.place + 2)) show.add(r);
+  let prev = 0, html = '';
+  for (const r of rows) {
+    if (!show.has(r)) continue;
+    if (r.place - prev > 1) html += '<tr class="gap"><td colspan="3">···</td></tr>';
+    prev = r.place;
+    const diff = r.place === 1 ? fmtHMS(r.time) : '+' + fmtHMS(r.time - rows[0].time);
+    html += `<tr class="${r.me ? 'me' : r.mate ? 'mate' : ''}"><td>${r.place}</td><td>${flagImg(r.country)} ${esc(r.name)}${r.mate ? ' <small>grupeta</small>' : ''}</td><td>${diff}</td></tr>`;
+  }
+  return `<h3>Clasificación · ${res.rows.length} ciclistas</h3><table class="race-tbl">${html}</table>`;
 }
 const sessionFit = () => buildFit(stats.sec, { startTime, kcal: stats.kcal, ascent: stats.ascent });
 const fitName = (t = startTime) => `tenax-indoor-${new Date(t).toISOString().slice(0, 16).replace(/[:T]/g, '-')}.fit`;
@@ -1515,6 +1584,8 @@ $('prof-hist').addEventListener('click', async (e) => {
 });
 $('btn-again').onclick = () => {
   running = false;
+  scene.setPeloton?.(null);
+  race = null; $('hud').classList.remove('race'); $('race-chip').hidden = true;
   player = null; $('wk-box').hidden = true;
   if (trainer.connected) trainer.setSimulation(0);
   $('summary').hidden = true;

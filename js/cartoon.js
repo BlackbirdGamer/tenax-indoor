@@ -7,21 +7,22 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=161';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=162';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS, coastCrank } from './rider-params.js?v=161';
+import { RIDER_PARAMS, coastCrank } from './rider-params.js?v=162';
 const STAND_ROCK = 6 * Math.PI / 180; // vaivén de la bici de pie (el mismo que tools/build_stand_pose.py)
-import { applyKit } from './kit.js?v=161';
-import { ITEM } from './shop-data.js?v=161';
-import { equipped } from './shop.js?v=161';
-import { decodeMvt } from './mvt.js?v=161';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=161';
-import { Ortho, orthoCovers } from './ortho.js?v=161';
-import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=161';
-import { Facades } from './facades.js?v=161';
-import { ToonWeather } from './weather-toon.js?v=161';
-import { TenaxBrand } from './tenax-brand.js?v=161';
+import { applyKit } from './kit.js?v=162';
+import { ITEM } from './shop-data.js?v=162';
+import { equipped } from './shop.js?v=162';
+import { decodeMvt } from './mvt.js?v=162';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=162';
+import { Ortho, orthoCovers } from './ortho.js?v=162';
+import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=162';
+import { Facades } from './facades.js?v=162';
+import { ToonWeather } from './weather-toon.js?v=162';
+import { TenaxBrand } from './tenax-brand.js?v=162';
+import { Peloton3D } from './peloton3d.js?v=162';
 // Suelo del campo según la ortofoto (ver soilClass): verde, verde amarillento, rastrojo, arado, descampado, monte, roca
 const SOIL = ['#9cc56b', '#b2c274', '#d6c57c', '#c9a77c', '#d9cba6', '#8fae60', '#c6bfae'].map((h) => new THREE.Color(h));
 
@@ -131,7 +132,7 @@ function loadTex(url) {
 }
 
 function facadeMaterial(grad) {
-  const tex = loadTex('textures/facades.png?v=161');
+  const tex = loadTex('textures/facades.png?v=162');
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   const m = new THREE.MeshToonMaterial({ vertexColors: true, map: tex, gradientMap: grad });
@@ -161,7 +162,7 @@ function facadeMaterial(grad) {
 // Tejados: textura de teja árabe hecha en Blender (tools/build_roof_tiles.py), repetida cada 2 m.
 // v < -500: azotea lisa (sin teja).
 function roofMaterial(grad) {
-  const tex = loadTex('textures/roof_tiles.png?v=161');
+  const tex = loadTex('textures/roof_tiles.png?v=162');
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 8;
@@ -312,7 +313,7 @@ export class SceneCartoon {
     // Farolas, bancos y árboles modelados en Blender (tools/build_props.py)
     this.props = {};
     try {
-      const gl = await new GLTFLoader().loadAsync('models/props.glb?v=161');
+      const gl = await new GLTFLoader().loadAsync('models/props.glb?v=162');
       gl.scene.traverse((o) => { if (o.isMesh) this.props[o.name] = o.geometry; });
       if (this.props.crown) this.treeGeo.crown = this.props.crown;
       if (this.props.trunk) this.treeGeo.trunk = this.props.trunk;
@@ -422,6 +423,7 @@ export class SceneCartoon {
     this.pendingTiles = 0;
     this.gen = (this.gen || 0) + 1;
     this.brand?.dispose();
+    this.peloton?.dispose(); this.peloton = null;
     this.brand = new TenaxBrand(this); // arcos de salida y meta y carteles TENAX por el recorrido
     this.loadRider(bikeKind);
   }
@@ -3057,6 +3059,15 @@ export class SceneCartoon {
       this.ttAct?.setEffectiveWeight(1 - sw);
       this.mixer.setTime(this.clipT0 + f * this.clipLen * 0.9999);
     }
+  }
+
+  // Rivales y grupeta (compe.js): equipos con su equipación, y cada fotograma dónde va cada uno
+  setPeloton(teams) {
+    this.peloton?.dispose();
+    this.peloton = teams?.length ? new Peloton3D(this, teams, this.riderKind || 'carretera', this.mobile) : null;
+  }
+  updatePeloton(list, userD, dt) {
+    try { this.peloton?.update(list, userD, dt); } catch (e) { console.warn('Rivales', e); }
   }
 
   get riderObj() { return { model: this.rider }; } // para la precarga (misma forma que Scene3D)
