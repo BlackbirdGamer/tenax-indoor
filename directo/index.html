@@ -5,31 +5,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#2f3a14" />
   <title>TENAX Live · Directos</title>
-  <meta name="description" content="Mira en directo a los ciclistas que entrenan con TENAX Indoor." />
+  <meta name="description" content="Sigue en directo a ciclistas en sus salidas con GPS, en carreras y eventos o entrenando en rodillo con TENAX Indoor." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%234b5320%22/%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%2211%22 fill=%22%23ff3b30%22/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.js"></script>
-  <link href="directo.css?v=3" rel="stylesheet" />
+  <link href="directo.css?v=4" rel="stylesheet" />
 </head>
 <body>
   <!-- Portada: quién está entrenando ahora -->
   <section id="lobby">
     <header class="top">
       <div class="brand"><span class="logo">TENAX</span><span class="live-word"><i></i>LIVE</span></div>
-      <p class="tag">Directos de ciclistas entrenando ahora con TENAX, en rodillo o en la calle</p>
+      <p class="tag">Sigue en directo a quien quieras, esté donde esté: en la carretera, en una carrera o en su rodillo.</p>
     </header>
     <main>
       <div id="conn" class="conn">Conectando…</div>
       <div id="riders" class="riders"></div>
       <div id="empty" class="empty" hidden>
         <div class="empty-ico">🚴</div>
-        <h2>Ahora mismo nadie está entrenando en directo</h2>
-        <p>Deja esta página abierta: en cuanto alguien empiece, aparecerá aquí sola.</p>
+        <h2>Ahora mismo no hay ningún directo</h2>
+        <p>Deja esta página abierta: en cuanto alguien salga a rodar, empiece una carrera o se suba al rodillo, aparecerá aquí al momento.</p>
         <button id="demo" class="demo-btn">Ver una demostración</button>
       </div>
-      <p class="foot">Solo aparecen quienes han autorizado emitir sus entrenamientos. No es vídeo: la vista se reconstruye con los datos del rodillo o del GPS.</p>
+      <div class="uses">
+        <div class="use"><span>📍</span><b>Salidas en exterior</b><small>Mira por dónde va en el mapa, en tiempo real, quien comparte su ubicación GPS.</small></div>
+        <div class="use"><span>🏁</span><b>Carreras y eventos</b><small>Anima a amigos y conocidos siguiendo su posición, su ritmo y su tiempo kilómetro a kilómetro.</small></div>
+        <div class="use"><span>🏠</span><b>Rodillo indoor</b><small>Acompaña sus entrenamientos de TENAX Indoor sobre rutas reales en 3D, con vatios, pulso y cadencia.</small></div>
+      </div>
+      <p class="foot">Solo aparece quien ha decidido emitir en directo desde su app TENAX. No es vídeo: la vista se reconstruye con los datos del GPS o del rodillo, así funciona incluso con poca cobertura.</p>
     </main>
   </section>
 
