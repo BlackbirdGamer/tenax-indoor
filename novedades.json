@@ -1,6 +1,9 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.84", "fecha": "2026-12-17", "novedades": [
+      "Postura de contrarreloj: con una bici de contrarreloj o triatlón, el ciclista va acoplado, con la espalda casi plana, los antebrazos en los reposabrazos y la cabeza mirando al frente."
+    ] },
     { "version": "v0.9.83", "fecha": "2026-12-17", "novedades": [
       "Avituallamientos en las rutas: cada 30 km, carpas TENAX con voluntarios que te ofrecen fruta, barritas y bidones, y gente animando.",
       "Carreras militares: en Configuración > Carrera elige «Militar» y los puestos salen cada 12 km, con tiendas de campaña, camiones, aljibes y soldados de uniforme.",
