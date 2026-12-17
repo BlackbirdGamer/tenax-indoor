@@ -28,6 +28,8 @@ GN = [g.name for g in body.vertex_groups]
 _bm = bmesh.new(); _bm.from_mesh(body.data); _bm.transform(body.matrix_world)
 bmesh.ops.delete(_bm, geom=[f for f in _bm.faces if body.data.materials[f.material_index].name != 'rider_skin'], context='FACES')  # solo la piel
 BODY_RAW = BVHTree.FromBMesh(_bm)
+_sh = bpy.data.objects['Human.shoes06']; _sb = bmesh.new(); _sb.from_mesh(_sh.data); _sb.transform(_sh.matrix_world)
+SHOE_BVH = BVHTree.FromBMesh(_sb); _sb.free()   # el puño del pantalón queda por fuera de la zapatilla
 for _ in range(8):  # cuerpo suavizado: la tela pasa por encima de pezones y músculos sin marcarlos
     bmesh.ops.smooth_vert(_bm, verts=_bm.verts[:], factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
 BODY_BVH = BVHTree.FromBMesh(_bm); _bm.free()
@@ -83,16 +85,29 @@ def garment(name, keep, offset, mats, assign, extra=None, min_off=lambda p: 0.01
     for it in range(3):
         for v in bm.verts:
             p = W @ v.co
-            for bvh, m in ((BODY_BVH, min_off(p)), (BODY_RAW, 0.006)):  # suavizado con holgura, y nunca dentro de la piel real
+            for bvh, m in ((BODY_BVH, min_off(p)), (BODY_RAW, 0.012 if (name != 'street_pants' and p.y > 0.2 and p.z > z_hip) else 0.006)) + (((SHOE_BVH, 0.012),) if name == 'street_pants' and p.z < 0.3 else ()):  # suavizado con holgura, y nunca dentro de la piel real
                 loc, nrm, _, _ = bvh.find_nearest(p)
                 if loc is not None and ((p - loc).dot(nrm) < m): p = loc + nrm * m
             v.co = W.inverted() @ p
         if it < 2: bmesh.ops.smooth_vert(bm, verts=inner, factor=0.3, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    if name == 'street_pants':  # bajo del puño recto a 0,14 m: la zapatilla (cortada a 0,15) queda por dentro del puño
+        Wi = W.inverted()
+        for v in bm.verts:
+            p = W @ v.co
+            if p.z < 0.13: v.co = Wi @ Vector((p.x, p.y, 0.13))
     if name != 'street_pants':  # nada por debajo del bajo (si no, salen picos al doblarse la tela)
         Wi = W.inverted()
         for v in bm.verts:
             p = W @ v.co
             if p.z < z_hip - 0.075: v.co = Wi @ Vector((p.x, p.y, z_hip - 0.075))
+        # canalé del bajo con el borde recto (si se asigna por caras sale a dientes)
+        Wi3 = W.inverted()
+        zc = z_hip - 0.075 + 0.055
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=Wi3 @ Vector((0, 0, zc)),
+                               plane_no=(Wi3.to_3x3() @ Vector((0, 0, 1))).normalized())
+        for f in bm.faces:
+            c = W @ f.calc_center_median()
+            if f.material_index in (0, 1) and wrist_d(c) > 0.12: f.material_index = 1 if c.z < zc else 0
     bm.to_mesh(o.data); bm.free()
     for p in o.data.polygons: p.use_smooth = True
     return o
@@ -115,7 +130,7 @@ def top_keep(p, w):
     if dom(w, ('calf', 'foot')) > 0.1: return False
     return True
 def is_cuff(p, w): return wrist_d(p) < 0.085          # puño de canalé (unos 5 cm)
-def is_hem(p): return p.z < z_hem + 0.06             # bajo de canalé
+def is_hem(p): return p.z < z_hem + 0.055            # bajo de canalé
 def top_off(p, w):
     # misma silueta que el ciclista: 1-1,5 cm de holgura como mucho (pedido del CEO)
     if is_cuff(p, w): return 0.007                     # el puño ciñe la muñeca
@@ -124,9 +139,9 @@ def top_off(p, w):
     if wrist_d(p) < 0.15: a += 0.003                   # la manga «cae» sobre el puño
     return a
 def top_min(p):  # en la cadera, por encima del pantalón; en el pecho, holgada (que no marque nada)
-    if p.z < z_hip + 0.10: return 0.019
-    if p.z < z_neck - 0.06 and abs(p.x) < 0.2: return 0.014
-    return 0.009
+    if p.z < z_hip + 0.10: return 0.024
+    if p.z < z_neck - 0.06 and abs(p.x) < 0.2: return 0.02 if p.y > 0.16 else 0.014  # espalda: los omóplatos se mueven
+    return 0.011
 def top_assign(c, n, w): return 1 if (is_cuff(c, w) or is_hem(c)) else 0
 
 hoodie_m = [mat('street_top', (0.6, 0.6, 0.6)), mat('street_rib', (0.5, 0.5, 0.5)), mat('street_cord', (0.95, 0.95, 0.95))]
@@ -138,20 +153,20 @@ jacket = garment('street_jacket', top_keep, lambda p, w: top_off(p, w) + 0.002, 
 
 # ---- pantalón jogger: pierna suelta, puño en el tobillo, cintura de canalé
 def pants_keep(p, w):
-    if dom(w, ('foot', 'ball')) > 0.2 or p.z < 0.16: return False
+    if dom(w, ('ball',)) > 0.2 or p.z < 0.115: return False  # baja hasta la zapatilla: no asoma el calcetín
     if p.z > z_hip + 0.02: return False  # la cintura queda bajo la sudadera
     if dom(w, ('spine_02', 'spine_03', 'clavicle', 'upperarm', 'lowerarm') + HANDS) > 0.2: return False
     return True
 def pants_off(p, w):
-    if p.z < 0.225: return 0.012                       # puño del tobillo (tapa el calcetín al doblar)
+    if p.z < 0.225: return 0.014                       # puño del tobillo (tapa el calcetín al doblar)
     a = 0.010 + 0.004 * min(1, dom(w, ('thigh', 'pelvis')))
     if p.z < 0.34: a += 0.004 * (0.34 - p.z) / 0.115   # la pernera cae sobre el puño
     w_ = max(0, min(1, (p.z - (z_hip - 0.13)) / 0.07))  # cintura: se ciñe (queda bajo la sudadera)
-    return a * (1 - w_) + 0.007 * w_
+    return a * (1 - w_) + 0.012 * w_
 def pants_assign(c, n, w): return 1 if (c.z < 0.225 or c.z > z_hip - 0.03) else 0
 pants_m = [mat('street_pants', (0.06, 0.09, 0.2)), mat('street_prib', (0.05, 0.07, 0.16)),
            mat('street_stripe', (0.95, 0.95, 0.95)), mat('street_stripe2', (0.95, 0.95, 0.95))]
-pants = garment('street_pants', pants_keep, pants_off, pants_m, pants_assign, min_off=lambda p: 0.011 if p.z < 0.30 else 0.009)
+pants = garment('street_pants', pants_keep, pants_off, pants_m, pants_assign, min_off=lambda p: 0.013 if p.z < 0.30 else 0.02 if 0.45 < p.z < 0.68 else 0.014 if p.z > z_hip - 0.16 else 0.011)  # rodilla: al doblarla no asoma
 
 
 def ribbon(o, rays, width, side_dir, mat_index=1, lift=0.0025):
@@ -283,7 +298,7 @@ collar(hoodie, [
     lambda p, r, b: p + r * (0.044 + 0.05 * b) + UP * (-0.03 * b),
     lambda p, r, b: p + r * (0.04 + 0.045 * b ** 1.5) + UP * (-0.10 * b ** 2),
     lambda p, r, b: p + r * (0.034 + 0.03 * b ** 1.5) + UP * (-0.17 * b ** 2),
-], push=0.008)
+], push=0.016)
 # cordones de la capucha: dos cintas finas que cuelgan delante
 for sx in (-1, 1):
     ribbon(hoodie, [(Vector((sx * (0.038 + 0.004 * t / 18), -1.0, z_neck - 0.035 - t * 0.01)), Vector((0, 1, 0))) for t in range(18)],
@@ -353,6 +368,11 @@ shoes.data.materials.clear()
 for m in (mat('street_shoes', (0.95, 0.95, 0.94)), mat('street_sole', (0.88, 0.88, 0.86))): shoes.data.materials.append(m)
 bm = bmesh.new(); bm.from_mesh(shoes.data); bm.normal_update()
 Ws = shoes.matrix_world; Wsi = Ws.inverted()
+# zapatilla baja: el cuello queda por debajo del puño del pantalón (que baja hasta 0,115 m), así nunca lo atraviesa
+bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=Wsi @ Vector((0, 0, 0.12)),
+                       plane_no=(Wsi.to_3x3() @ Vector((0, 0, 1))).normalized(), clear_outer=True)  # corte limpio, no a dientes
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+bm.normal_update()
 zmin = min((Ws @ v.co).z for v in bm.verts)
 for v in bm.verts:
     p = Ws @ v.co

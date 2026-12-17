@@ -1,6 +1,10 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.104", "fecha": "2026-12-17", "novedades": [
+      "Ropa de calle sin traspasos: ya no asoman calcetines en los tobillos ni manchas en la espalda o en la rodilla.",
+      "Las zapatillas de calle quedan por debajo del puño del pantalón, con un corte limpio."
+    ] },
     { "version": "v0.9.103", "fecha": "2026-12-17", "novedades": [
       "Con la ropa de calle ya no se ven los calcetines de ciclismo por los tobillos."
     ] },

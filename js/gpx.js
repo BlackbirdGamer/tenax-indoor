@@ -1,4 +1,4 @@
-import { elevationFromTiles } from './dem.js?v=178';
+import { elevationFromTiles } from './dem.js?v=179';
 // Carga y procesado de rutas GPX: distancia acumulada, altitud suavizada, pendiente y subidas.
 
 const R = 6371008.8;

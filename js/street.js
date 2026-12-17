@@ -2,9 +2,9 @@
 // Mismo montaje que home3d.js (DEPARTAMENTO de Diseño): mallas de models/calle_<tipo>.glb enganchadas a los huesos del ciclista.
 // Lo usa la vista 3D de la tienda para enseñar la ropa de calle puesta.
 import * as THREE from 'three';
-import { ITEM } from './shop-data.js?v=178';
+import { ITEM } from './shop-data.js?v=179';
 
-export const STREET_V = 4;
+export const STREET_V = 7;
 const GLASSES_KEY = 'rodillo3d.homeGlasses';
 const files = {};
 
@@ -41,6 +41,14 @@ export async function streetOn(m, kind, loader) {
   m.traverse((o) => { if (o.isMesh && [].concat(o.material).some((mm) => /^kit_(shoes|sole)$/.test(mm.name))) out.cleats.push(o); });
   return (m.userData.street = out);
 }
+
+// Colores de calle con los de serie, y el «look» para applyKit cuando va de calle (manos sin guantes, cuerpo del color de la ropa)
+export function streetColors(look) {
+  const top = ITEM[look?.calle_arriba]?.colors || {}, bot = ITEM[look?.calle_abajo]?.colors || {};
+  const jacket = top.tipo === 'chaqueta';
+  return { top: top.c1 || (jacket ? '#1b2a4a' : '#cfc9b8'), bot: bot.c1 || '#5b5e63' };
+}
+export const streetLook = (look) => ({ ...look, __bareHands: true, __street: streetColors(look) });
 
 const dark = (hex, k = 0.86) => { const c = new THREE.Color(hex); return c.multiplyScalar(k); };
 

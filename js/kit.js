@@ -5,9 +5,9 @@
 // espalda del maillot (máscara models/kit_back.png: posición en la espalda de cada píxel) y en calcomanías planas
 // pegadas al tubo diagonal y a las llantas.
 import * as THREE from 'three';
-import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=178';
-import { buildGear, paintGear } from './gear.js?v=178';
-import { BRANDS } from './shop-brands.js?v=178';
+import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=179';
+import { buildGear, paintGear } from './gear.js?v=179';
+import { BRANDS } from './shop-brands.js?v=179';
 
 const BRAND = Object.fromEntries(BRANDS.map((b) => [b.id, b]));
 // rótulos TENAX en 3D del modelo, y casco y gafas de Blender (se cambian por los de gear.js, hechos a la medida de la cabeza)
@@ -42,10 +42,10 @@ function loadImgData(url) {
   }
   return imgData[url];
 }
-const loadMask = () => loadImgData('models/kit_mask.png?v=178');
-const loadBack = () => loadImgData('models/kit_back.png?v=178');
-const loadLimb = () => loadImgData('models/kit_limb.png?v=178');
-const loadPos = () => loadImgData('models/kit_pos.png?v=178');
+const loadMask = () => loadImgData('models/kit_mask.png?v=179');
+const loadBack = () => loadImgData('models/kit_back.png?v=179');
+const loadLimb = () => loadImgData('models/kit_limb.png?v=179');
+const loadPos = () => loadImgData('models/kit_pos.png?v=179');
 
 // Dibujos del maillot (sobre el color principal): p = { type, c, ... }. x = lado (+ izquierda), h = altura de pie (m).
 // Devuelve la mezcla 0..1 del color del dibujo, con borde suavizado (E m) para que no salga dentado.
@@ -96,12 +96,22 @@ export function lookColors(equip, bikeKind) {
     out.calcetines = { k: pants, kb: pants };
     out.zapatillas = { ...(out.zapatillas || DEFAULT_COLORS.zapatillas), up: pants }; // el pie dentro de la zapatilla de calle, también del color del pantalón
   }
+  // De calle: el maillot, el culote y los calcetines de la piel se pintan del color de la ropa de calle. Si al moverse
+  // asoma un poco el cuerpo por la tela (omóplatos, tobillos), no se nota.
+  const st = equip?.__street;
+  if (st) {
+    out.maillot = { m: st.top, s: st.top, w: st.top, a: st.top, t: st.top };
+    out.culote = { b: st.bot, h: st.bot };
+    out.calcetines = { k: st.bot, kb: st.bot };
+    out.street = true;
+  }
   const bk = bikeKind === 'montana' ? 'bici_montana' : 'bici_carretera';
   out.bici = out[bk] || null;
   // marcas y color de los rótulos
   const jer = ITEM[equip?.maillot], bike = ITEM[equip?.[bk]];
   out.jerseyBrand = jer?.brand || 'tenax';
   out.jerseyLogo = jer?.colors?.logo || (jer?.colors ? contrast(jer.colors.m) : '#f1f0ea');
+  if (st) out.jerseyLogo = st.top;
   out.bikeBrand = bike?.brand || 'tenax';
   out.bikeLogo = bike?.colors?.logo || (bike?.colors ? contrast(bike.colors.frame) : '#f0f0ee');
   const bd = ITEM[equip?.bidon];
@@ -707,7 +717,7 @@ async function paintSkin(mat, look) {
   const map0 = mat.userData.map0;
   const pat = look.maillot?.p || null, spat = look.calcetines?.p || null;
   const evM = look.maillot?.ev || null, evC = look.culote?.ev || null;
-  const key = JSON.stringify([REGIONS.map((r) => r && look[r[0]]?.[r[1]]), look.jerseyBrand, look.jerseyLogo, pat, spat, evM, evC, !!look.bareHands]);
+  const key = JSON.stringify([REGIONS.map((r) => r && look[r[0]]?.[r[1]]), look.jerseyBrand, look.jerseyLogo, pat, spat, evM, evC, !!look.bareHands, !!look.street]);
   if (mat.userData.key === key) return;
   const art = evM || evC;
   const [mask, back, pos, limb] = await Promise.all([loadMask(), loadBack(), pat || spat || art ? loadPos() : null, art ? loadLimb() : null]);
@@ -818,4 +828,20 @@ async function paintSkin(mat, look) {
   tex.anisotropy = map0.anisotropy;
   if (mat.map !== map0) mat.map.dispose?.();
   mat.map = tex; mat.needsUpdate = true; mat.userData.key = key;
+  // De calle: el cuerpo que queda bajo la ropa (maillot, culote, calcetines, pie) no se dibuja. Así, al moverse, nunca
+  // asoma por la tela de la sudadera, la chaqueta o el pantalón.
+  mat.alphaMap?.dispose?.(); mat.alphaMap = null; mat.alphaTest = 0;
+  if (look.street) {
+    const a = document.createElement('canvas'); a.width = W; a.height = H;
+    const ag = a.getContext('2d'); const ad = ag.createImageData(W, H); const ap = ad.data;
+    for (let i = 0; i < ap.length; i += 4) {
+      const r = (mk[i] + 8) >> 4;
+      const hidden = (r >= 1 && r <= 7) || (r >= 10 && r <= 13);
+      ap[i] = ap[i + 1] = ap[i + 2] = hidden ? 0 : 255; ap[i + 3] = 255;
+    }
+    ag.putImageData(ad, 0, 0);
+    const at = new THREE.CanvasTexture(a);
+    at.flipY = map0.flipY; at.wrapS = map0.wrapS; at.wrapT = map0.wrapT;
+    mat.alphaMap = at; mat.alphaTest = 0.5;
+  }
 }

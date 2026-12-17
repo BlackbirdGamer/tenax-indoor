@@ -31,11 +31,11 @@ export function releaseHome3D() { try { stage?.release(); } catch (e) { /* nada 
 async function makeStage(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=178');
-  const { applyKit } = await import('./kit.js?v=178');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=179');
+  const { applyKit } = await import('./kit.js?v=179');
   const ac = new AbortController(); // para quitar sus escuchas al liberarlo
-  const { ITEM } = await import('./shop-data.js?v=178');
-  const { streetOn, dressStreet: dressStreetM } = await import('./street.js?v=178');
+  const { ITEM } = await import('./shop-data.js?v=179');
+  const { streetOn, streetLook, dressStreet: dressStreetM } = await import('./street.js?v=179');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -146,7 +146,7 @@ async function makeStage(box) {
       if (cur?.m !== it.m) { if (cur) pivot.remove(cur.m); pivot.add(it.m); }
       cur = it;
       const street = homeLook() === 'calle';
-      await applyKit(it.m, street ? { ...look, __bareHands: true } : look, kind);
+      await applyKit(it.m, street ? streetLook(look) : look, kind);
       if (street) await streetFor(it, kind).catch((e) => console.warn('Ropa de calle', e));
       dressStreet(it, look, street);
       box.classList.remove('wait');
