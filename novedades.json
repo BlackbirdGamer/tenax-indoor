@@ -1,6 +1,9 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.98", "fecha": "2026-12-17", "novedades": [
+      "En la tienda, en el apartado Calle, ves al ciclista de pie junto a la bici con la sudadera o la chaqueta y el pantalón que elijas, sin casco."
+    ] },
     { "version": "v0.9.97", "fecha": "2026-12-17", "novedades": [
       "Nuevo apartado Conmemorativos en la tienda: 5 conjuntos de maillot y culote de los 101 km de La Legión, con 101 km y 24 h, la bandera de España en las mangas y en el culote, y La Legión en las piernas.",
       "Ropa de calle en la tienda (apartado Calle): sudaderas, chaquetas y pantalones de chándal de varias marcas. Se ven en Inicio con el botón «De calle»."

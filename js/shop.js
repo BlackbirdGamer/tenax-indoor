@@ -1,9 +1,10 @@
 // Tienda: puntos TENAX, compras y lo equipado (todo en este dispositivo), y su pantalla con vista previa 3D.
-import { history } from './store.js?v=172';
-import { achvPoints } from './achievements.js?v=172';
-import { BRANDS } from './shop-brands.js?v=172';
-import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS, GROUPS, BRAND_INFO, PATTERN_NAME } from './shop-data.js?v=172';
-import { itemIcon } from './shop-icons.js?v=172';
+import { history } from './store.js?v=173';
+import { achvPoints } from './achievements.js?v=173';
+import { BRANDS } from './shop-brands.js?v=173';
+import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS, GROUPS, BRAND_INFO, PATTERN_NAME } from './shop-data.js?v=173';
+import { itemIcon } from './shop-icons.js?v=173';
+import { streetOn, dressStreet } from './street.js?v=173';
 
 const KEY = 'rodillo3d.shop';
 export const WELCOME_POINTS = 300;
@@ -218,7 +219,7 @@ async function showPreview(look, kind, focus) {
   try {
     if (!preview) preview = await makePreview(box);
     preview.focus?.(focus);
-    await preview.show(look, kind);
+    await preview.show(look, kind, focus === 'calle_arriba' || focus === 'calle_abajo');
   } catch (e) {
     console.warn('Vista previa de la tienda', e);
     box.classList.add('fail');
@@ -232,8 +233,8 @@ export function releaseShopPreview() { try { preview?.release(); } catch (e) { /
 async function makePreview(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=172');
-  const { applyKit } = await import('./kit.js?v=172');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=173');
+  const { applyKit } = await import('./kit.js?v=173');
   const ac = new AbortController(); // para quitar sus escuchas al liberarlo
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
@@ -247,7 +248,7 @@ async function makePreview(box) {
   floor.rotation.x = -Math.PI / 2; scene.add(floor);
   const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
   // encuadre según lo que se mira: cabeza para cascos y gafas, pies para zapatillas y calcetines
-  const VIEWS = { all: [0, 1.25, 4.6, 0.72], head: [0, 1.55, 2.5, 1.25], feet: [0, 0.75, 2.7, 0.4] };
+  const VIEWS = { all: [0, 1.25, 4.6, 0.72], street: [0, 1.05, 4.3, 0.92], head: [0, 1.55, 2.5, 1.25], feet: [0, 0.75, 2.7, 0.4] };
   const camNow = [...VIEWS.all], camTo = [...VIEWS.all];
   const place = () => { cam.position.set(camNow[0], camNow[1], camNow[2]); cam.lookAt(0, camNow[3], 0); };
   place();
@@ -272,14 +273,23 @@ async function makePreview(box) {
     return models[kind];
   }
   // bici de contrarreloj: el ciclista va acoplado (postura del DEPARTAMENTO de Diseño, models/ciclista_tt_*.glb)
-  async function ttPose(m, kind, on) {
-    const ps = m.userData.pose, ttV = RIDER_PARAMS[kind]?.ttV;
-    if (!ps || !ttV) return;
-    if (on && !ps.tt) {
-      try { const g = await loader.loadAsync(`models/ciclista_tt_${kind}.glb?v=${ttV}`); if (g.animations[0]) ps.tt = ps.mix.clipAction(g.animations[0]); } catch (e) { console.warn('Sin postura de contrarreloj', e); }
+  // postura: 'tt' acoplado en la bici de contrarreloj (DEPARTAMENTO de Diseño, models/ciclista_tt_*.glb),
+  // 'menu' de pie junto a la bici como en Inicio (para ver la ropa de calle), o pedaleando normal
+  async function setPose(m, kind, mode) {
+    const ps = m.userData.pose, P = RIDER_PARAMS[kind];
+    if (!ps || !P) return;
+    ps.x ||= {};
+    const file = { tt: P.ttV && `models/ciclista_tt_${kind}.glb?v=${P.ttV}`, menu: `models/ciclista_menu_${kind}.glb?v=${P.menuV || 1}` }[mode];
+    if (file && !ps.x[mode]) {
+      try {
+        const g = await loader.loadAsync(file);
+        const clip = g.animations.find((a) => a.name === mode) || g.animations[0];
+        if (clip) ps.x[mode] = ps.mix.clipAction(clip);
+      } catch (e) { console.warn('Sin postura', mode, e); }
     }
-    if (ps.tt) { ps.tt.play(); ps.tt.setEffectiveWeight(on ? 1 : 0); }
-    for (const a of ps.acts) a.setEffectiveWeight(on && ps.tt ? 0 : 1);
+    const on = ps.x[mode];
+    for (const [k, a] of Object.entries(ps.x)) { a.play(); a.setEffectiveWeight(k === mode ? 1 : 0); }
+    for (const a of ps.acts) a.setEffectiveWeight(on ? 0 : 1);
     ps.mix.setTime(0.25);
   }
   function size() {
@@ -307,15 +317,20 @@ async function makePreview(box) {
   return {
     get kind() { return cur?.kind; },
     focus(sl) {
-      const v = VIEWS[sl === 'casco' || sl === 'gafas' ? 'head' : sl === 'zapatillas' || sl === 'calcetines' ? 'feet' : 'all'];
+      const v = VIEWS[sl === 'casco' || sl === 'gafas' ? 'head' : sl === 'zapatillas' || sl === 'calcetines' ? 'feet' : sl === 'calle_arriba' || sl === 'calle_abajo' ? 'street' : 'all'];
       camTo.splice(0, 4, ...v);
     },
-    async show(look, kind) {
+    async show(look, kind, street = false) {
       const m = await get(kind);
       if (cur?.m !== m) { if (cur) turn.remove(cur.m); turn.add(m); }
       cur = { m, kind };
-      await ttPose(m, kind, kind === 'carretera' && ITEM[look.bici_carretera]?.colors?.tt === true);
+      const tt = kind === 'carretera' && ITEM[look.bici_carretera]?.colors?.tt === true;
+      await setPose(m, kind, street ? 'menu' : tt ? 'tt' : null);
+      m.position.set(street ? 0.12 : 0, 0, street ? 0.1 : 0); // de pie, el centro queda entre ciclista y bici (como en Inicio)
       await applyKit(m, look, kind);
+      // ropa de calle: se ve puesta mientras se mira el apartado Calle (como en Inicio con «De calle»)
+      if (street) await streetOn(m, kind, loader).catch((e) => console.warn('Ropa de calle', e));
+      dressStreet(m, look, street);
       box.classList.remove('wait');
       size();
       if (!raf) raf = requestAnimationFrame(frame);
