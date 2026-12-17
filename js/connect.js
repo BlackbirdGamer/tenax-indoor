@@ -3,7 +3,7 @@
 // El secreto de la app de Strava vive en el Worker. «Puente propio» (avanzado) permite usar otro Worker y tu clave de Garmin.
 
 // Dirección del puente oficial de TENAX (no es secreta). Vacía hasta que esté montado.
-export const TENAX_BRIDGE = '';
+export const TENAX_BRIDGE = 'https://tenax.tenaxweb.workers.dev';
 
 const STRAVA_KEY = 'rodillo3d.strava';
 

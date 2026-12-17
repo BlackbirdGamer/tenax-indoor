@@ -1,6 +1,9 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.62", "fecha": "2026-12-17", "novedades": [
+      "Los directos de TENAX Live ya funcionan de verdad: autoriza el directo en Live y comparte tu enlace."
+    ] },
     { "version": "v0.9.61", "fecha": "2026-12-17", "novedades": [
       "Comprobar el rodillo: sus pruebas de pendiente, freno y ERG miden la fuerza en el pedal y detectan fallos del rodillo que otras apps no notan."
     ] },
