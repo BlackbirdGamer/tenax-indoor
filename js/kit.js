@@ -5,9 +5,9 @@
 // espalda del maillot (máscara models/kit_back.png: posición en la espalda de cada píxel) y en calcomanías planas
 // pegadas al tubo diagonal y a las llantas.
 import * as THREE from 'three';
-import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=180';
-import { buildGear, paintGear } from './gear.js?v=180';
-import { BRANDS } from './shop-brands.js?v=180';
+import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=181';
+import { buildGear, paintGear } from './gear.js?v=181';
+import { BRANDS } from './shop-brands.js?v=181';
 
 const BRAND = Object.fromEntries(BRANDS.map((b) => [b.id, b]));
 // rótulos TENAX en 3D del modelo, y casco y gafas de Blender (se cambian por los de gear.js, hechos a la medida de la cabeza)
@@ -42,10 +42,10 @@ function loadImgData(url) {
   }
   return imgData[url];
 }
-const loadMask = () => loadImgData('models/kit_mask.png?v=180');
-const loadBack = () => loadImgData('models/kit_back.png?v=180');
-const loadLimb = () => loadImgData('models/kit_limb.png?v=180');
-const loadPos = () => loadImgData('models/kit_pos.png?v=180');
+const loadMask = () => loadImgData('models/kit_mask.png?v=181');
+const loadBack = () => loadImgData('models/kit_back.png?v=181');
+const loadLimb = () => loadImgData('models/kit_limb.png?v=181');
+const loadPos = () => loadImgData('models/kit_pos.png?v=181');
 
 // Dibujos del maillot (sobre el color principal): p = { type, c, ... }. x = lado (+ izquierda), h = altura de pie (m).
 // Devuelve la mezcla 0..1 del color del dibujo, con borde suavizado (E m) para que no salga dentado.
