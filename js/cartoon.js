@@ -7,18 +7,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=116';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=117';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=116';
-import { applyKit } from './kit.js?v=116';
-import { equipped } from './shop.js?v=116';
-import { decodeMvt } from './mvt.js?v=116';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=116';
-import { Ortho, orthoCovers } from './ortho.js?v=116';
-import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=116';
-import { Facades } from './facades.js?v=116';
-import { ToonWeather } from './weather-toon.js?v=116';
+import { RIDER_PARAMS, coastCrank } from './rider-params.js?v=117';
+import { applyKit } from './kit.js?v=117';
+import { equipped } from './shop.js?v=117';
+import { decodeMvt } from './mvt.js?v=117';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=117';
+import { Ortho, orthoCovers } from './ortho.js?v=117';
+import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=117';
+import { Facades } from './facades.js?v=117';
+import { ToonWeather } from './weather-toon.js?v=117';
 // Suelo del campo según la ortofoto (ver soilClass): verde, verde amarillento, rastrojo, arado, descampado, monte, roca
 const SOIL = ['#9cc56b', '#b2c274', '#d6c57c', '#c9a77c', '#d9cba6', '#8fae60', '#c6bfae'].map((h) => new THREE.Color(h));
 
@@ -2862,14 +2862,20 @@ export class SceneCartoon {
     this.bikeHeading += wrap(bt - this.bikeHeading) * k(0.25);
 
     // Ciclista
+    // Inclinación en las curvas, como en la realidad: tan(ángulo) = v·ω / g (ω = giro de la bici por segundo)
+    const v = anim?.speed ?? 0;
+    const w = this._prevBH == null ? 0 : wrap(this.bikeHeading - this._prevBH) / Math.max(dt, 1 / 120);
+    this._prevBH = this.bikeHeading;
+    const leanT = v > 1.5 && Math.abs(w) < 2 ? Math.max(-0.42, Math.min(0.42, Math.atan((v * w) / 9.81))) : 0;
+    this._lean = (this._lean || 0) + (leanT - (this._lean || 0)) * k(0.35);
     const g = this.riderGroup;
     g.position.set(x, y + 0.02, z);
-    g.rotation.set(-Math.atan((pos.grade || 0) / 100), Math.PI - this.bikeHeading, 0, 'YXZ');
+    g.rotation.set(-Math.atan((pos.grade || 0) / 100), Math.PI - this.bikeHeading, this._lean, 'YXZ');
     this.shadow.position.set(x, y + 0.05, z);
     this.shadow.rotation.z = -this.bikeHeading;
     if (anim && this.p) {
       this.wheel = (this.wheel + (anim.speed / this.p.wheelR) * dt) % (2 * Math.PI);
-      this.crank = (this.crank + (anim.cadence / 60) * 2 * Math.PI * dt) % (2 * Math.PI);
+      this.crank = coastCrank(this.crank, anim.cadence, dt);
       this._pose();
     }
     this.marker.position.set(x, y + 4, z);
@@ -3239,3 +3245,4 @@ function despike(h) {
   }
   return out;
 }
+

@@ -1,6 +1,6 @@
 // Ciclista 3D: carga el modelo (carretera o montaña) y anima pedaleo, piernas y ruedas.
 /* global Cesium */
-import { RIDER_PARAMS } from './rider-params.js?v=116';
+import { RIDER_PARAMS, coastCrank } from './rider-params.js?v=117';
 
 const NODES = ['wheel_front', 'wheel_rear'];
 
@@ -78,7 +78,7 @@ export class Rider {
   animate(dt, speed, cadence) {
     if (!this.model || !this.p) return;
     this.wheelAngle = (this.wheelAngle + (speed / this.p.wheelR) * dt) % (2 * Math.PI);
-    this.crankAngle = (this.crankAngle + (cadence / 60) * 2 * Math.PI * dt) % (2 * Math.PI);
+    this.crankAngle = coastCrank(this.crankAngle, cadence, dt);
     this.pose();
   }
 
