@@ -128,7 +128,7 @@ async function main() {
           if (wh.length && wh[0].point.y > y + 2.5) e.pared = Math.max(e.pared || 0, wh[0].point.y - y);
         }
       }
-      if (Q.get('debug')) dbg.push(`${(f4 * step / 4000).toFixed(4)} y=${y.toFixed(2)} y0=${y0.toFixed(2)} fb=${fb.toFixed(2)} surf=${s.surf[i]} fl=${s.flag[i]} ${rd ? rd.cls + '/' + (rd.sub || '') : '-'} | ${hs.map((h) => kindOf(h.object) + ':' + h.point.y.toFixed(2)).join(' ')} | ${Object.keys(e).join(',')} | pas ${s._passesNear?.(x, z, 25).map((k) => k + ':' + (s.relev[k] - s.h0).toFixed(2)).join(' ')} pY=${(s._pathY(x, z, 2) - s.h0).toFixed(2)}`);
+      if (Q.get('debug')) dbg.push(`${(f4 * step / 4000).toFixed(4)} y=${y.toFixed(2)} y0=${y0.toFixed(2)} fb=${fb.toFixed(2)} surf=${s.surf[i]} fl=${s.flag[i]} ${rd ? rd.cls + '/' + (rd.sub || '') : '-'} | ${hs.map((h) => kindOf(h.object) + ':' + h.point.y.toFixed(2)).join(' ')} | ${Object.keys(e).join(',')} | pas ${s._passesNear?.(x, z, 25).map((k) => k + ':' + (s.relev[k] - s.h0).toFixed(2)).join(' ')} pY=${(s._pathY(x, z, 2) - s.h0).toFixed(2)} snap=${Math.hypot(...s._snap(fi)).toFixed(1)} xz=${x.toFixed(1)},${z.toFixed(1)}`);
       samples.push({ f4, y, y0 });
       const k = samples.length - 1;
       // rampas y escalones respecto al perfil del GPX
