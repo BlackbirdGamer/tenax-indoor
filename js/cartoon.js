@@ -740,7 +740,9 @@ export class SceneCartoon {
       // calle: en los caminos en zigzag y las curvas de herradura la otra rama de la misma calle queda a 3-6 m y el
       // ciclista saltaba de una rama a otra (10 m de lado en 2,5 m, con 1 m de escalón).
       const pa = projPolyS(ra.pts, ax, az), pb = projPolyS(ra.pts, bx, bz), ch = Math.hypot(bx - ax, bz - az);
-      if (Math.abs(pb[3] - pa[3]) > 1.5 * ch + 3) return out(mx, mz);
+      // y si a lo largo de la calle apenas avanza (los dos puntos caen en su extremo), tampoco: el ciclista se
+      // quedaba parado en la punta de la calle y luego saltaba al punto siguiente
+      if (Math.abs(pb[3] - pa[3]) > 1.5 * ch + 3 || Math.abs(pb[3] - pa[3]) < 0.5 * ch) return out(mx, mz);
       const [qmx, qmz] = polyAt(ra.pts, pa[3] + (pb[3] - pa[3]) * t);
       const cx = qmx - (pa[1] + (pb[1] - pa[1]) * t), cz = qmz - (pa[2] + (pb[2] - pa[2]) * t);
       return Math.hypot(cx, cz) < 6 ? out(mx + cx, mz + cz) : out(mx, mz);
@@ -1817,6 +1819,7 @@ export class SceneCartoon {
       // el GPS que va por ella no se lleva a la calle de al lado
       const tracks = (data.areas || []).filter((a) => a.cls === 'track');
       const onTrack = (x, z) => tracks.some((a) => x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && inPoly(a.rings, x, z));
+      const moved = new Set();
       for (let i = 0; i < route.n; i++) {
         if (this.surf[i] || !mr.has(i)) continue;
         if (onTrack(this.rx[i], this.rz[i])) { this.surf[i] = 1; (this._onTrack ||= new Set()).add(i); continue; }
@@ -1829,8 +1832,28 @@ export class SceneCartoon {
         this.surf[i] = (rd.cls === 'track' || rd.cls === 'path') && rd.surface !== 'paved' && !['cycleway', 'footway', 'pedestrian', 'steps'].includes(rd.sub) ? 2 : 1;
         this.snapX[i] = best[1] - this.rx[i]; this.snapZ[i] = best[2] - this.rz[i];
         mr.set(i, rd);
+        moved.add(i);
         if (best[0] > 10) this._snapBig = true;
         if (best[0] > 10) this._note(i, 0, 0, 'fix', 'GPS desviado de la calle (garganta o calle estrecha): el ciclista va por la calle');
+      }
+      // Regla de no quedarse parado (cualquier ruta): si al llevar puntos a una calle dos seguidos acaban casi en el
+      // mismo sitio (menos de un 30 % de lo que los separa el GPS), la calle se acaba o se aparta de la ruta y
+      // los puntos se amontonan en su extremo: el ciclista se quedaba quieto 10 m mientras el perfil seguía y
+      // aparecía un escalón. El punto llevado más lejos vuelve a su sitio del GPS.
+      const P = (k) => [this.rx[k] + this.snapX[k], this.rz[k] + this.snapZ[k]];
+      for (let pass = 0, changed = true; changed && pass < 4; pass++) {
+        changed = false;
+        for (const i of [...moved].sort((a, b) => a - b)) {
+          for (const k of [i - 1, i + 1]) {
+            if (k < 0 || k >= route.n || !moved.has(i)) continue;
+            const raw = Math.hypot(this.rx[k] - this.rx[i], this.rz[k] - this.rz[i]);
+            if (raw < 5) continue;
+            const [ax, az] = P(i), [bx, bz] = P(k);
+            if (Math.hypot(bx - ax, bz - az) >= 0.3 * raw) continue;
+            const j = moved.has(k) && Math.hypot(this.snapX[k], this.snapZ[k]) > Math.hypot(this.snapX[i], this.snapZ[i]) ? k : i;
+            this.surf[j] = 0; this.snapX[j] = this.snapZ[j] = 0; mr.set(j, null); moved.delete(j); changed = true;
+          }
+        }
       }
     }
     // Regla de rotondas: el GPS suele cortar por el centro de la isleta. Si un tramo corto sin calle (≤ 90 m)
@@ -2241,7 +2264,9 @@ export class SceneCartoon {
           if (Math.hypot(x - p[0] - ex * t, z - p[1] - ez * t) < wv.w / 2 + 1.5) { wet = true; break; }
         }
         if (!wet) for (const a of areas) if (a.cls === 'water' && x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && inPoly(a.rings, x, z)) { wet = true; break; }
-        if (wet) pos[v * 3 + 1] = Math.min(pos[v * 3 + 1], this.waterAt(x, z) - h0 - 0.3);
+        // salvo bajo la franja del ciclista: un camino junto a un arroyo o que lo vadea sigue a su altura (antes el
+        // vértice bajaba al fondo del cauce y el camino quedaba colgado 2-3 m sobre un hoyo)
+        if (wet && !this._pathCells()?.has(gi * 8388608 + gj)) pos[v * 3 + 1] = Math.min(pos[v * 3 + 1], this.waterAt(x, z) - h0 - 0.3);
       }
       let cl = GROUND.base;
       for (const a of areas) {
