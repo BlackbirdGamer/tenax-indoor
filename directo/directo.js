@@ -224,7 +224,7 @@ function loop(now) {
   if (!cur || $('watch').hidden) return;
   if (!routeSet) setRouteLine();
   if (!last) return;
-  const dt = Math.min(0.25, (now - (loop.t || now)) / 1000); loop.t = now;
+  const gap = (now - (loop.t || 0)) / 1000, dt = Math.min(0.25, gap); loop.t = now;
   // Entre mensajes se avanza con la velocidad; se corrige suave hacia el dato real
   const target = last.d + (last.pause ? 0 : last.v * Math.min(3, (now - lastAt) / 1000));
   shown += (last.pause ? 0 : last.v * dt);
@@ -236,7 +236,7 @@ function loop(now) {
   const ahead = at(shown + 60), back = at(Math.max(0, shown - 20));
   if (ahead && back && !p.hidden) {
     let h = heading(back, ahead), dh = ((h - bearing + 540) % 360) - 180;
-    bearing = (bearing + dh * Math.min(1, dt * 1.2) + 360) % 360;
+    bearing = (bearing + dh * (gap > 1 ? 1 : Math.min(1, dt * 1.2)) + 360) % 360; // tras una pausa larga (pestaña oculta), sin arrastre
     const padding = viewPad();
     if (cam === 'follow') map.jumpTo({ center: [p.lon, p.lat], bearing, pitch: 62, zoom: 16.2, padding });
     else if (cam === 'side') map.jumpTo({ center: [p.lon, p.lat], bearing: (bearing + 90) % 360, pitch: 70, zoom: 16.6, padding });
