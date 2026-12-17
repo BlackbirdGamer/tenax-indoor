@@ -2437,6 +2437,26 @@ export class SceneCartoon {
           }
         }
       }
+      // Regla de cruces (cualquier ruta): donde una calle lateral se mete en la calzada de la ruta, va exactamente a
+      // la altura de la ruta (no por encima: el ciclista daba un saltito), y en los 12 m siguientes se acerca poco a
+      // poco a su propia altura. Con el relieve de 5 m las calles laterales siguen taludes y cunetas que el de 30 m
+      // no veía, y en el cruce quedaban medio metro por encima o por debajo de la ruta.
+      if (m === roads && !fixedY && rows.length > 1) {
+        const n = rows.length, tgt = rows.map((r) => r.map((p) => { const py = this._pathY(p[0], p[2], 2.6); return isNaN(py) ? NaN : py - h0 + dy; })); // como la calle por la que va la ruta
+        const dist = rows.map((r, k) => r.map((p, j) => (isNaN(tgt[k][j]) ? Infinity : 0)));
+        const ds = (k) => Math.hypot(rows[k][0][0] - rows[k - 1][0][0], rows[k][0][2] - rows[k - 1][0][2]);
+        const ref = rows.map((r, k) => r.map((p, j) => tgt[k][j]));
+        for (let j = 0; j <= S; j++) {
+          for (let k = 1; k < n; k++) if (dist[k - 1][j] + ds(k) < dist[k][j]) { dist[k][j] = dist[k - 1][j] + ds(k); ref[k][j] = ref[k - 1][j]; }
+          for (let k = n - 2; k >= 0; k--) if (dist[k + 1][j] + ds(k + 1) < dist[k][j]) { dist[k][j] = dist[k + 1][j] + ds(k + 1); ref[k][j] = ref[k + 1][j]; }
+          for (let k = 0; k < n; k++) {
+            const d = dist[k][j];
+            if (!(d < 12)) continue;
+            const f = d === 0 ? 1 : 0.5 + 0.5 * Math.cos((Math.PI * d) / 12); // 1 en el cruce, 0 a 12 m
+            rows[k][j][1] = ref[k][j] * f + rows[k][j][1] * (1 - f);
+          }
+        }
+      }
       for (const r of rows) { R.push(r[0]); L.push(r[S]); }
       // Regla del terraplén (cualquier ruta): donde el borde de una calzada o camino queda más de 50 cm por encima
       // del relieve (calle a media ladera, curvas de herradura, terraplenes que el relieve de 30 m no ve), baja un
@@ -2497,7 +2517,9 @@ export class SceneCartoon {
         {
           let blen = 0; for (let k = 0; k + 3 < rd.pts.length; k += 2) blen += Math.hypot(rd.pts[k + 2] - rd.pts[k], rd.pts[k + 3] - rd.pts[k + 1]);
           const lim = 0.1 * blen;
-          if (Math.abs(yb - ya) > lim) {
+          // si la ruta entra y sale por el puente, manda su perfil (con el relieve de 5 m hay puentecillos en
+          // bajadas de más del 10 % y el tablero salía plano)
+          if (Math.abs(yb - ya) > lim && !(ea && eb)) {
             if (ea && !eb) yb = ya + Math.sign(yb - ya) * lim;
             else if (eb && !ea) ya = yb + Math.sign(ya - yb) * lim;
             else if (ya > yb) ya = yb + lim; else yb = ya + lim;
@@ -2546,7 +2568,14 @@ export class SceneCartoon {
       if (this.spans.slice(0, si).some((o) => Math.hypot((o.ax + o.bx) / 2 - mx, (o.az + o.bz) / 2 - mz) < 25)) continue; // segunda pasada
       const pts = [];
       for (let i = Math.max(0, sp.i0 - 1); i <= Math.min(this.route.n - 1, sp.i1 + 1); i++) pts.push(this.rx[i], this.rz[i]);
-      const fixedY = (k, n, x, z) => { const q = this.nearestRoute(x, z, 8); return q && !isNaN(this.relev[q.i]) ? this.relev[q.i] : sp.ya + (sp.yb - sp.ya) * (k / Math.max(1, n)); };
+      // el tablero sigue el perfil interpolado de la ruta en ese punto (como la calzada), no la altura del punto del
+      // GPS más cercano, que va a saltos de 10 m: en bajadas fuertes el tablero salía a escalones y plano a trozos
+      const fixedY = (k, n, x, z) => {
+        const py = this._pathY(x, z, 8);
+        if (!isNaN(py)) return py;
+        const q = this.nearestRoute(x, z, 8);
+        return q && !isNaN(this.relev[q.i]) ? this.relev[q.i] : sp.ya + (sp.yb - sp.ya) * (k / Math.max(1, n));
+      };
       // si la ruta vuelve a cruzarlo (ida y vuelta), el tablero se ensancha para que las dos pasadas vayan por encima
       let off = 0;
       for (const o of this.spans.slice(si + 1)) {
