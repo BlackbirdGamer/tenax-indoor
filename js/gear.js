@@ -64,6 +64,11 @@ function drawShell(c, col, drawWord) {
     g.lineCap = 'round'; g.lineWidth = w * W;
     g.beginPath(); g.moveTo(u0 * W, v0 * H); g.lineTo(u1 * W, v1 * H); g.stroke();
   };
+  if (col.shape === 'aero') { // casco de contrarreloj: carcasa lisa con tres tomas delante
+    for (const d of [-1, 0, 1]) slot(0.25 + d * 0.05, 0.5, 0.25 + d * 0.06, 0.36, 0.016);
+    g.globalCompositeOperation = 'source-over';
+    return;
+  }
   for (const d of [-2, -1, 0, 1, 2]) { // delante: abanico hacia la coronilla
     const u = 0.25 + d * 0.045;
     slot(u + d * 0.012, 0.52 - Math.abs(d) * 0.04, 0.25 + d * 0.03, 0.12 + Math.abs(d) * 0.03, 0.022);
@@ -117,6 +122,24 @@ export function buildGear(root) {
   helmet.add(ellipsoid(1, shellMat));
   const liner = ellipsoid(0.93, new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.9, side: THREE.DoubleSide }));
   helmet.add(liner);
+  // cola de contrarreloj (solo cascos aero): alarga la carcasa hacia la espalda
+  const tailMat = new THREE.MeshStandardMaterial({ roughness: 0.28, metalness: 0.05 });
+  // gota: la mitad delantera queda dentro de la carcasa; la trasera se alarga y se afina hacia la espalda
+  const tg = new THREE.SphereGeometry(1, 48, 24);
+  const tp = tg.attributes.position;
+  for (let i = 0; i < tp.count; i++) {
+    const z = tp.getZ(i);
+    if (z >= 0) continue;
+    const t = -z; // 0..1 hacia atrás
+    const k = 1 - 0.72 * t * t;
+    tp.setXYZ(i, tp.getX(i) * k, tp.getY(i) * (1 - 0.6 * t * t) + 0.12 * t * t, z * 1.65);
+  }
+  tg.computeVertexNormals();
+  const tail = new THREE.Mesh(tg, tailMat);
+  tail.scale.set(HR.x * 0.95, HR.y * 0.93, HR.z * 0.93);
+  tail.position.set(0, -0.004, -0.018);
+  tail.visible = false;
+  helmet.add(tail);
   grp.add(helmet);
   // correas: delante y detrás de la oreja, se juntan bajo ella y van a la barbilla
   const strapMat = new THREE.MeshStandardMaterial({ color: 0x1a1b1e, roughness: 0.8 });
@@ -150,16 +173,18 @@ export function buildGear(root) {
     grp.add(tube([[s * ex, EYE.y + 0.012, ez], [s * 0.096, EYE.y + 0.004, ez - 0.04], [s * 0.093, EYE.y - 0.006, -0.15], [s * 0.086, EYE.y - 0.02, -0.18]], 0.0024, frameMat));
   }
   grp.traverse((o) => { o.frustumCulled = false; });
-  return (root.userData.gear = { sc, stex, mc, mtex, lensMat, frameMat, key: '' });
+  return (root.userData.gear = { sc, stex, mc, mtex, lensMat, frameMat, tail, tailMat, key: '' });
 }
 
-// colores: { shell, vent, word, lens, frame }; drawWord(g, cx, cy, w, h, color) dibuja la marca del casco
+// colores: { shell, vent, word, lens, frame, shape ('aero' = contrarreloj) }; drawWord(g, cx, cy, w, h, color) dibuja la marca del casco
 export function paintGear(gear, col, drawWord) {
   const key = JSON.stringify(col);
   if (!gear || gear.key === key) return;
   gear.key = key;
   drawShell(gear.sc, col, drawWord);
   gear.stex.needsUpdate = true;
+  gear.tail.visible = col.shape === 'aero';
+  gear.tailMat.color.set(col.shell);
   // lente espejo: el color elegido, más claro arriba y más oscuro abajo
   const g = gear.mc.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128);
   gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.18, col.lens); gr.addColorStop(1, '#3a3a3a');

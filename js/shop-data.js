@@ -5,7 +5,9 @@
 //   guantes:    g guante, ga ribete      calcetines: k calcetín, kb franja
 //   casco:      shell carcasa, vent rejillas      gafas: lens lente, frame montura
 //   zapatillas: up empeine, sole suela
-//   bici:       frame cuadro, c1 bandas, c2 detalles, wh piezas claras, tape cinta, saddle sillín
+//   bici:       frame cuadro, c1 bandas, c2 detalles, wh piezas claras, tape cinta, saddle sillín, rim llantas
+//   maillot p:  dibujo opcional { type: bandas|degradado|diagonal|lunares|pecho, c: color, ... } (kit.js)
+//   casco shape: 'aero' = contrarreloj (cola larga, pocas rejillas)
 
 export const SLOTS = [
   { id: 'maillot', name: 'Maillots' },
@@ -51,7 +53,10 @@ const RAW = [
 
   ['nimbo-aire', 'nimbo', 'casco', 'Casco Nimbo Aire', 'comun', 300, { shell: '#2b2f36', vent: '#c6f432' }],
   ['nimbo-cumulo', 'nimbo', 'casco', 'Casco Nimbo Cúmulo', 'rara', 800, { shell: '#f7f7f4', vent: '#8a9099' }],
-  ['nimbo-crono', 'nimbo', 'casco', 'Casco Nimbo Crono', 'epica', 1800, { shell: '#c6f432', vent: '#2b2f36' }],
+  ['nimbo-crono', 'nimbo', 'casco', 'Casco Nimbo Crono', 'epica', 1800, { shell: '#c6f432', vent: '#2b2f36', shape: 'aero' }],
+  ['nimbo-crono-noche', 'nimbo', 'casco', 'Casco Nimbo Crono Noche', 'epica', 2000, { shell: '#16181c', vent: '#c6f432', shape: 'aero' }],
+  ['ferrovento-elmo', 'ferrovento', 'casco', 'Casco Ferrovento Elmo', 'rara', 700, { shell: '#12355b', vent: '#d4a64a' }],
+  ['windkant-helm', 'windkant', 'casco', 'Casco Windkant Helm', 'rara', 750, { shell: '#f4f6f8', vent: '#00d2c4' }],
 
   ['lucerna-noche', 'lucerna', 'gafas', 'Gafas Lucerna Noche', 'comun', 250, { lens: '#1c1c22', frame: '#111111' }],
   ['lucerna-prisma', 'lucerna', 'gafas', 'Gafas Lucerna Prisma', 'rara', 600, { lens: '#ff5a5f', frame: '#2d1e6b' }],
@@ -61,10 +66,10 @@ const RAW = [
   ['passeri-rosso', 'passeri', 'zapatillas', 'Zapatillas Passeri Rosso', 'rara', 700, { up: '#9e1b22', sole: '#16161a' }],
   ['passeri-bianco', 'passeri', 'zapatillas', 'Zapatillas Passeri Bianco Oro', 'epica', 1600, { up: '#f7f4ec', sole: '#c9a24a' }],
 
-  ['ferrovento-classica', 'ferrovento', 'bici_carretera', 'Ferrovento Classica', 'epica', 2500, { frame: '#12355b', c1: '#d4a64a', c2: '#b3262e', wh: '#f2ead8', tape: '#f2ead8', saddle: '#12355b', logo: '#d4a64a' }],
-  ['ferrovento-corona', 'ferrovento', 'bici_carretera', 'Ferrovento Corona', 'legendaria', 6000, { frame: '#f2ead8', c1: '#12355b', c2: '#d4a64a', wh: '#d4a64a', tape: '#12355b', saddle: '#12355b', logo: '#12355b' }],
+  ['ferrovento-classica', 'ferrovento', 'bici_carretera', 'Ferrovento Classica', 'epica', 2500, { frame: '#12355b', c1: '#d4a64a', c2: '#b3262e', wh: '#f2ead8', tape: '#f2ead8', saddle: '#12355b', rim: '#b9bcc2', logo: '#d4a64a' }],
+  ['ferrovento-corona', 'ferrovento', 'bici_carretera', 'Ferrovento Corona', 'legendaria', 6000, { frame: '#f2ead8', c1: '#12355b', c2: '#d4a64a', wh: '#d4a64a', tape: '#12355b', saddle: '#12355b', rim: '#c9a24a', logo: '#12355b' }],
   ['windkant-strom', 'windkant', 'bici_carretera', 'Windkant Strom', 'epica', 2800, { frame: '#f4f6f8', c1: '#111418', c2: '#00d2c4', wh: '#111418', tape: '#111418', saddle: '#111418', logo: '#111418' }],
-  ['windkant-klinge', 'windkant', 'bici_carretera', 'Windkant Klinge', 'legendaria', 5500, { frame: '#111418', c1: '#00d2c4', c2: '#00d2c4', wh: '#2a2f36', tape: '#111418', logo: '#00d2c4' }],
+  ['windkant-klinge', 'windkant', 'bici_carretera', 'Windkant Klinge', 'legendaria', 5500, { frame: '#111418', c1: '#00d2c4', c2: '#00d2c4', wh: '#2a2f36', tape: '#111418', rim: '#0b0d10', logo: '#00d2c4' }],
 
   ['montaraz-senda', 'montaraz', 'bici_montana', 'Montaraz Senda', 'rara', 1800, { frame: '#8a6b4a', c1: '#f4efe2', c2: '#e0a526', logo: '#f4efe2' }],
   ['montaraz-jabali', 'montaraz', 'bici_montana', 'Montaraz Jabalí', 'epica', 2600, { frame: '#e0a526', c1: '#23442e', c2: '#23442e', wh: '#f4efe2', logo: '#23442e' }],
@@ -95,6 +100,23 @@ for (const [brand, bn, jerseys, [cn, cc]] of PLAIN) {
   for (const [n, c, logo] of jerseys) RAW.push([`${brand}-liso-${n.toLowerCase()}`, brand, 'maillot', `Maillot ${bn} ${n} liso`, 'comun', 300, liso(c, logo)]);
   RAW.push([`${brand}-culote-liso`, brand, 'culote', `Culote ${bn} ${cn} liso`, 'comun', 200, { b: cc, h: cc }]);
 }
+
+// Maillots con dibujo: base de un color y un segundo color en bandas, degradado, banda diagonal o lunares
+const dib = (c, logo, p) => ({ ...liso(c, logo), p });
+RAW.push(
+  ['tenax-diagonal', 'tenax', 'maillot', 'Maillot TENAX Diagonal', 'rara', 700, dib('#4b5320', '#f1f0ea', { type: 'diagonal', c: '#ff6a13' })],
+  ['velanima-ocaso', 'velanima', 'maillot', 'Maillot Velánima Ocaso', 'epica', 1600, dib('#6d1a2a', '#b8924a', { type: 'degradado', c: '#140a0d' })],
+  ['solano-rayas', 'solano', 'maillot', 'Maillot Solano Rayas', 'rara', 750, dib('#e9d8b8', '#c4572e', { type: 'bandas', c: '#c4572e', w: 0.05 })],
+  ['gelida-escarcha', 'gelida', 'maillot', 'Maillot Gélida Escarcha', 'rara', 800, dib('#1f2a33', '#ffffff', { type: 'degradado', c: '#8fd3f4' })],
+  ['nimbo-relampago', 'nimbo', 'maillot', 'Maillot Nimbo Relámpago', 'rara', 750, dib('#2b2f36', '#c6f432', { type: 'diagonal', c: '#c6f432', w: 0.035 })],
+  ['lucerna-aurora', 'lucerna', 'maillot', 'Maillot Lucerna Aurora', 'rara', 800, dib('#2d1e6b', '#ffd23f', { type: 'degradado', c: '#ff5a5f' })],
+  ['passeri-fascia', 'passeri', 'maillot', 'Maillot Passeri Fascia', 'rara', 750, dib('#16161a', '#c9a24a', { type: 'pecho', c: '#c9a24a', h: 1.38 })],
+  ['ferrovento-tricolore', 'ferrovento', 'maillot', 'Maillot Ferrovento Fascia', 'epica', 1400, dib('#f2ead8', '#12355b', { type: 'pecho', c: '#12355b', h: 1.36 })],
+  ['windkant-schnitt', 'windkant', 'maillot', 'Maillot Windkant Schnitt', 'rara', 800, dib('#f4f6f8', '#111418', { type: 'diagonal', c: '#00d2c4', w: 0.06 })],
+  ['montaraz-cumbres', 'montaraz', 'maillot', 'Maillot Montaraz Cumbres', 'rara', 700, dib('#23442e', '#e0a526', { type: 'bandas', c: '#2f5a3c', w: 0.07 })],
+  ['ruedaloca-lunares', 'ruedaloca', 'maillot', 'Maillot Ruedaloca Lunares', 'rara', 650, dib('#ffffff', '#ff4f8b', { type: 'lunares', c: '#ff4f8b' })],
+  ['ruedaloca-chicle', 'ruedaloca', 'maillot', 'Maillot Ruedaloca Chicle', 'comun', 400, dib('#ffd23f', '#2a2140', { type: 'lunares', c: '#2a2140', g: 0.06, r: 0.016 })],
+);
 
 export const ITEMS = RAW.map(([id, brand, slot, name, rarity, price, colors]) => ({ id, brand, slot, name, rarity, price, colors }));
 export const ITEM = Object.fromEntries(ITEMS.map((i) => [i.id, i]));

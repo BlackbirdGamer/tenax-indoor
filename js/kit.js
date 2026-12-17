@@ -5,9 +5,9 @@
 // espalda del maillot (máscara models/kit_back.png: posición en la espalda de cada píxel) y en calcomanías planas
 // pegadas al tubo diagonal y a las llantas.
 import * as THREE from 'three';
-import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=117';
-import { buildGear, paintGear } from './gear.js?v=117';
-import { BRANDS } from './shop-brands.js?v=117';
+import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=118';
+import { buildGear, paintGear } from './gear.js?v=118';
+import { BRANDS } from './shop-brands.js?v=118';
 
 const BRAND = Object.fromEntries(BRANDS.map((b) => [b.id, b]));
 // rótulos TENAX en 3D del modelo, y casco y gafas de Blender (se cambian por los de gear.js, hechos a la medida de la cabeza)
@@ -17,13 +17,13 @@ const HIDE = new Set(['kit_jersey_white', 'bike_white', 'kit_helmet', 'kit_helme
 // Regiones de la máscara (canal rojo / 16) → [hueco, clave de color]
 const REGIONS = [null, ['maillot', 'm'], ['maillot', 's'], ['maillot', 'w'], ['maillot', 'a'], ['maillot', 't'],
   ['culote', 'b'], ['culote', 'h'], ['guantes', 'g'], ['guantes', 'ga'], ['calcetines', 'k'], ['calcetines', 'kb'],
-  ['zapatillas', 'up'], ['calcetines', 'k']]; // 12: pie dentro de la zapatilla, 13: tobillo (calcetín)
+  ['zapatillas', 'up'], ['calcetines', 'k']]; // 12: pie dentro de la zapatilla, 13: tobillo (calcetín); 14: piel (ver paintSkin)
 
 // Materiales del modelo → [hueco, clave de color]
 const MATS = {
   kit_shoes: ['zapatillas', 'up'], kit_sole: ['zapatillas', 'sole'],
   bike_frame: ['bici', 'frame'], bike_olive: ['bici', 'c1'], bike_orange: ['bici', 'c2'],
-  bike_tape: ['bici', 'tape'], bike_saddle: ['bici', 'saddle'],
+  bike_tape: ['bici', 'tape'], bike_saddle: ['bici', 'saddle'], bike_rim: ['bici', 'rim'],
 };
 
 const imgData = {};
@@ -42,8 +42,35 @@ function loadImgData(url) {
   }
   return imgData[url];
 }
-const loadMask = () => loadImgData('models/kit_mask.png?v=5');
+const loadMask = () => loadImgData('models/kit_mask.png?v=6');
 const loadBack = () => loadImgData('models/kit_back.png?v=2');
+const loadPos = () => loadImgData('models/kit_pos.png?v=2');
+
+// Dibujos del maillot (sobre el color principal): p = { type, c, ... }. x = lado (+ izquierda), h = altura de pie (m).
+// Devuelve la mezcla 0..1 del color del dibujo, con borde suavizado (E m) para que no salga dentado.
+const E = 0.004;
+const edge = (d) => Math.max(0, Math.min(1, 0.5 - d / E)); // d < 0 dentro, > 0 fuera
+function patternMix(p, x, h, front) {
+  switch (p.type) {
+    case 'bandas': { // rayas horizontales
+      const w = p.w || 0.06, f = (((h - 1.0) / w) % 2 + 2) % 2; // 0..2: de 1 a 2 es raya
+      return edge(f >= 1 ? -Math.min(f - 1, 2 - f) * w : Math.min(1 - f, f) * w);
+    }
+    case 'degradado': return Math.max(0, Math.min(1, (1.5 - h) / 0.45));
+    case 'diagonal': { // banda del hombro derecho a la cadera izquierda (y al revés detrás)
+      const xx = front ? x : -x;
+      return edge(Math.abs(h - (1.25 - xx * 1.35)) * 0.6 - (p.w || 0.045) * 0.6);
+    }
+    case 'lunares': {
+      const g = p.g || 0.045, r = p.r || 0.012;
+      const row = Math.round(h / g), ox = row % 2 ? g / 2 : 0;
+      const dx = x - (Math.round((x - ox) / g) * g + ox), dy = h - row * g;
+      return edge(Math.hypot(dx, dy) - r);
+    }
+    case 'pecho': return edge((p.h || 1.36) - h); // banda ancha arriba (pecho, hombros y espalda)
+    default: return 0;
+  }
+}
 
 const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
@@ -102,7 +129,7 @@ export async function applyKit(root, equip, bikeKind) {
   try {
     const hel = ITEM[equip?.casco], cas = look.casco || DEFAULT_COLORS.casco, gaf = look.gafas || DEFAULT_COLORS.gafas;
     const brand = hel?.brand || 'tenax';
-    paintGear(buildGear(root), { shell: cas.shell, vent: cas.vent, word: contrast(cas.shell), brand, lens: gaf.lens, frame: gaf.frame },
+    paintGear(buildGear(root), { shell: cas.shell, vent: cas.vent, word: contrast(cas.shell), brand, lens: gaf.lens, frame: gaf.frame, shape: cas.shape || '' },
       (g, cx, cy, w, h, color) => drawWord(g, brand, cx, cy, w, h, color));
   } catch (e) { console.warn('Casco y gafas', e); }
   try { bikeDecals(root, logos, look); } catch (e) { console.warn('Rótulos de la bici', e); }
@@ -216,9 +243,10 @@ function symbolImg(brand) {
 async function paintSkin(mat, look) {
   if (!mat.userData.map0) mat.userData.map0 = mat.map;
   const map0 = mat.userData.map0;
-  const key = JSON.stringify([REGIONS.map((r) => r && look[r[0]]?.[r[1]]), look.jerseyBrand, look.jerseyLogo]);
+  const pat = look.maillot?.p || null;
+  const key = JSON.stringify([REGIONS.map((r) => r && look[r[0]]?.[r[1]]), look.jerseyBrand, look.jerseyLogo, pat]);
   if (mat.userData.key === key) return;
-  const [mask, back] = await Promise.all([loadMask(), loadBack()]);
+  const [mask, back, pos] = await Promise.all([loadMask(), loadBack(), pat ? loadPos() : null]);
   const img = map0.image;
   const W = mask.width, H = mask.height;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -226,13 +254,31 @@ async function paintSkin(mat, look) {
   g.drawImage(img, 0, 0, W, H);
   const d = g.getImageData(0, 0, W, H);
   const px = d.data, mk = mask.data, bk = back.data;
-  const cols = REGIONS.map((r) => (r && look[r[0]]?.[r[1]] ? hexRgb(look[r[0]][r[1]]) : null));
+  // sin producto elegido se pinta con los colores de serie: así la equipación TENAX también lleva el escote y los bordes limpios
+  const cols = REGIONS.map((r) => { const h = r && (look[r[0]]?.[r[1]] || DEFAULT_COLORS[r[0]]?.[r[1]]); return h ? hexRgb(h) : null; });
   cols[12] ||= hexRgb('#e9e9e4'); cols[13] ||= hexRgb('#f5f5f3'); // colores de serie
+  cols[14] = hexRgb('#d89a7a'); // 14: piel del cuello por encima del escote (el pintado original iba a escalones)
   for (let i = 0; i < px.length; i += 4) {
     const col = cols[(mk[i] + 8) >> 4];
     if (!col) continue;
     const s = mk[i + 1] / 127.5; // sombreado (pliegues y volumen) guardado en el canal verde
     px[i] = Math.min(255, col[0] * s); px[i + 1] = Math.min(255, col[1] * s); px[i + 2] = Math.min(255, col[2] * s);
+  }
+  if (pat && pos) { // dibujo del maillot sobre el tronco (cuerpo, costados, canesú y franja; no en las mangas)
+    const pc = hexRgb(pat.c), ps = pos.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const r = (mk[i] + 8) >> 4;
+      if (r < 1 || r > 4) continue;
+      if (ps[i + 2] <= 1 || ps[i + 2] >= 255) continue; // fuera del tronco (mangas): sin dibujo // ver tools/shop/mask.py: h en 15 bits (R, G), bit alto de R = delante, x en B
+      const h = 0.6 + (((ps[i] & 127) << 8) | ps[i + 1]) / 32767 * 1.4, x = ((ps[i + 2] - 1) / 254) * 0.64 - 0.32;
+      const front = ps[i] > 127;
+      // detrás, el nombre de la marca va sobre el color de base (si no, rayas o lunares lo harían ilegible)
+      if (!front && (pat.type === 'bandas' || pat.type === 'lunares') && Math.abs(x) < 0.11 && h > 1.282 && h < 1.342) continue;
+      const a = patternMix(pat, x, h, front);
+      if (!a) continue;
+      const s = mk[i + 1] / 127.5;
+      for (let k = 0; k < 3; k++) px[i + k] = px[i + k] * (1 - a) + Math.min(255, pc[k] * s) * a;
+    }
   }
   // nombre de la marca en la espalda: se dibuja en un plano (x, altura) y cada píxel de la espalda lo toma de ahí
   const TW = 520, TH = 360;
