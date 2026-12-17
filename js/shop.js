@@ -1,9 +1,9 @@
 // Tienda: puntos TENAX, compras y lo equipado (todo en este dispositivo), y su pantalla con vista previa 3D.
-import { history } from './store.js?v=171';
-import { achvPoints } from './achievements.js?v=171';
-import { BRANDS } from './shop-brands.js?v=171';
-import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS, GROUPS, BRAND_INFO, PATTERN_NAME } from './shop-data.js?v=171';
-import { itemIcon } from './shop-icons.js?v=171';
+import { history } from './store.js?v=172';
+import { achvPoints } from './achievements.js?v=172';
+import { BRANDS } from './shop-brands.js?v=172';
+import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS, GROUPS, BRAND_INFO, PATTERN_NAME } from './shop-data.js?v=172';
+import { itemIcon } from './shop-icons.js?v=172';
 
 const KEY = 'rodillo3d.shop';
 export const WELCOME_POINTS = 300;
@@ -45,7 +45,7 @@ export function equipped() {
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n).toLocaleString('es-ES');
 const SLOT_NAME = Object.fromEntries(SLOTS.map((s) => [s.id, s.name]));
-const ONE = { maillot: 'Maillot', culote: 'Culote', casco: 'Casco', gafas: 'Gafas', zapatillas: 'Zapatillas', guantes: 'Guantes', calcetines: 'Calcetines', bici_carretera: 'Bici de carretera', bici_montana: 'Bici de montaña', ruedas: 'Ruedas', bidon: 'Bidón' };
+const ONE = { maillot: 'Maillot', culote: 'Culote', casco: 'Casco', gafas: 'Gafas', zapatillas: 'Zapatillas', guantes: 'Guantes', calcetines: 'Calcetines', bici_carretera: 'Bici de carretera', bici_montana: 'Bici de montaña', ruedas: 'Ruedas', bidon: 'Bidón', calle_arriba: 'Ropa de calle', calle_abajo: 'Pantalón de calle' };
 const RANK = { comun: 0, rara: 1, epica: 2, legendaria: 3 };
 const ORDER = Object.fromEntries(ITEMS.map((it, i) => [it.id, i]));
 let group = 'ropa';
@@ -56,6 +56,8 @@ let sel = null; // producto elegido (se prueba sin comprar)
 let confirmId = null;
 let preview = null;
 
+// las prendas conmemorativas (colors.ev) solo salen en su apartado
+const inGroup = (it, g) => !!it.colors?.ev === !!g?.ev;
 const groupOf = (sl) => GROUPS.find((g) => g.slots.includes(sl)) || GROUPS[0];
 
 export function initShop() {
@@ -130,6 +132,7 @@ function sorter(a, b) {
 function describe(it) {
   const c = it.colors || {};
   const bits = [BRAND_INFO[it.brand] || ''];
+  if (c.ev) bits.push('Edición conmemorativa de los 101 km de La Legión, en Ronda: 101 km en 24 horas, con la bandera de España.');
   if (c.p) bits.push(`Dibujo de ${PATTERN_NAME[c.p.type] || c.p.type}.`);
   else if (it.slot === 'maillot' && c.m && c.m === c.s && c.m === c.w) bits.push('Liso, de un solo color.');
   const SHP = { aero: 'Casco de contrarreloj: carcasa lisa y cola larga.', aerocarretera: 'Casco aero de carretera: pocas rejillas y cola corta.',
@@ -137,6 +140,7 @@ function describe(it) {
   if (SHP[c.shape]) bits.push(SHP[c.shape]);
   if (it.slot === 'casco' && c.size && c.size !== 1) bits.push(c.size > 1 ? 'Talla grande.' : 'Talla compacta.');
   if (it.slot === 'ruedas') bits.push(c.disc ? `Rueda delantera de ${Math.round(c.depth * 1000)} mm y trasera de disco.` : `Llanta de carbono de ${Math.round((c.depth || 0.03) * 1000)} mm de perfil${it.price ? '' : ' (las de serie)'}. Llevan el nombre de la marca.`);
+  if (it.slot === 'calle_arriba' || it.slot === 'calle_abajo') bits.push('Ropa de calle para la pantalla de Inicio: pulsa «De calle» bajo el ciclista. En ruta siempre vas con maillot y culote.');
   if (it.slot === 'bidon') bits.push('Bidón de la bici con el escudo y el nombre de la marca a cada lado.');
   if (it.slot.startsWith('bici')) {
     const t = c.tubo || { w: 0.85, d: 0.85, mat: 'alu' };
@@ -178,14 +182,14 @@ export function renderShop() {
   const pts = points();
   const eq = equipped();
   $('shop-points').textContent = fmt(pts);
-  group = groupOf(slot).id;
+  if (!GROUPS.find((x) => x.id === group)?.slots.includes(slot)) group = groupOf(slot).id;
   for (const b of $('shop-groups').children) b.setAttribute('aria-selected', b.dataset.group === group);
   const g = GROUPS.find((x) => x.id === group);
   $('shop-tabs').innerHTML = g.slots.map((sl) => {
-    const all = ITEMS.filter((i) => i.slot === sl), mine = all.filter((i) => owns(s, i)).length;
+    const all = ITEMS.filter((i) => i.slot === sl && inGroup(i, g)), mine = all.filter((i) => owns(s, i)).length;
     return `<button data-slot="${sl}" aria-pressed="${sl === slot}">${SLOT_NAME[sl]} <small>${mine}/${all.length}</small></button>`;
   }).join('');
-  const list = ITEMS.filter((i) => i.slot === slot && (!brandF || i.brand === brandF)
+  const list = ITEMS.filter((i) => i.slot === slot && inGroup(i, g) && (!brandF || i.brand === brandF)
     && (!showF || (showF === 'mine' ? owns(s, i) : !owns(s, i)))).sort(sorter);
   $('shop-empty').hidden = list.length > 0;
   $('shop-empty').textContent = showF === 'buy' ? '¡Ya lo tienes todo de este tipo!' : 'No hay productos con estos filtros. Prueba con otra marca o con «Todas».';
@@ -228,8 +232,8 @@ export function releaseShopPreview() { try { preview?.release(); } catch (e) { /
 async function makePreview(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=171');
-  const { applyKit } = await import('./kit.js?v=171');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=172');
+  const { applyKit } = await import('./kit.js?v=172');
   const ac = new AbortController(); // para quitar sus escuchas al liberarlo
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));

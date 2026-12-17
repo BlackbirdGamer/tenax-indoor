@@ -5,9 +5,9 @@
 // espalda del maillot (máscara models/kit_back.png: posición en la espalda de cada píxel) y en calcomanías planas
 // pegadas al tubo diagonal y a las llantas.
 import * as THREE from 'three';
-import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=171';
-import { buildGear, paintGear } from './gear.js?v=171';
-import { BRANDS } from './shop-brands.js?v=171';
+import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=172';
+import { buildGear, paintGear } from './gear.js?v=172';
+import { BRANDS } from './shop-brands.js?v=172';
 
 const BRAND = Object.fromEntries(BRANDS.map((b) => [b.id, b]));
 // rótulos TENAX en 3D del modelo, y casco y gafas de Blender (se cambian por los de gear.js, hechos a la medida de la cabeza)
@@ -42,9 +42,10 @@ function loadImgData(url) {
   }
   return imgData[url];
 }
-const loadMask = () => loadImgData('models/kit_mask.png?v=171');
-const loadBack = () => loadImgData('models/kit_back.png?v=171');
-const loadPos = () => loadImgData('models/kit_pos.png?v=171');
+const loadMask = () => loadImgData('models/kit_mask.png?v=172');
+const loadBack = () => loadImgData('models/kit_back.png?v=172');
+const loadLimb = () => loadImgData('models/kit_limb.png?v=172');
+const loadPos = () => loadImgData('models/kit_pos.png?v=172');
 
 // Dibujos del maillot (sobre el color principal): p = { type, c, ... }. x = lado (+ izquierda), h = altura de pie (m).
 // Devuelve la mezcla 0..1 del color del dibujo, con borde suavizado (E m) para que no salga dentado.
@@ -602,13 +603,106 @@ function symbolImg(brand) {
   }
   return symImgs[b.id];
 }
+// ---------- dibujos de las prendas conmemorativas: textos, banderas y escudos ----------
+// Cada prenda trae ev = { front, back, sleeve, thigh }: listas de trazos en metros, como se ven de frente a esa cara.
+//   front/back: u = lado (-0,2..0,2 m, + a la derecha de quien mira), v = metros hacia abajo desde h 1,66
+//   sleeve/thigh: u = metros alrededor del brazo o muslo (0 = cara de fuera), v = metros desde el hombro o la cadera
+// Trazos: { t: 'text', s, u, v, size, color, rot, w (ancho máx.) } · { t: 'flag', u0, v0, u1, v1, dir: 'h'|'v' }
+//         { t: 'rect', u0, v0, u1, v1, color } · { t: 'emblem', u, v, size, color }
+// kit_limb.png (tools/shop/limbs.py): R = s (0,51 m), G = ángulo alrededor del eje (0 = fuera, crece hacia delante),
+// B = 1 manga izq, 2 manga dcha, 3 muslo izq, 4 muslo dcha
+const ART = { PPM: 1400, TOP: 1.66, TW: 0.42, TH: 1.06, SR: 0.05, SL: 0.26, LR: 0.085, LL: 0.34 };
+const SPAIN = ['#c60b1e', '#ffc400', '#c60b1e'];
+function drawEmblem(g, size, color) {
+  // emblema propio, sencillo: alabarda en vertical y arcabuz y ballesta cruzados (no es el emblema oficial)
+  const k = size / 100;
+  g.save(); g.scale(k, k); g.strokeStyle = color; g.fillStyle = color; g.lineCap = 'round'; g.lineWidth = 5;
+  g.beginPath(); g.moveTo(0, -48); g.lineTo(0, 48); g.stroke(); // alabarda
+  g.beginPath(); g.moveTo(0, -36); g.quadraticCurveTo(18, -40, 20, -26); g.quadraticCurveTo(10, -24, 0, -20); g.fill();
+  g.beginPath(); g.moveTo(0, -56); g.lineTo(5, -46); g.lineTo(-5, -46); g.closePath(); g.fill();
+  g.save(); g.rotate(-0.62); // arcabuz
+  g.beginPath(); g.moveTo(0, -46); g.lineTo(0, 30); g.stroke();
+  g.beginPath(); g.moveTo(-4, 26); g.lineTo(4, 26); g.lineTo(9, 46); g.lineTo(-6, 44); g.closePath(); g.fill();
+  g.restore();
+  g.save(); g.rotate(0.62); // ballesta
+  g.beginPath(); g.moveTo(0, -46); g.lineTo(0, 40); g.stroke();
+  g.lineWidth = 4; g.beginPath(); g.moveTo(-22, -30); g.quadraticCurveTo(0, -46, 22, -30); g.stroke();
+  g.lineWidth = 1.5; g.beginPath(); g.moveTo(-22, -30); g.lineTo(0, -22); g.lineTo(22, -30); g.stroke();
+  g.restore();
+  g.restore();
+}
+function artCanvas(list, w, h, u0) {
+  const P = ART.PPM, c = document.createElement('canvas');
+  c.width = Math.round(w * P); c.height = Math.round(h * P);
+  const g = c.getContext('2d', { willReadFrequently: true });
+  const X = (u) => (u - u0) * P, Y = (v) => v * P;
+  for (const o of list || []) {
+    if (o.t === 'rect') { g.fillStyle = o.color; g.fillRect(X(o.u0), Y(o.v0), (o.u1 - o.u0) * P, (o.v1 - o.v0) * P); }
+    else if (o.t === 'flag') {
+      const hz = o.dir !== 'v', n = [1, 2, 1];
+      let at = 0;
+      SPAIN.forEach((col, k) => {
+        g.fillStyle = col;
+        const f0 = at / 4, f1 = (at + n[k]) / 4; at += n[k];
+        if (hz) g.fillRect(X(o.u0), Y(o.v0 + (o.v1 - o.v0) * f0), (o.u1 - o.u0) * P, (o.v1 - o.v0) * (f1 - f0) * P + 1);
+        else g.fillRect(X(o.u0 + (o.u1 - o.u0) * f0), Y(o.v0), (o.u1 - o.u0) * (f1 - f0) * P + 1, (o.v1 - o.v0) * P);
+      });
+    } else if (o.t === 'text') {
+      g.save(); g.translate(X(o.u), Y(o.v)); g.rotate(((o.rot || 0) * Math.PI) / 180);
+      g.font = `${o.weight || 800} ${o.size * P}px "Barlow Condensed", Impact, "Arial Narrow", sans-serif`;
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = o.color;
+      const mw = (o.w || 9) * P, tw = g.measureText(o.s).width;
+      if (tw > mw) g.scale(mw / tw, 1);
+      g.fillText(o.s, 0, 0);
+      g.restore();
+    } else if (o.t === 'emblem') { g.save(); g.translate(X(o.u), Y(o.v)); drawEmblem(g, o.size * P, o.color); g.restore(); }
+  }
+  return { d: g.getImageData(0, 0, c.width, c.height).data, W: c.width, H: c.height, u0 };
+}
+function paintArt(px, mk, ps, lb, evM, evC) {
+  const P = ART.PPM;
+  const make = (ev) => ev && {
+    front: ev.front && artCanvas(ev.front, ART.TW, ART.TH, -ART.TW / 2),
+    back: ev.back && artCanvas(ev.back, ART.TW, ART.TH, -ART.TW / 2),
+    sleeve: ev.sleeve && artCanvas(ev.sleeve, 2 * Math.PI * ART.SR, ART.SL, -Math.PI * ART.SR),
+    thigh: ev.thigh && artCanvas(ev.thigh, 2 * Math.PI * ART.LR, ART.LL, -Math.PI * ART.LR),
+  };
+  const A = { m: make(evM), c: make(evC) };
+  for (let i = 0; i < px.length; i += 4) {
+    const r = (mk[i] + 8) >> 4;
+    const jer = r >= 1 && r <= 5, cul = r === 6 || r === 7;
+    if (!(jer && A.m) && !(cul && A.c)) continue;
+    const L = jer ? A.m : A.c, code = lb[i + 2];
+    const h = (((ps[i] & 127) << 8) | ps[i + 1]) / 32767 * 2, x = ((ps[i + 2] - 1) / 254) * 0.64 - 0.32, front = ps[i] > 127;
+    let cv = null, u = 0, v = 0;
+    const limb = jer ? code === 1 || code === 2 : (code === 3 || code === 4) && !(!front && h > 0.84);
+    if (limb) {
+      cv = jer ? L.sleeve : L.thigh;
+      const R = jer ? ART.SR : ART.LR, th = (lb[i + 1] / 255) * 2 * Math.PI, a = th > Math.PI ? th - 2 * Math.PI : th;
+      u = (code === 1 || code === 3 ? -a : a) * R; v = (lb[i] / 255) * 0.51;
+    } else {
+      cv = front ? L.front : L.back;
+      u = front ? x : -x; v = ART.TOP - h;
+    }
+    if (!cv) continue;
+    const tx = Math.round((u - cv.u0) * P), ty = Math.round(v * P);
+    if (tx < 0 || ty < 0 || tx >= cv.W || ty >= cv.H) continue;
+    const j = (ty * cv.W + tx) * 4, al = cv.d[j + 3] / 255;
+    if (!al) continue;
+    const sh = Math.min(1.1, mk[i + 1] / 127.5);
+    for (let k = 0; k < 3; k++) px[i + k] = px[i + k] * (1 - al) + Math.min(255, cv.d[j + k] * sh) * al;
+  }
+}
 async function paintSkin(mat, look) {
   if (!mat.userData.map0) mat.userData.map0 = mat.map;
   const map0 = mat.userData.map0;
   const pat = look.maillot?.p || null, spat = look.calcetines?.p || null;
-  const key = JSON.stringify([REGIONS.map((r) => r && look[r[0]]?.[r[1]]), look.jerseyBrand, look.jerseyLogo, pat, spat]);
+  const evM = look.maillot?.ev || null, evC = look.culote?.ev || null;
+  const key = JSON.stringify([REGIONS.map((r) => r && look[r[0]]?.[r[1]]), look.jerseyBrand, look.jerseyLogo, pat, spat, evM, evC]);
   if (mat.userData.key === key) return;
-  const [mask, back, pos] = await Promise.all([loadMask(), loadBack(), pat || spat ? loadPos() : null]);
+  const art = evM || evC;
+  const [mask, back, pos, limb] = await Promise.all([loadMask(), loadBack(), pat || spat || art ? loadPos() : null, art ? loadLimb() : null]);
+  if (art) await document.fonts?.load?.('800 40px "Barlow Condensed"').catch(() => {});
   const img = map0.image;
   const W = mask.width, H = mask.height;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -646,6 +740,7 @@ async function paintSkin(mat, look) {
       for (let k = 0; k < 3; k++) px[i + k] = px[i + k] * (1 - a) + Math.min(255, c[k] * s) * a;
     }
   }
+  if (art && pos && limb) paintArt(px, mk, pos.data, limb.data, evM, evC);
   // nombre de la marca en la espalda: se dibuja en un plano (x, altura) y cada píxel de la espalda lo toma de ahí
   const TW = 520, TH = 360;
   const tc = document.createElement('canvas'); tc.width = TW; tc.height = TH;
@@ -681,7 +776,7 @@ async function paintSkin(mat, look) {
       for (let k = 0; k < 3; k++) px[i + k] = px[i + k] * (1 - a) + Math.min(255, ca[j + k] * s) * a;
       continue;
     }
-    if (bk[i + 2] < 192) continue;
+    if (bk[i + 2] < 192 || evM?.back) continue; // con dibujo propio en la espalda, sin el nombre de la marca
     const r = (mk[i] + 8) >> 4;
     if (r < 1 || r > 5) continue; // solo sobre el maillot
     const tx = Math.min(TW - 1, Math.round((1 - bk[i] / 255) * (TW - 1))); // visto desde atrás: +x (izquierda) a la izquierda

@@ -1,6 +1,6 @@
 // Dibujos planos de cada producto de la tienda (SVG), pintados con sus colores: maillot con su dibujo,
 // culote, casco (normal o de contrarreloj), gafas, zapatillas, guantes, calcetines y bicis de carretera y montaña.
-import { DEFAULT_COLORS } from './shop-data.js?v=171';
+import { DEFAULT_COLORS } from './shop-data.js?v=172';
 
 let uid = 0;
 const sh = (hex, f) => { // aclara (f > 0) u oscurece (f < 0) un color
@@ -165,6 +165,19 @@ function bidon(c) {
     <rect x="44" y="56" width="12" height="16" rx="3" fill="${c.logo}" opacity=".9"/>`;
 }
 
+function calleArriba(c) {
+  const ch = c.tipo === 'chaqueta';
+  return `<path d="M30 26 L42 20 Q50 26 58 20 L70 26 L86 50 L76 56 L68 44 L68 86 L32 86 L32 44 L24 56 L14 50 Z" fill="${c.c1}" stroke="#2a2b2f" stroke-width="1.2" stroke-linejoin="round"/>
+    ${ch ? `<path d="M50 24 L50 86" stroke="${c.c2}" stroke-width="2.5"/><path d="M42 20 Q50 30 58 20 L58 16 Q50 22 42 16 Z" fill="${c.c2}"/>`
+      : `<path d="M40 22 Q50 40 60 22 Q58 12 50 12 Q42 12 40 22 Z" fill="${c.c1}" stroke="#2a2b2f" stroke-width="1"/><path d="M38 66 L62 66 L60 78 L40 78 Z" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="1.5"/>`}
+    <path d="M32 82 L68 82 L68 86 L32 86 Z M14 50 L24 56 M86 50 L76 56" stroke="${c.c2}" stroke-width="3" fill="${c.c2}"/>`;
+}
+function calleAbajo(c) {
+  return `<path d="M34 14 L66 14 L70 88 L55 88 L50 40 L45 88 L30 88 Z" fill="${c.c1}" stroke="#2a2b2f" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M34 14 L66 14 L66 20 L34 20 Z" fill="${c.c1}" stroke="#000" stroke-opacity=".2"/>
+    <path d="M33 22 L31 86 M67 22 L69 86" stroke="${c.c2}" stroke-width="2.5"/>`;
+}
+
 export function itemIcon(it) {
   const c = { ...(DEFAULT_COLORS[it.slot] || {}), ...(it.colors || {}) };
   let g = '';
@@ -180,6 +193,8 @@ export function itemIcon(it) {
     case 'bici_montana': g = bici(c, true); break;
     case 'ruedas': g = ruedas(c); break;
     case 'bidon': g = bidon(c); break;
+    case 'calle_arriba': g = calleArriba(c); break;
+    case 'calle_abajo': g = calleAbajo(c); break;
   }
   return `<svg viewBox="0 0 100 100" aria-hidden="true">${g}</svg>`;
 }

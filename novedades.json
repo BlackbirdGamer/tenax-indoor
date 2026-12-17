@@ -1,6 +1,10 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.97", "fecha": "2026-12-17", "novedades": [
+      "Nuevo apartado Conmemorativos en la tienda: 5 conjuntos de maillot y culote de los 101 km de La Legión, con 101 km y 24 h, la bandera de España en las mangas y en el culote, y La Legión en las piernas.",
+      "Ropa de calle en la tienda (apartado Calle): sudaderas, chaquetas y pantalones de chándal de varias marcas. Se ven en Inicio con el botón «De calle»."
+    ] },
     { "version": "v0.9.96", "fecha": "2026-12-17", "novedades": [
       "Inicio «de calle»: junto al botón De calle / De ciclista tienes el botón «Gafas» para ponerle o quitarle las gafas a tu ciclista. El casco siempre se quita con la ropa de calle."
     ] },

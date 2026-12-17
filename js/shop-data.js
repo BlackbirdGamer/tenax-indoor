@@ -11,6 +11,8 @@
 //   bici tt: true = de contrarreloj/triatlón (acoples, manillar de cabra, sillín adelantado y postura acoplada)
 //   bici tubo: { w ancho, d canto (perfil), mat alu|acero|carbono } del cuadro (kit.js frameTubes)
 //   bidon:      b cuerpo, c tapón, logo color del nombre (lleva el escudo y el nombre de la marca a cada lado)
+//   ev:         dibujos de las prendas conmemorativas (textos, bandera, emblema; kit.js paintArt). Solo salen en «Conmemorativos»
+//   calle_arriba / calle_abajo: ropa de calle solo para Inicio (home3d.js): tipo sudadera|chaqueta, c1 tela, c2 rib/cremallera/franja
 //   ruedas:     depth perfil de la llanta (m), rim color, logo color de las letras, disc rueda trasera lenticular
 //   calcetines p: dibujo como el del maillot (bandas, lunares, degradado, cuadros, chevron)
 
@@ -26,6 +28,8 @@ export const SLOTS = [
   { id: 'bici_montana', name: 'Bicis de montaña' },
   { id: 'ruedas', name: 'Ruedas' },
   { id: 'bidon', name: 'Bidones' },
+  { id: 'calle_arriba', name: 'Sudaderas y chaquetas' },
+  { id: 'calle_abajo', name: 'Pantalones' },
 ];
 
 export const RARITY = {
@@ -42,6 +46,8 @@ const RAW = [
   ['tenax-guantes', 'tenax', 'guantes', 'Guantes TENAX', 'comun', 0, null],
   ['tenax-calcetines', 'tenax', 'calcetines', 'Calcetines TENAX', 'comun', 0, null],
   ['tenax-bidon', 'tenax', 'bidon', 'Bidón TENAX Blanco', 'comun', 0, null],
+  ['tenax-sudadera', 'tenax', 'calle_arriba', 'Sudadera TENAX Arena', 'comun', 0, null],
+  ['tenax-pantalon', 'tenax', 'calle_abajo', 'Pantalón de chándal TENAX Gris', 'comun', 0, null],
   ['tenax-carretera', 'tenax', 'bici_carretera', 'TENAX Alu Negra (de serie)', 'comun', 0, null],
   ['tenax-montana', 'tenax', 'bici_montana', 'TENAX Trail Alu Negra (de serie)', 'comun', 0, null],
   ['tenax-ruedas', 'tenax', 'ruedas', 'Ruedas TENAX 30 de serie', 'comun', 0, null],
@@ -282,6 +288,63 @@ for (const [brand, models] of Object.entries(TT)) {
   }));
 }
 
+// Conmemorativos: 101 km de La Legión (Ronda), en 24 horas. Cinco conjuntos de maillot y culote con textos,
+// la bandera de España y un emblema propio (dibujos en kit.js paintArt; coordenadas en metros, ver ART allí).
+const EV_SLEEVE = (tc, flag = true, emb = null) => [
+  ...(flag ? [{ t: 'flag', u0: -0.16, v0: 0.172, u1: 0.16, v1: 0.214 }] : []),
+  emb ? { t: 'emblem', u: 0, v: 0.09, size: 0.11, color: emb } : { t: 'text', s: '101 KM · 24 H', u: 0, v: 0.095, size: 0.034, rot: 90, w: 0.13, color: tc },
+];
+const EV_THIGH = (txt, tc) => [
+  { t: 'text', s: txt, u: 0, v: 0.12, size: 0.05, rot: 90, w: 0.21, color: tc },
+  { t: 'flag', u0: -0.27, v0: 0.236, u1: 0.27, v1: 0.258 },
+];
+const EV_SEAT = (tc) => [{ t: 'flag', u0: -0.06, v0: 0.69, u1: 0.06, v1: 0.75 }, { t: 'text', s: '101', u: 0, v: 0.635, size: 0.05, color: tc }];
+const EVENT = [
+  ['ronda-naranja', 'Ronda Naranja', { m: '#f28c28', s: '#f28c28', w: '#ffffff', a: '#c60b1e', t: '#1a1a1a', logo: '#1a1a1a', p: { type: 'degradado', c: '#ffd23f' } },
+    { front: [{ t: 'text', s: '101 KM', u: 0, v: 0.25, size: 0.085, w: 0.3, color: '#1a1a1a' }, { t: 'text', s: '24 H', u: 0, v: 0.345, size: 0.06, color: '#1a1a1a' },
+      { t: 'text', s: 'LA LEGIÓN', u: 0, v: 0.43, size: 0.05, w: 0.28, color: '#ffffff' }],
+      back: [{ t: 'emblem', u: 0, v: 0.46, size: 0.16, color: '#1a1a1a' }, { t: 'text', s: '101 KM · 24 H', u: 0, v: 0.34, size: 0.045, w: 0.26, color: '#1a1a1a' }],
+      sleeve: EV_SLEEVE('#1a1a1a') },
+    { b: '#141517', h: '#c60b1e' }, { thigh: EV_THIGH('LA LEGIÓN', '#f28c28'), back: EV_SEAT('#f28c28') }],
+  ['nos-une', 'La Legión nos une', { m: '#14306b', s: '#14306b', w: '#ffffff', a: '#c60b1e', t: '#ffffff', logo: '#ffffff', p: { type: 'cintura', c: '#ffffff', h: 1.22 } },
+    { front: [{ t: 'text', s: '101 KM', u: 0, v: 0.24, size: 0.08, w: 0.3, color: '#ffffff' }, { t: 'text', s: '24 H', u: 0, v: 0.33, size: 0.06, color: '#ffc400' },
+      { t: 'text', s: 'LA LEGIÓN', u: 0, v: 0.49, size: 0.045, w: 0.3, color: '#14306b' }, { t: 'text', s: 'NOS UNE', u: 0, v: 0.54, size: 0.045, w: 0.3, color: '#14306b' }],
+      back: [{ t: 'text', s: 'LA LEGIÓN NOS UNE', u: 0, v: 0.52, size: 0.04, w: 0.3, color: '#14306b' }, { t: 'emblem', u: 0, v: 0.37, size: 0.12, color: '#ffffff' }],
+      sleeve: EV_SLEEVE('#14306b') },
+    { b: '#14306b', h: '#ffffff' }, { thigh: EV_THIGH('LA LEGIÓN NOS UNE', '#ffffff'), back: EV_SEAT('#ffffff') }],
+  ['blanco-emblema', 'Blanco Emblema', { m: '#f7f7f4', s: '#f7f7f4', w: '#f7f7f4', a: '#ffc400', t: '#1a1a1a', logo: '#1a1a1a' },
+    { front: [{ t: 'text', s: '101 KM', u: 0, v: 0.25, size: 0.085, w: 0.3, color: '#1a1a1a' }, { t: 'text', s: '24 H', u: 0, v: 0.345, size: 0.06, color: '#c60b1e' },
+      { t: 'flag', u0: -0.2, v0: 0.52, u1: 0.2, v1: 0.56 }],
+      back: [{ t: 'text', s: 'LA LEGIÓN', u: 0, v: 0.42, size: 0.07, w: 0.3, color: '#1a1a1a' }, { t: 'text', s: '101 KM', u: 0, v: 0.5, size: 0.05, color: '#c60b1e' }],
+      sleeve: EV_SLEEVE('#1a1a1a', true, '#1a1a1a') },
+    { b: '#141517', h: '#ffc400' }, { thigh: EV_THIGH('101 KM · 24 H', '#ffffff'), back: EV_SEAT('#ffffff') }],
+  ['verde-legion', 'Verde Legionario', { m: '#2f3b24', s: '#1b1f17', w: '#2f3b24', a: '#ffc400', t: '#c60b1e', logo: '#ffc400' },
+    { front: [{ t: 'text', s: '101', u: 0, v: 0.25, size: 0.12, color: '#ffc400' }, { t: 'text', s: 'KM · 24 H', u: 0, v: 0.355, size: 0.05, w: 0.26, color: '#ffffff' },
+      { t: 'text', s: 'LA LEGIÓN', u: 0, v: 0.45, size: 0.045, w: 0.26, color: '#ffc400' }],
+      back: [{ t: 'emblem', u: 0, v: 0.4, size: 0.15, color: '#ffc400' }, { t: 'text', s: 'LA LEGIÓN', u: 0, v: 0.52, size: 0.05, w: 0.28, color: '#ffffff' }],
+      sleeve: EV_SLEEVE('#ffc400') },
+    { b: '#1b1f17', h: '#2f3b24' }, { thigh: EV_THIGH('LA LEGIÓN', '#ffc400'), back: EV_SEAT('#ffc400') }],
+  ['negro-oro', 'Negro y Oro', { m: '#121212', s: '#121212', w: '#121212', a: '#c9a24a', t: '#c9a24a', logo: '#c9a24a' },
+    { front: [{ t: 'flag', u0: -0.2, v0: 0.15, u1: 0.2, v1: 0.2 }, { t: 'text', s: '101 KM', u: 0, v: 0.28, size: 0.09, w: 0.3, color: '#c9a24a' },
+      { t: 'text', s: '24 H · RONDA', u: 0, v: 0.36, size: 0.045, w: 0.26, color: '#ffffff' }],
+      back: [{ t: 'text', s: '101', u: 0, v: 0.41, size: 0.13, color: '#c9a24a' }, { t: 'text', s: 'LA LEGIÓN', u: 0, v: 0.52, size: 0.05, w: 0.28, color: '#ffffff' }],
+      sleeve: EV_SLEEVE('#c9a24a') },
+    { b: '#121212', h: '#c9a24a' }, { thigh: EV_THIGH('LA LEGIÓN', '#c9a24a'), back: EV_SEAT('#c9a24a') }],
+];
+EVENT.forEach(([id, name, mc, mev, cc, cev], k) => {
+  add([`conm-101-${id}`, 'tenax', 'maillot', `Maillot 101 km ${name}`, k === 4 ? 'legendaria' : 'epica', k === 4 ? 4000 : 1800 + k * 100, { ...mc, ev: mev }]);
+  add([`conm-101-${id}-culote`, 'tenax', 'culote', `Culote 101 km ${name}`, k === 4 ? 'legendaria' : 'epica', k === 4 ? 2500 : 1200 + k * 50, { ...cc, ev: cev }]);
+});
+
+// Ropa de calle (solo en Inicio, con el botón «De calle»): sudaderas, chaquetas y pantalones de chándal de las marcas de ropa
+for (const brand of ['tenax', 'velanima', 'solano', 'gelida', 'ruedaloca', 'tobilla', 'calzurro', 'montaraz', 'windkant']) {
+  const pal = PAL[brand], bn = BN[brand];
+  const pair = (i) => { const c1 = pal[i][1]; return [pal[i][0], c1, far(c1, pal)]; };
+  [0, 3].forEach((i, k) => { const [n, c1, c2] = pair(i); add([`${brand}-sudadera-${slug(n)}`, brand, 'calle_arriba', `Sudadera ${bn} ${n}`, 'comun', 250 + k * 50, { tipo: 'sudadera', c1, c2, logo: c2 }]); });
+  [2, 1].forEach((i, k) => { const [n, c1, c2] = pair(i); add([`${brand}-chaqueta-${slug(n)}`, brand, 'calle_arriba', `Chaqueta ${bn} ${n}`, k ? 'rara' : 'comun', k ? 600 : 400, { tipo: 'chaqueta', c1, c2, logo: c2 }]); });
+  [3, 0].forEach((i, k) => { const [n, c1, c2] = pair(i); add([`${brand}-pantalon-${slug(n)}`, brand, 'calle_abajo', `Pantalón de chándal ${bn} ${n}`, 'comun', 200 + k * 50, { c1, c2 }]); });
+}
+
 // Bidones: tres por marca, con los colores de su paleta (el nombre y el escudo van a los lados)
 for (const [brand, pal] of Object.entries(PAL)) {
   const bn = BN[brand], dark = [...pal].sort((a, b) => lum(a[1]) - lum(b[1]))[0][1];
@@ -307,12 +370,16 @@ export const DEFAULT_COLORS = {
   bici_montana: { frame: '#16181c', c1: '#4b5320', c2: '#ff6a13', wh: '#f0f0ee' },
   ruedas: { depth: 0.03, rim: '#17181b', logo: '#f1f0ea' },
   bidon: { b: '#f4f4f2', c: '#17181b', logo: '#4b5320' },
+  calle_arriba: { tipo: 'sudadera', c1: '#cfc9b8', c2: '#4b5320' },
+  calle_abajo: { c1: '#2a2c30', c2: '#f1f0ea' },
 };
 
 // Grupos de la tienda (pestañas grandes) y sus huecos
 export const GROUPS = [
   { id: 'ropa', name: 'Ropa', slots: ['maillot', 'culote', 'calcetines', 'guantes'] },
   { id: 'equipo', name: 'Equipo', slots: ['casco', 'gafas', 'zapatillas'] },
+  { id: 'calle', name: 'Calle', slots: ['calle_arriba', 'calle_abajo'] },
+  { id: 'conm', name: 'Conmemorativos', slots: ['maillot', 'culote'], ev: true },
   { id: 'bicis', name: 'Bicis', slots: ['bici_carretera', 'bici_montana', 'ruedas', 'bidon'] },
 ];
 
