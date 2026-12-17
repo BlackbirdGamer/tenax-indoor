@@ -13,13 +13,16 @@ ROAD = KIND == 'carretera'
 FPS, SECS = 24, 8
 FR = FPS * SECS
 
-# Dónde está (coordenadas de Blender: x = izquierda de la bici, -y = delante, z arriba) y qué agarra
+# Dónde está (coordenadas de Blender: x = izquierda de la bici, -y = delante, z arriba) y qué agarra.
+# Como en un garaje: la bici de perfil delante (lado de la transmisión a cámara) y el ciclista detrás, en el lado
+# izquierdo de la bici, mirando a cámara, con la mano izquierda apoyada en la maneta y la derecha suelta.
+HAND = 'l'                                       # mano que se apoya en el manillar
 if ROAD:
-    STAND = Vector((0.43, -0.34, 0.0)); YAW = 50.0
-    GRIP = Vector((0.15, -0.535, 0.93))          # parte alta del manillar, junto a la maneta izquierda
+    STAND = Vector((0.36, -0.30, 0.0)); YAW = -55.0
+    GRIP = Vector((0.205, -0.60, 0.957))         # encima de la maneta izquierda
 else:
-    STAND = Vector((0.58, -0.36, 0.0)); YAW = 50.0
-    GRIP = Vector((0.33, -0.54, 1.03))           # puño izquierdo
+    STAND = Vector((0.40, -0.26, 0.0)); YAW = -55.0
+    GRIP = Vector((0.33, -0.54, 1.045))          # encima del puño izquierdo
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=SRC)
@@ -115,26 +118,28 @@ for f in range(0, FR + 1):
         Mc = (N['thigh_' + s] @ A['thigh_' + s].inverted()) @ A['calf_' + s]
         N['calf_' + s] = align(Mc, a - k, k)
         N['foot_' + s] = Matrix.Translation(a) @ (rot('Z', turn[s]) @ A['foot_' + s].to_3x3()).to_4x4()
-    # brazo derecho: mano sobre el manillar
-    Mu = dpar('upperarm_r') @ A['upperarm_r']; sh = pos(Mu)
-    gw = grip_arm
-    wrist = gw + Vector((-0.045, 0.035, 0.035))                       # por detrás y encima del tubo
-    e = solve2(sh, wrist, L('upperarm_r', 'lowerarm_r'), L('lowerarm_r', 'hand_r'), (sh + wrist) / 2 + Vector((-0.12, 0.12, 0)))
-    N['upperarm_r'] = align(Mu, e - sh, sh)
-    Ml = (N['upperarm_r'] @ A['upperarm_r'].inverted()) @ A['lowerarm_r']
-    N['lowerarm_r'] = align(Ml, wrist - e, e)
-    Mh = (N['lowerarm_r'] @ A['lowerarm_r'].inverted()) @ A['hand_r']
-    d = (gw - wrist); d.z -= 0.01
-    N['hand_r'] = align(Mh, d, wrist)
-    # brazo izquierdo: suelto junto al muslo, se mece con el peso
-    Mu = dpar('upperarm_l') @ A['upperarm_l']; sh = pos(Mu)
-    wrist = sh + Vector((0.07, -0.07 + 0.015 * sway, -0.5))
-    e = solve2(sh, wrist, L('upperarm_l', 'lowerarm_l'), L('lowerarm_l', 'hand_l'), (sh + wrist) / 2 + Vector((0.03, 0.12, 0)))
-    N['upperarm_l'] = align(Mu, e - sh, sh)
-    Ml = (N['upperarm_l'] @ A['upperarm_l'].inverted()) @ A['lowerarm_l']
-    N['lowerarm_l'] = align(Ml, wrist - e, e)
-    Mh = (N['lowerarm_l'] @ A['lowerarm_l'].inverted()) @ A['hand_l']
-    N['hand_l'] = align(Mh, (wrist - e).normalized() + Vector((0.0, -0.15, 0)), wrist)
+    # brazo que se apoya: palma sobre la maneta (o el puño), muñeca algo por detrás y por encima
+    for s_, sx in (('l', 1), ('r', -1)):
+        Mu = dpar('upperarm_' + s_) @ A['upperarm_' + s_]; sh = pos(Mu)
+        L1, L2 = L('upperarm_' + s_, 'lowerarm_' + s_), L('lowerarm_' + s_, 'hand_' + s_)
+        if s_ == HAND:
+            gw = grip_arm
+            back = (sh - gw); back.z = 0; back = back.normalized() if back.length > 1e-6 else Vector((sx, 0, 0))
+            wrist = gw + back * 0.05 + Vector((0, 0, 0.03))
+            if (wrist - sh).length > (L1 + L2) * 0.995:            # que llegue sin estirar del todo
+                wrist = sh + (wrist - sh).normalized() * (L1 + L2) * 0.995
+            hint = (sh + wrist) / 2 + Vector((sx * 0.15, 0.10, 0))
+            d = (gw - wrist); d.z -= 0.02
+        else:                                                      # suelto, junto al muslo; se mece con el peso
+            wrist = sh + Vector((sx * 0.06, -0.06 + 0.012 * sway, -0.5))
+            hint = (sh + wrist) / 2 + Vector((sx * 0.03, 0.12, 0))
+            d = None
+        e = solve2(sh, wrist, L1, L2, hint)
+        N['upperarm_' + s_] = align(Mu, e - sh, sh)
+        Ml = (N['upperarm_' + s_] @ A['upperarm_' + s_].inverted()) @ A['lowerarm_' + s_]
+        N['lowerarm_' + s_] = align(Ml, wrist - e, e)
+        Mh = (N['lowerarm_' + s_] @ A['lowerarm_' + s_].inverted()) @ A['hand_' + s_]
+        N['hand_' + s_] = align(Mh, d if d is not None else (wrist - e).normalized() + Vector((0.0, -0.15, 0)), wrist)
     NEW[f] = N
 
 # a fotogramas
@@ -152,7 +157,7 @@ for f in KEYS:
         PB[n].location = loc; PB[n].rotation_quaternion = rq
         PB[n].keyframe_insert('location', frame=f); PB[n].keyframe_insert('rotation_quaternion', frame=f)
     for n in FINGERS:
-        k = 1.0 if n.endswith('_r') else 0.35
+        k = 0.85 if n.endswith('_' + HAND) else 0.35
         PB[n].rotation_quaternion = Quaternion().slerp(grip_q[n], k)
         PB[n].keyframe_insert('rotation_quaternion', frame=f)
     rig.keyframe_insert('location', frame=f); rig.keyframe_insert('rotation_euler', frame=f)

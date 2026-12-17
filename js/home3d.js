@@ -25,8 +25,8 @@ export function stopHome3D() { stage?.stop(); }
 async function makeStage(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=126');
-  const { applyKit } = await import('./kit.js?v=126');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=127');
+  const { applyKit } = await import('./kit.js?v=127');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -41,10 +41,10 @@ async function makeStage(box) {
   grd.addColorStop(0, 'rgba(30,34,12,0.42)'); grd.addColorStop(1, 'rgba(30,34,12,0)');
   g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sh), transparent: true, depthWrite: false }));
-  shadow.rotation.x = -Math.PI / 2; shadow.scale.set(1.5, 2.4, 1); shadow.position.set(0.18, 0.002, 0.1);
+  shadow.rotation.x = -Math.PI / 2; shadow.scale.set(1.3, 2.4, 1); shadow.position.set(0.12, 0.002, 0.1);
   const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
   const turn = new THREE.Group(); scene.add(turn);
-  const pivot = new THREE.Group(); pivot.position.set(-0.2, 0, -0.1); turn.add(pivot); // centro entre ciclista y bici
+  const pivot = new THREE.Group(); pivot.position.set(-0.12, 0, -0.1); turn.add(pivot); // centro entre ciclista y bici
   pivot.add(shadow);
   const loader = new GLTFLoader();
   const models = {};
@@ -90,7 +90,7 @@ async function makeStage(box) {
   const up = () => { drag = null; box.classList.remove('drag'); };
   box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const BASE = -0.6; // de tres cuartos: la bici de lado y el ciclista mirando a cámara
+  const BASE = 1.35; // de tres cuartos: la bici de lado y el ciclista mirando a cámara
   function frame(t) {
     raf = requestAnimationFrame(frame);
     if (!box.isConnected || box.offsetParent === null || document.hidden) { stop(); return; }

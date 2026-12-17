@@ -175,6 +175,41 @@ if ROAD:
                Vector((x - sx * 0.008, gy - 0.036, gz - 0.145))]
         for i in range(len(pts) - 1):
             for f in tube(bm, pts[i], pts[i + 1], 0.0065, 0.006 if i < 2 else 0.005, 8, 0.55): f.material_index = iT; f.smooth = True
+# bidón: el original salía más inclinado que el tubo diagonal y lo atravesaba. Ahora va apoyado encima del tubo,
+# paralelo a él, en su portabidón, con el tapón hacia arriba.
+iB, iD = mat_index('bike_bottle'), mat_index('bike_darkmetal')
+old_b = {v for f in bm.faces if f.material_index == iB for v in f.verts}
+bmesh.ops.delete(bm, geom=list(old_b), context='VERTS')
+bbv = Vector((0, 0, bbz))
+htb = Vector((0, -0.49, 0.64)) if ROAD else Vector((0, -0.545, 0.70))
+d0 = bbv + Vector((0, -0.03, 0.02)); d1 = htb + Vector((0, 0.02, 0.03))
+u = (d1 - d0).normalized(); nrm = Vector((0, -u.z, u.y)) if u.y < 0 else Vector((0, u.z, -u.y))
+if nrm.z < 0: nrm = -nrm
+RB, LB = 0.035, 0.205
+c0 = d0 + u * 0.17 + nrm * (0.028 + RB + 0.005)
+secs = []
+for t, r in ((0.0, 0.8), (0.01, 0.97), (0.03, 1.0), (0.09, 0.92), (0.13, 0.93), (0.175, 1.0), (0.19, 0.95), (0.198, 0.62), (0.215, 0.5), (0.235, 0.42), (0.24, 0.2)):
+    secs.append((c0 + u * t, RB * r, RB * r))
+# loft a lo largo de u (la función loft supone el eje y): se construye y se gira
+bmb = bmesh.new()
+for (c, hw, hh) in secs: pass
+rings = []
+side = Vector((1, 0, 0)); w2 = u.cross(side)
+for (c, hw, hh) in secs:
+    rings.append([bm.verts.new(c + side * math.cos(t) * hw + w2 * math.sin(t) * hh) for t in (2 * math.pi * k / 18 for k in range(18))])
+for i2 in range(len(rings) - 1):
+    for k in range(18):
+        f = bm.faces.new((rings[i2][k], rings[i2][(k + 1) % 18], rings[i2 + 1][(k + 1) % 18], rings[i2 + 1][k])); f.material_index = iB; f.smooth = True
+f = bm.faces.new(list(reversed(rings[0]))); f.material_index = iB
+f = bm.faces.new(rings[-1]); f.material_index = iB
+bmb.free()
+# portabidón: dos varillas por los lados del bidón y un tope abajo
+for sx in (-1, 1):
+    pts = [d0 + u * 0.15 + nrm * 0.03, c0 + side * sx * RB * 0.9 + u * 0.02 - nrm * 0.005,
+           c0 + side * sx * RB * 1.0 + u * 0.12, c0 + side * sx * RB * 0.7 + u * 0.16 - nrm * 0.02, d0 + u * 0.36 + nrm * 0.03]
+    for a_, b_ in zip(pts, pts[1:]):
+        for f in tube(bm, a_, b_, 0.0028, 0.0028, 6): f.material_index = iD
+for f in tube(bm, c0 - u * 0.004 - nrm * RB * 0.6, c0 - u * 0.004 + nrm * RB * 0.2, 0.004, 0.004, 6): f.material_index = iD
 bm.to_mesh(bike.data); bm.free()
 
 # ---------------------------------------------------------------- pose nueva
