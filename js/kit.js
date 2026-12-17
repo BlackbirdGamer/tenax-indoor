@@ -5,8 +5,8 @@
 // espalda del maillot (máscara models/kit_back.png: posición en la espalda de cada píxel) y en calcomanías planas
 // pegadas al tubo diagonal y a las llantas.
 import * as THREE from 'three';
-import { ITEM } from './shop-data.js?v=112';
-import { BRANDS } from './shop-brands.js?v=112';
+import { ITEM } from './shop-data.js?v=113';
+import { BRANDS } from './shop-brands.js?v=113';
 
 const BRAND = Object.fromEntries(BRANDS.map((b) => [b.id, b]));
 const HIDE = new Set(['kit_jersey_white', 'bike_white']); // rótulos TENAX en 3D del modelo

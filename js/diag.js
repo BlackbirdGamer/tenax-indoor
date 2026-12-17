@@ -1,5 +1,7 @@
 // Pantalla «Comprobar el rodillo»: datos en directo, órdenes enviadas con su confirmación y pruebas automáticas.
-import { log, logText } from './ble.js?v=112';
+import { log, logText, prevLogText } from './ble.js?v=113';
+
+const REPORT_KEY = 'rodillo3d.trainerreport';
 
 const $ = (id) => document.getElementById(id);
 const f1 = (x) => (x == null || !Number.isFinite(x) ? '–' : x.toLocaleString('es-ES', { maximumFractionDigits: 1 }));
@@ -20,6 +22,21 @@ export class TrainerDiag {
     $('dg-test-erg').onclick = () => this.runTest('erg');
     $('dg-test-stop').onclick = () => this.stopTest('Prueba parada.');
     $('dg-copy').onclick = () => this.copy();
+    // Informe de la vez anterior (se guarda solo mientras el rodillo está conectado, cada 10 s y al cerrar la página)
+    try { this.prev = JSON.parse(localStorage.getItem(REPORT_KEY) || 'null'); } catch { this.prev = null; }
+    const pb = $('dg-copy-prev');
+    if (pb) {
+      if (this.prev?.text) {
+        pb.hidden = false;
+        pb.textContent = `Copiar informe de la sesión anterior (${this.prev.when})`;
+        pb.onclick = () => this.share(`${this.prev.text}\n\n--- Registro Bluetooth de esa sesión ---\n${prevLogText()}`);
+      } else pb.hidden = true;
+    }
+    this._used = false;
+    trainer.addEventListener('connected', () => { this._used = true; });
+    setInterval(() => this.save(), 10000);
+    addEventListener('pagehide', () => this.save());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
     trainer.addEventListener('data', (e) => {
       if (!this.active) return;
       const d = e.detail;
@@ -205,18 +222,39 @@ export class TrainerDiag {
     line('power', '#fff');
   }
 
-  async copy() {
+  save() {
+    if (!this._used) return; // en esta sesión no se ha conectado el rodillo: se conserva el informe anterior
+    try {
+      localStorage.setItem(REPORT_KEY, JSON.stringify({
+        when: new Date().toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+        text: this.reportText(),
+      }));
+    } catch { /* sin almacenamiento */ }
+  }
+
+  reportText() {
     const tr = this.tr, d = tr.diag;
-    const txt = [
-      `TENAX Indoor ${this.version} · informe del rodillo`,
-      `Rodillo: ${tr.connected ? tr.name : 'sin conectar'} · ${tr.mode || '-'} · control: ${tr.hasControl ? 'sí' : 'no'}`,
+    const secs = d.firstPacketAt ? (d.lastPacketAt - d.firstPacketAt) / 1000 : 0;
+    const pct = (n) => (d.packets ? `${f0((n / d.packets) * 100)} %` : '–');
+    return [
+      `TENAX Indoor ${this.version} · informe del rodillo · ${new Date().toLocaleString('es-ES')}`,
+      `Navegador: ${navigator.userAgent}`,
+      `Rodillo: ${tr.connected ? tr.name : `sin conectar ahora (${tr.device?.name || '-'})`} · ${tr.mode || '-'} · control: ${tr.hasControl ? 'sí' : 'no'}`,
       `Funciones: ${tr.features ? JSON.stringify(tr.features) : 'no publicadas'} · rango ERG: ${tr.powerRange ? `${tr.powerRange.min}-${tr.powerRange.max} W` : '-'}`,
-      `Datos: ${f1(tr.dataHz)} Hz · potencia ${f0(d.power)} W · cadencia ${f0(d.cadence)} rpm`,
-      `Órdenes: última ${tgtText(d.sent)} · confirmada ${tgtText(d.acked)} · confirmación media ${f0(avg(d.ackSamples))} ms · rechazadas ${d.rejected} · sin respuesta ${d.timeouts}`,
-      `Cortes: ${d.disconnects} · reconexiones ${d.reconnects} · pérdidas de control ${d.controlLost}`,
+      `Datos ahora: ${f1(tr.dataHz)} Hz · potencia ${f0(d.power)} W · cadencia ${f0(d.cadence)} rpm · velocidad ${f1(d.speed)} km/h`,
+      `Toda la conexión: ${d.packets} paquetes en ${Math.floor(secs / 60)} min ${Math.floor(secs % 60)} s · con potencia ${pct(d.withPower)} (máx ${f0(d.maxPower)} W, media pedaleando ${d.withPower ? f0(d.sumPower / d.withPower) : '–'} W) · con cadencia ${pct(d.withCadence)} (máx ${f0(d.maxCadence)} rpm) · con velocidad ${pct(d.withSpeed)} (máx ${f1(d.maxSpeed)} km/h)`,
+      `Huecos sin datos de más de 3 s: ${d.gaps} · hueco máximo ${f1(d.maxGapMs / 1000)} s`,
+      `Órdenes: última ${tgtText(d.sent)} · confirmada ${tgtText(d.acked)} · enviadas ${d.sentCount} · confirmadas ${d.ackCount} · confirmación media ${f0(avg(d.ackSamples))} ms en las últimas ${d.ackSamples.length} (máx ${d.ackSamples.length ? f0(Math.max(...d.ackSamples)) : '–'} ms) · rechazadas ${d.rejected} · sin respuesta ${d.timeouts}`,
+      `Cortes: ${d.disconnects} · reconexiones ${d.reconnects} · pérdidas de control ${d.controlLost} · último estado: ${d.status || '-'}`,
       ...this.report,
-      '', '--- Registro Bluetooth ---', logText(),
     ].join('\n');
+  }
+
+  async copy() {
+    return this.share([this.reportText(), '', '--- Registro Bluetooth ---', logText()].join('\n'));
+  }
+
+  async share(txt) {
     try { await navigator.clipboard.writeText(txt); this.toast('Informe copiado: pégalo en el chat'); return; } catch { /* compartir */ }
     try { if (navigator.share) { await navigator.share({ title: 'Informe del rodillo', text: txt }); return; } } catch { /* nada */ }
     this.toast('No se pudo copiar; usa «Copiar registro» en Configuración');

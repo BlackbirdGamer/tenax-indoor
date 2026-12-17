@@ -15,15 +15,29 @@ export const bleSupported = () => typeof navigator !== 'undefined' && !!navigato
 // ---- Registro visible en pantalla ----
 export const bleLog = new EventTarget();
 const lines = [];
+// El registro se guarda en el navegador: si se cierra o recarga la página, el de la vez anterior sigue disponible
+const LOG_KEY = 'rodillo3d.blelog';
+let prevLog = '';
+try { prevLog = localStorage.getItem(LOG_KEY) || ''; } catch { /* sin almacenamiento */ }
+let saveTimer = null, bleUsed = false;
+function saveLog() {
+  saveTimer = null;
+  try { localStorage.setItem(LOG_KEY, `${new Date().toLocaleDateString('es-ES')}\n${lines.join('\n')}`); } catch { /* lleno o bloqueado */ }
+}
 export function log(msg) {
   const t = new Date().toLocaleTimeString('es-ES');
   const line = `${t}  ${msg}`;
   lines.push(line);
-  if (lines.length > 300) lines.shift();
+  if (lines.length > 400) lines.shift();
   console.log('[BLE]', msg);
   bleLog.dispatchEvent(new CustomEvent('line', { detail: line }));
+  // Solo se guarda (y sustituye al anterior) cuando en esta sesión se ha usado el Bluetooth de verdad
+  if (/^(Rodillo|Pulso)/.test(msg)) bleUsed = true;
+  if (bleUsed && !saveTimer) saveTimer = setTimeout(saveLog, 1500);
 }
 export const logText = () => lines.join('\n');
+// Registro de la vez anterior que se abrió la app (primera línea: fecha)
+export const prevLogText = () => prevLog;
 // Bluefy (iPad) a veces lanza cadenas u objetos sin name/message
 export function errText(e) {
   if (e == null) return 'error desconocido';
@@ -128,8 +142,11 @@ export class Trainer extends EventTarget {
   _freshDiag() {
     return {
       packets: 0, packetTimes: [], lastPacketAt: 0, power: null, cadence: null, speed: null, resistance: null,
-      sent: null, sentAt: 0, acked: null, ackAt: 0, ackMs: null, ackSamples: [], rejected: 0, timeouts: 0,
+      sent: null, sentAt: 0, sentCount: 0, ackCount: 0, acked: null, ackAt: 0, ackMs: null, ackSamples: [], rejected: 0, timeouts: 0,
       reconnects: 0, disconnects: 0, status: '', statusAt: 0, controlLost: 0,
+      // Resumen de toda la conexión: cuántos paquetes traían cada dato con valor > 0 y el máximo visto
+      withPower: 0, withCadence: 0, withSpeed: 0, maxPower: 0, maxCadence: 0, maxSpeed: 0, sumPower: 0,
+      firstPacketAt: 0, gaps: 0, maxGapMs: 0,
     };
   }
 
@@ -351,14 +368,14 @@ export class Trainer extends EventTarget {
         const t = this._pendingTarget;
         this._pendingTarget = null;
         const d = this.diag;
-        d.sent = t; d.sentAt = performance.now();
+        d.sent = t; d.sentAt = performance.now(); d.sentCount++;
         this._lastSendAt = d.sentAt;
         let res;
         try { res = await this._command(this._bytes(t)); }
         catch (e) { log(`Rodillo: error al enviar · ${errText(e)}`); res = -1; }
         if (res === 1) {
           this._sentKey = this._key(t);
-          d.acked = t; d.ackAt = performance.now(); d.ackMs = this._lastAckMs;
+          d.acked = t; d.ackAt = performance.now(); d.ackMs = this._lastAckMs; d.ackCount++;
           d.ackSamples.push(this._lastAckMs); if (d.ackSamples.length > 60) d.ackSamples.shift();
           this.dispatchEvent(new CustomEvent('ack', { detail: t }));
         } else if (res === 5) {
@@ -375,7 +392,12 @@ export class Trainer extends EventTarget {
 
   _noteData(d) {
     const g = this.diag, now = performance.now();
+    if (!g.firstPacketAt) g.firstPacketAt = now;
+    if (g.lastPacketAt) { const gap = now - g.lastPacketAt; if (gap > 3000) g.gaps++; if (gap > g.maxGapMs) g.maxGapMs = gap; }
     g.packets++; g.lastPacketAt = now;
+    if (d.power > 0) { g.withPower++; g.sumPower += d.power; if (d.power > g.maxPower) g.maxPower = d.power; }
+    if (d.cadence > 0) { g.withCadence++; if (d.cadence > g.maxCadence) g.maxCadence = d.cadence; }
+    if (d.speed > 0) { g.withSpeed++; if (d.speed > g.maxSpeed) g.maxSpeed = d.speed; }
     g.packetTimes.push(now); while (g.packetTimes.length && now - g.packetTimes[0] > 5000) g.packetTimes.shift();
     if (d.power !== undefined) g.power = d.power;
     if (d.cadence !== undefined) g.cadence = d.cadence;

@@ -13,7 +13,7 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=112" rel="stylesheet" />
+  <link href="css/style.css?v=113" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -144,7 +144,8 @@
           <div id="dg-test" class="dg-test"></div>
           <canvas id="dg-chart" class="dg-chart"></canvas>
         </div>
-        <div class="rbtns"><button id="dg-copy" class="ghost">Copiar informe para el chat</button></div>
+        <div class="rbtns"><button id="dg-copy" class="ghost">Copiar informe para el chat</button><button id="dg-copy-prev" class="ghost" hidden>Copiar informe de la sesión anterior</button></div>
+        <p class="mut small">El informe y el registro Bluetooth se guardan en este dispositivo: aunque cierres la app, la próxima vez podrás copiar el de la sesión anterior.</p>
       </div>
 
       <!-- Entrenar en ruta -->
@@ -576,6 +577,6 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=112"></script>
+  <script type="module" src="js/app.js?v=113"></script>
 </body>
 </html>
