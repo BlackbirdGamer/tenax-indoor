@@ -80,6 +80,9 @@ async function main() {
     const tw = performance.now();
     for (;;) {
       s._focus = null;
+      // en la app, _manage vuelve a pedir cada 20 fotogramas los trozos que se descartan al llegar los edificios del
+      // Catastro; aquí hay que pedirlos otra vez o se espera 3 min y se revisa sin suelo («colgada 12»)
+      s._ensure(need);
       s._buildSome(300);
       let ok = true;
       for (const k of need) if (!s.chunks.get(k)?.built) { ok = false; break; }

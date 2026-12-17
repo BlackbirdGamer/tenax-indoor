@@ -520,7 +520,7 @@ export class SceneCartoon {
   }
 
   // Altura de un vértice de la rejilla global (gi, gj) = (fx·G, fy·G): relieve + carretera de la ruta aplanada
-  vertexElev(gi, gj) {
+  vertexElev(gi, gj, raw = false) {
     const fx = gi / G, fy = gj / G;
     let h = this.demAt(fx, fy);
     const lat = y2lat(fy), lon = x2lon(fx);
@@ -557,9 +557,60 @@ export class SceneCartoon {
     if (pc?.has(key)) {
       let py = pc.get(key);
       if (py === null) { py = this._pathY(x, z, 14, true); pc.set(key, py); }
-      if (!isNaN(py)) h = py - 0.05;
+      if (!isNaN(py)) h = py - 0.05 - (raw ? 0 : this._lowerAt(gi, gj, pc));
     }
     return h;
+  }
+
+  // Regla de las curvas en cuesta (cualquier ruta): cada vértice de la franja va a la altura del perfil, pero el
+  // relieve entre vértices es un plano y la celda mide 7,7 m. En curvas de herradura y caminos en zigzag con mucha
+  // pendiente, ese plano quedaba hasta 60 cm por encima del camino en el interior de la curva (tierra tapando al
+  // ciclista). Se mira cada punto de la trayectoria (cada 2,5 m, en el centro y hacia los bordes) que cae en un
+  // triángulo de este vértice y, si el plano queda por encima, el vértice baja lo que sobra (como mucho 1,5 m).
+  _lowerAt(gi, gj, pc) {
+    if (!this._lowC || this._lowCP !== pc) { this._lowC = new Map(); this._lowCP = pc; }
+    const key = gi * 8388608 + gj;
+    let low = this._lowC.get(key);
+    if (low !== undefined) return low;
+    low = 0;
+    const R = new Map(), rawAt = (a, b) => { const k = a * 8388608 + b; let v = R.get(k); if (v === undefined) { v = this.vertexElev(a, b, true); R.set(k, v); } return v; };
+    const [x, z] = this.xz(y2lat(gj / G), x2lon(gi / G)), n = this.route.n, seen = new Set();
+    for (const qi of this._passesNear(x, z, 23 + (this._snapBig ? 25 : 0))) {
+      for (let f4 = Math.max(0, qi - 4) * 4; f4 < Math.min(n - 1, qi + 4) * 4; f4++) {
+        if (seen.has(f4)) continue;
+        seen.add(f4);
+        const k = f4 >> 2, t = (f4 & 3) / 4;
+        if (this.flag[k] || this.flag[k + 1] || isNaN(this.relev[k]) || isNaN(this.relev[k + 1])) continue;
+        const [px, pz] = this._pathXZ(f4);
+        if (Math.abs(px - x) > 14 || Math.abs(pz - z) > 14) continue;
+        const [qx, qz] = this._pathXZ(f4 + 1), L = Math.hypot(qx - px, qz - pz) || 1, nx = -(qz - pz) / L, nz = (qx - px) / L;
+        const rd = this.surf[k] ? this._mroad?.get(k) : null;
+        const hw = Math.min(3, rd ? (rd.cls === 'track' ? 1.6 : rd.cls === 'path' ? 1 : (ROADS[rd.cls]?.[0] ?? 4) / 2) : 1.5);
+        const y = this.relev[k] + (this.relev[k + 1] - this.relev[k]) * t - 0.05;
+        for (const s of [-1, -0.5, 0, 0.5, 1]) {
+          const [lat, lon] = this.ll(px + nx * hw * s, pz + nz * hw * s);
+          const gx = lon2x(lon) * G, gy = lat2y(lat) * G, i = Math.floor(gx), j = Math.floor(gy), u = gx - i, v = gy - j;
+          if (gi < i || gi > i + 1 || gj < j || gj > j + 1) continue;
+          // mismo reparto en triángulos que la malla: diagonal (i+1, j) – (i, j+1)
+          let tri, sY;
+          if (u + v <= 1) {
+            tri = [[i, j], [i + 1, j], [i, j + 1]];
+            if (!tri.some(([a, b]) => a === gi && b === gj)) continue;
+            const a = rawAt(i, j), b = rawAt(i + 1, j), c = rawAt(i, j + 1);
+            sY = a + (b - a) * u + (c - a) * v;
+          } else {
+            tri = [[i + 1, j + 1], [i, j + 1], [i + 1, j]];
+            if (!tri.some(([a, b]) => a === gi && b === gj)) continue;
+            const d = rawAt(i + 1, j + 1), c = rawAt(i, j + 1), b = rawAt(i + 1, j);
+            sY = d + (c - d) * (1 - u) + (b - d) * (1 - v);
+          }
+          if (sY - y > low) low = sY - y;
+        }
+      }
+    }
+    low = Math.min(1.5, low);
+    this._lowC.set(key, low);
+    return low;
   }
 
   // Altura del relieve en cada vértice tocado por la franja de la trayectoria (perfil de la ruta − 5 cm)
@@ -1705,6 +1756,23 @@ export class SceneCartoon {
       this.street[i] = name;
       // Firme: la calle, camino o carretera del mapa más cercana (a menos de 7 m)
       let bs = 7 * 7, surf = 0, sx = 0, sz = 0, mroad = null;
+      // Regla de las calles que se cruzan (cualquier ruta): una calle o camino que corta la ruta de través no es
+      // por donde va el ciclista. Si el GPS se aparta más de 2 m, solo vale un tramo que lleve su misma dirección
+      // (menos de 50°); si no, dos puntos seguidos caían en el cruce, el ciclista se quedaba parado 10 m en el mismo
+      // sitio mientras el perfil seguía subiendo y aparecía un escalón (1,4 m en el Camino de los Molinos de Ronda).
+      // En una curva cerrada (más de 60° entre la llegada y la salida) la cuerda no da la dirección: vale la de
+      // cualquiera de los dos lados.
+      const i0 = Math.max(0, i - 1), i1 = Math.min(route.n - 1, i + 1);
+      const dirs = [[this.rx[i1] - this.rx[i0], this.rz[i1] - this.rz[i0]]];
+      {
+        const ux = x - this.rx[i0], uz = z - this.rz[i0], vx = this.rx[i1] - x, vz = this.rz[i1] - z;
+        const lu = Math.hypot(ux, uz), lv = Math.hypot(vx, vz);
+        if (lu > 1 && lv > 1 && ux * vx + uz * vz < 0.5 * lu * lv) dirs.push([ux, uz], [vx, vz]);
+      }
+      const across = (bx, bz) => {
+        const lb = Math.hypot(bx, bz);
+        return !dirs.some(([dx, dz]) => { const l = Math.hypot(dx, dz); return l < 3 || Math.abs(dx * bx + dz * bz) >= 0.64 * l * lb; });
+      };
       for (const per of data.per) for (const rd of per.roads) {
         if (rd.cls === 'rail') continue;
         const p = rd.pts;
@@ -1713,6 +1781,7 @@ export class SceneCartoon {
           if (Math.min(ax, ax + bx) - 7 > x || Math.max(ax, ax + bx) + 7 < x || Math.min(az, az + bz) - 7 > z || Math.max(az, az + bz) + 7 < z) continue;
           const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1)));
           const d = (x - ax - bx * t) ** 2 + (z - az - bz * t) ** 2;
+          if (d < bs && d > 4 && across(bx, bz)) continue;
           if (d < bs) {
             bs = d; surf = (rd.cls === 'track' || rd.cls === 'path') && rd.surface !== 'paved' && !['cycleway', 'footway', 'pedestrian', 'steps'].includes(rd.sub) ? 2 : 1;
             // caminos y calles estrechas: al centro; calzadas anchas: se respeta el lado del GPS, pero dentro del asfalto
