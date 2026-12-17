@@ -116,14 +116,15 @@ html.m #setup .hs-mes, html.m #setup .hs-best { grid-column: 1 / -1; }
 #setup .home-3d .h3d-row button:hover, #setup .home-3d .h3d-row button:focus-visible { opacity: 1; background: rgba(255,255,255,.12); color: #fff; }
 #setup .home-3d .h3d-glasses[hidden] { display: none; }
 #setup .home-3d .h3d-glasses[aria-pressed=true] { color: #ffb27a; border-color: rgba(255,106,19,.45); }
-html.m #setup .home-3d .h3d-glasses { width: 26px; padding: 0; font-size: 0; } html.m #setup .home-3d .h3d-glasses::before { content: '🕶️'; font-size: 13px; }
+html.m #setup .home-3d .h3d-row .h3d-glasses { flex: 0 0 26px; width: 26px; padding: 0; font-size: 0; overflow: hidden; } html.m #setup .home-3d .h3d-row .h3d-glasses::before { content: '🕶️'; font-size: 13px; }
 #setup .home-3d .h3d-ico { font-style: normal; opacity: .8; }
-html.m #setup .home-3d .h3d-row { gap: 3px; right: 0; }
-html.m #setup .home-3d .h3d-row button { min-height: 24px; padding: 0 7px; font-size: 11px; }
+html.m #setup .rg-stage .home-3d { height: auto; }
+html.m #setup .home-3d .h3d-row { gap: 3px; right: 0; bottom: 0; max-width: 100%; }
+html.m #setup .home-3d .h3d-row button { min-height: 24px; padding: 0 6px; font-size: 11px; }
 html.m #setup .home-3d .h3d-ico { display: none; }
 @media (max-width: 600px) {
   #setup .home-3d .h3d-row { gap: 3px; right: 0; }
   #setup .home-3d .h3d-row button, #setup .rg-stage .home-3d .h3d-row .h3d-go { min-height: 24px; padding: 0 7px; font-size: 11px; }
   #setup .home-3d .h3d-ico { display: none; }
-  #setup .home-3d .h3d-row .h3d-glasses { width: 24px; padding: 0; font-size: 0; } #setup .home-3d .h3d-row .h3d-glasses::before { content: '🕶️'; font-size: 12px; }
+  #setup .home-3d .h3d-row .h3d-glasses, html.m #setup .home-3d .h3d-row .h3d-glasses { flex: 0 0 26px; width: 26px; padding: 0; font-size: 0; overflow: hidden; } #setup .home-3d .h3d-row .h3d-glasses::before { content: '🕶️'; font-size: 13px; }
 }
