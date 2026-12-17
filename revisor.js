@@ -21,6 +21,7 @@ export const TYPES = {
   obstaculo: 'Obstáculo en la trayectoria',
   colgada: 'Calzada colgada (el suelo cae junto al borde)',
   pared: 'Paredón de tierra pegado a la calzada',
+  firme: 'Franja de acera o tierra bajo el ciclista con una calzada asfaltada a menos de 3 m',
 };
 
 async function main() {
@@ -98,9 +99,26 @@ async function main() {
       const fb = s._riderY(fi), y0 = s._routeY(fi);
       const y = Math.max(s._groundXZ(x + hx * 0.55, z + hz * 0.55, y0, fb), s._groundXZ(x - hx * 0.55, z - hz * 0.55, y0, fb));
       const rd = s.surf[i] ? s._mroad?.get(i) : null;
+      // firme: el ciclista va por una acera, plaza, camino o senda del mapa teniendo una calzada a menos de 3 m
+      const firmeErr = (() => {
+        if ((f4 & 3) || !rd || !(['footway', 'pedestrian', 'steps', 'cycleway'].includes(rd.sub) || rd.cls === 'track' || rd.cls === 'path')) return false;
+        for (const t of s.tiles.values()) for (const per of t.data?.per || []) for (const r2 of per.roads) {
+          if (r2.sub || ['track', 'path', 'rail'].includes(r2.cls)) continue;
+          const p = r2.pts;
+          for (let k = 0; k + 3 < p.length; k += 2) {
+            const ax = p[k], az = p[k + 1], bx = p[k + 2] - ax, bz = p[k + 3] - az;
+            if (Math.min(ax, ax + bx) - 8 > x || Math.max(ax, ax + bx) + 8 < x || Math.min(az, az + bz) - 8 > z || Math.max(az, az + bz) + 8 < z) continue;
+            const tt = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1)));
+            const hwr = (HW[r2.cls] ?? 2.5);
+            if (Math.hypot(x - ax - bx * tt, z - az - bz * tt) < hwr + 3) return true;
+          }
+        }
+        return false;
+      })();
       const hw = rd ? Math.min(3, HW[rd.cls] ?? 2.5) : 1.2;
       const bridge = s.flag[i] || s.flag[i + 1];
       const e = {};
+      if (firmeErr) e.firme = 1;
       // superficie bajo el ciclista
       const hs = hitsDown(x, z, y + 2.4, 6, (o) => groundMats.has(o.material));
       const top = hs.find((h) => h.point.y <= y + 0.05) || hs[0];

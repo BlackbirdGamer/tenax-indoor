@@ -1761,7 +1761,7 @@ export class SceneCartoon {
       }
       this.street[i] = name;
       // Firme: la calle, camino o carretera del mapa más cercana (a menos de 7 m)
-      let bs = 7 * 7, surf = 0, sx = 0, sz = 0, mroad = null;
+      let bs = 7 * 7, bScore = Infinity, surf = 0, sx = 0, sz = 0, mroad = null;
       // Regla de las calles que se cruzan (cualquier ruta): una calle o camino que corta la ruta de través no es
       // por donde va el ciclista. Si el GPS se aparta más de 2 m, solo vale un tramo que lleve su misma dirección
       // (menos de 50°); si no, dos puntos seguidos caían en el cruce, el ciclista se quedaba parado 10 m en el mismo
@@ -1787,8 +1787,18 @@ export class SceneCartoon {
           if (Math.min(ax, ax + bx) - 7 > x || Math.max(ax, ax + bx) + 7 < x || Math.min(az, az + bz) - 7 > z || Math.max(az, az + bz) + 7 < z) continue;
           const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1)));
           const d = (x - ax - bx * t) ** 2 + (z - az - bz * t) ** 2;
-          if (d < bs && d > 4 && across(bx, bz)) continue;
-          if (d < bs) {
+          if (d < 49 && d > 4 && across(bx, bz)) continue;
+          // Regla de la calzada (cualquier ruta): no gana la línea del mapa más cercana sin más. El GPS suele ir 2-5 m
+          // a un lado y, en los pueblos con las aceras dibujadas aparte o en carreteras con un camino de tierra al lado,
+          // la línea más cercana era la acera o el camino: el ciclista iba por la acera y bajo sus ruedas salía una
+          // franja blanca o de tierra sobre el asfalto. Se mide la distancia al BORDE de cada vía (estar dentro de una
+          // calzada ancha cuenta como 0) y aceras, plazas y escaleras cuentan 3 m más lejos, y caminos, sendas y
+          // carriles bici 2 m más. Un camino de verdad (el GPS encima y la carretera a 5 m o más) sigue ganando.
+          const rhw = rd.sub === 'cycleway' ? 1.1 : rd.sub === 'footway' ? 1 : rd.sub === 'pedestrian' ? 4.5 : (ROADS[rd.cls]?.[0] ?? 4) / 2;
+          const pen = ['footway', 'pedestrian', 'steps'].includes(rd.sub) ? 3 : rd.cls === 'track' || rd.cls === 'path' || rd.sub === 'cycleway' ? 2 : 0;
+          const score = Math.max(0, Math.sqrt(d) - rhw * 0.8) + pen;
+          if (d < 49 && score < bScore) {
+            bScore = score;
             bs = d; surf = (rd.cls === 'track' || rd.cls === 'path') && rd.surface !== 'paved' && !['cycleway', 'footway', 'pedestrian', 'steps'].includes(rd.sub) ? 2 : 1;
             // caminos y calles estrechas: al centro; calzadas anchas: se respeta el lado del GPS, pero dentro del asfalto
             const px = ax + bx * t, pz = az + bz * t, dd = Math.sqrt(d) || 1;
