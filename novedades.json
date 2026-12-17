@@ -1,6 +1,12 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.83", "fecha": "2026-12-17", "novedades": [
+      "Avituallamientos en las rutas: cada 30 km, carpas TENAX con voluntarios que te ofrecen fruta, barritas y bidones, y gente animando.",
+      "Carreras militares: en Configuración > Carrera elige «Militar» y los puestos salen cada 12 km, con tiendas de campaña, camiones, aljibes y soldados de uniforme.",
+      "Público en la carretera: en los pueblos hay grupos animando y a veces calles enteras llenas; en el campo, alguna persona suelta. Nunca se meten en la calzada.",
+      "Los puestos nunca se meten en casas: si no caben, se mueven unos metros o se ponen más pequeños."
+    ] },
     { "version": "v0.9.82", "fecha": "2026-12-17", "novedades": [
       "Bidones nuevos: cada marca tiene bidones de varios colores, con su escudo y su nombre a un lado. Están en Tienda > Bicis > Bidones.",
       "Cuadros más cuidados: por gordos que sean, los tubos nunca tocan las ruedas. Junto a la rueda trasera hacen el recorte curvo, como las bicis aero de verdad.",

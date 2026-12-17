@@ -7,20 +7,20 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=157';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=158';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS, coastCrank } from './rider-params.js?v=157';
+import { RIDER_PARAMS, coastCrank } from './rider-params.js?v=158';
 const STAND_ROCK = 6 * Math.PI / 180; // vaivén de la bici de pie (el mismo que tools/build_stand_pose.py)
-import { applyKit } from './kit.js?v=157';
-import { equipped } from './shop.js?v=157';
-import { decodeMvt } from './mvt.js?v=157';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=157';
-import { Ortho, orthoCovers } from './ortho.js?v=157';
-import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=157';
-import { Facades } from './facades.js?v=157';
-import { ToonWeather } from './weather-toon.js?v=157';
-import { TenaxBrand } from './tenax-brand.js?v=157';
+import { applyKit } from './kit.js?v=158';
+import { equipped } from './shop.js?v=158';
+import { decodeMvt } from './mvt.js?v=158';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=158';
+import { Ortho, orthoCovers } from './ortho.js?v=158';
+import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=158';
+import { Facades } from './facades.js?v=158';
+import { ToonWeather } from './weather-toon.js?v=158';
+import { TenaxBrand } from './tenax-brand.js?v=158';
 // Suelo del campo según la ortofoto (ver soilClass): verde, verde amarillento, rastrojo, arado, descampado, monte, roca
 const SOIL = ['#9cc56b', '#b2c274', '#d6c57c', '#c9a77c', '#d9cba6', '#8fae60', '#c6bfae'].map((h) => new THREE.Color(h));
 
@@ -130,7 +130,7 @@ function loadTex(url) {
 }
 
 function facadeMaterial(grad) {
-  const tex = loadTex('textures/facades.png?v=157');
+  const tex = loadTex('textures/facades.png?v=158');
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   const m = new THREE.MeshToonMaterial({ vertexColors: true, map: tex, gradientMap: grad });
@@ -160,7 +160,7 @@ function facadeMaterial(grad) {
 // Tejados: textura de teja árabe hecha en Blender (tools/build_roof_tiles.py), repetida cada 2 m.
 // v < -500: azotea lisa (sin teja).
 function roofMaterial(grad) {
-  const tex = loadTex('textures/roof_tiles.png?v=157');
+  const tex = loadTex('textures/roof_tiles.png?v=158');
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 8;
@@ -311,7 +311,7 @@ export class SceneCartoon {
     // Farolas, bancos y árboles modelados en Blender (tools/build_props.py)
     this.props = {};
     try {
-      const gl = await new GLTFLoader().loadAsync('models/props.glb?v=157');
+      const gl = await new GLTFLoader().loadAsync('models/props.glb?v=158');
       gl.scene.traverse((o) => { if (o.isMesh) this.props[o.name] = o.geometry; });
       if (this.props.crown) this.treeGeo.crown = this.props.crown;
       if (this.props.trunk) this.treeGeo.trunk = this.props.trunk;
@@ -2241,6 +2241,7 @@ export class SceneCartoon {
   _buildChunk(c, data) {
     const tx = Math.floor(c.gcx / SUB), ty = Math.floor(c.gcy / SUB);
     const sub = data.per[(c.gcy - ty * SUB) * SUB + (c.gcx - tx * SUB)];
+    c.sub = sub; // edificios de este trozo (para colocar los avituallamientos sin chocar con ellos)
     const group = new THREE.Group();
     const h0 = this.h0;
 
@@ -2251,6 +2252,7 @@ export class SceneCartoon {
     const [cX0, cZ0] = this.xz(y2lat(gj0 / G), x2lon(gi0 / G));
     const [cX1, cZ1] = this.xz(y2lat((gj0 + N) / G), x2lon((gi0 + N) / G));
     const areas = data.areas.filter((a) => a.x1 >= cX0 && a.x0 <= cX1 && a.z1 >= cZ0 && a.z0 <= cZ1);
+    c.fields = areas.filter((a) => a.cls === 'track' || a.cls === 'pitch' || a.cls === 'stadium'); // el público no se pone en pistas ni campos
     const tmp = new THREE.Color();
     const rural = new Uint8Array(nv); // 1 = campo sin cartografiar (parcelas)
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
@@ -3218,6 +3220,7 @@ export class SceneCartoon {
         if (Math.hypot(p[0] - cp.x, p[2] - cp.z) < 400) tickCrowd(cr, t);
       }
     }
+    this.brand?.tick(performance.now() / 1000);
     if (this._overview) this.sky.position.copy(this.camera.position);
     this.renderer.render(this.scene, this.camera);
   }

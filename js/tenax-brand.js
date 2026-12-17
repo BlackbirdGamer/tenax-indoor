@@ -3,7 +3,9 @@
 // ruta: todo se coloca fuera de la calzada (con su anchura real del mapa), no se mete en edificios ni en otra pasada
 // de la propia ruta, y se apoya en el suelo que haya en cada pata. Se crea al acercarse y se quita al dejarlo atrás.
 import * as THREE from 'three';
-import { BRANDS } from './shop-brands.js?v=157';
+import { makeFeed, tickPeople } from './feed.js?v=158';
+import { RoadFans } from './fans.js?v=158';
+import { BRANDS } from './shop-brands.js?v=158';
 
 const OLIVE = '#4b5320', OLIVE_D = '#353b16', ORANGE = '#ff6a13', WHITE = '#f6f6f2', INK = '#17181b';
 const WORD = BRANDS.find((b) => b.id === 'tenax')?.word;
@@ -231,6 +233,7 @@ export class TenaxBrand {
     this.sc = sc;
     this.items = [];
     this.live = new Map();
+    this.people = new Map();
     const { route } = sc, T = route.total;
     if (!T || T < 300) return;
     this.items.push({ d: Math.min(18, T * 0.1), kind: 'start' });
@@ -247,9 +250,26 @@ export class TenaxBrand {
     this.items.push({ d: Math.min(45, T * 0.15), kind: 'flags', side: 1 });
     this.items.push({ d: Math.min(45, T * 0.15), kind: 'flags', side: -1 });
     if (T > 600) this.items.push({ d: T - 70, kind: 'flags', side: 1 }, { d: T - 70, kind: 'flags', side: -1 });
+    // Avituallamientos (solo decorado). Distancias típicas en bici: marchas cicloturistas, uno cada 30-50 km;
+    // carreras militares como los 101 km de La Legión, cada 10-15 km para los ciclistas (11 puestos en 101 km).
+    const mil = sc.raceType === 'militar', step = mil ? 12000 : 30000;
+    const feeds = [];
+    for (let f = step; f < T - (mil ? 3000 : 5000); f += step) feeds.push(f);
+    if (!feeds.length && T >= (mil ? 8000 : 20000)) feeds.push(T / 2);
+    feeds.forEach((f, k) => {
+      // que no coincida con un cartel
+      for (const it of this.items) if (Math.abs(it.d - f) < 250) f += 400;
+      this.items.push({ d: f, kind: 'feed', mil, variant: k, side: k % 2 ? -1 : 1 });
+    });
+    this.people = new Map();
+    this.fans = new RoadFans(sc, this); // público por la carretera (normas en fans.js)
   }
 
+  // movimiento de los voluntarios y soldados (cada fotograma, solo los puestos cercanos)
+  tick(t) { for (const list of this.people.values()) tickPeople(list, t); this.fans?.tick(t); }
+
   dispose() {
+    this.fans?.dispose();
     for (const o of this.live.values()) this._drop(o);
     this.live.clear();
   }
@@ -264,12 +284,15 @@ export class TenaxBrand {
     const ahead = this.sc.scoutAhead() + 200;
     for (let i = 0; i < this.items.length; i++) {
       const it = this.items[i];
-      const want = it.d > distance - 400 && it.d < distance + ahead;
-      if (!want) { if (this.live.has(i)) { this._drop(this.live.get(i)); this.live.delete(i); } continue; }
+      const dd = it.placedAt ?? it.d;
+      const want = dd > distance - 400 && it.d < distance + ahead;
+      if (!want) { if (this.live.has(i)) { this._drop(this.live.get(i)); this.live.delete(i); this.people.delete(i); } continue; }
       if (this.live.has(i) || it.skip) continue;
+      if (it.kind === 'feed') { const now = performance.now(); if (now < (it.next || 0)) continue; it.next = now + 3000; } // buscar sitio cuesta: cada 3 s
       const o = this._place(it); // null = el suelo aún no está construido (se reintenta)
-      if (o) { this.sc.scene.add(o); this.live.set(i, o); }
+      if (o) { this.sc.scene.add(o); this.live.set(i, o); if (o.userData.people) this.people.set(i, o.userData.people); }
     }
+    this.fans?.manage(distance); // después de los puestos: así ya se sabe dónde quedó cada uno
   }
 
   // anchura útil de la calzada en el punto i (media anchura, m) y hacia dónde va la ruta
@@ -283,7 +306,7 @@ export class TenaxBrand {
     const rd = sc._mroad?.get(i);
     const hw = rd ? (rd.sub === 'cycleway' ? 1.1 : rd.sub === 'footway' ? 1 : rd.sub === 'pedestrian' ? 4.5 : (ROAD_W[rd.cls] ?? 4) / 2) : 3;
     const keep = hw >= 3 ? hw * 0.55 : 0;
-    return { i, x, z, dx, dz, px: -dz, pz: dx, half: hw + keep, y0: sc._routeY(fi), fb: sc._riderY(fi) };
+    return { i, x, z, dx, dz, px: -dz, pz: dx, hw, half: hw + keep, y0: sc._routeY(fi), fb: sc._riderY(fi) };
   }
   _ground(F, x, z) { return this.sc._groundXZ(x, z, F.y0, NaN); }
   // ¿hay una pared o roca entre el centro de la calle y (x, z)? Devuelve la distancia al choque o Infinity
@@ -330,6 +353,7 @@ export class TenaxBrand {
       if (lx * F.px + lz * F.pz < 0) g.rotation.y += Math.PI;
       return g;
     }
+    if (it.kind === 'feed') return this._placeFeed(it);
     // carteles y banderas: al lado de la calzada; si un lado está ocupado, se prueba el otro
     for (const sx of [it.side || 1, -(it.side || 1)]) {
       const off = F.half + (it.kind === 'board' ? 2.6 : 1.6);
@@ -361,5 +385,145 @@ export class TenaxBrand {
     }
     it.skip = true; // no cabe en ningún lado: se omite
     return null;
+  }
+
+  // ---------------- Avituallamientos: normas para que nunca choquen con nada
+  // 1. Huella del puesto: 19 m a lo largo (cartel incluido) y 9,5 m hacia fuera (4,5 m en la versión reducida), con
+  //    1 m de margen. Dentro no puede haber nada construido: casas, tejados, gradas, monumentos, rocas, muros…
+  //    (se comprueba con una rejilla de rayos verticales cada 1,5 m y con rayos desde la calzada).
+  // 2. Ni otra pasada de la propia ruta (ida y vuelta, cruces) a menos de 4 m de la huella.
+  // 3. Ni puentes ni túneles en ±30 m, y el suelo de la huella casi llano (desnivel ≤ 1,5 m).
+  // 4. Lejos de los arcos, vallas y banderas (≥ 60 m).
+  // 5. Si el sitio no vale, se prueba el otro lado y luego se desplaza por la ruta (hasta ±800 m, primero hacia
+  //    delante); si no cabe el grande se busca sitio para el reducido; si no hay ningún sitio, ese puesto no se pone.
+  // Los árboles que queden dentro de la huella se quitan (se despeja el terreno), no cuentan como choque.
+  _obstacles() {
+    const sc = this.sc, out = [];
+    for (const c of sc.chunks.values()) {
+      if (!c.group) continue;
+      const ground = new Set(c.ground || []);
+      const skip = new Set([c.walls, sc.mat?.roofs].filter(Boolean)); // las casas se miran con sus planos (más exacto y rápido)
+      for (const o of c.group.children) if ((o.isMesh || o.isInstancedMesh) && !ground.has(o) && !skip.has(o) && !skip.has(o.material)) out.push(o);
+    }
+    return out;
+  }
+  // ¿algún edificio del mapa pisa el rectángulo (a, a+e, a+f) con 1 m de margen?
+  _buildingIn(ax, az, ex, ez, fx, fz) {
+    const le = Math.hypot(ex, ez), lf = Math.hypot(fx, fz);
+    const xs = [ax, ax + ex, ax + fx, ax + ex + fx], zs = [az, az + ez, az + fz, az + ez + fz];
+    const X0 = Math.min(...xs) - 1, X1 = Math.max(...xs) + 1, Z0 = Math.min(...zs) - 1, Z1 = Math.max(...zs) + 1;
+    const inRect = (x, z) => { const px = x - ax, pz = z - az, s = (px * ex + pz * ez) / le, t = (px * fx + pz * fz) / lf; return s > -1 && s < le + 1 && t > -1 && t < lf + 1; };
+    const inPoly = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { if ((r[i + 1] > z) !== (r[j + 1] > z) && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) c = !c; } return c; };
+    for (const c of this.sc.chunks.values()) for (const b of c.sub?.buildings || []) {
+      const r = b.rings?.[0];
+      if (!r) continue;
+      if (!b._bb) { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (let k = 0; k < r.length; k += 2) { x0 = Math.min(x0, r[k]); x1 = Math.max(x1, r[k]); z0 = Math.min(z0, r[k + 1]); z1 = Math.max(z1, r[k + 1]); } b._bb = [x0, x1, z0, z1]; }
+      const [x0, x1, z0, z1] = b._bb;
+      if (x1 < X0 || x0 > X1 || z1 < Z0 || z0 > Z1) continue;
+      for (let k = 0; k < r.length; k += 2) if (inRect(r[k], r[k + 1])) return true; // una esquina de la casa dentro
+      for (let s = -1; s <= le + 1; s += 1) for (let t = -1; t <= lf + 1; t += 1) { // o la huella dentro de la casa
+        const x = ax + (ex / le) * s + (fx / lf) * t, z = az + (ez / le) * s + (fz / lf) * t;
+        if (inPoly(r, x, z)) return true;
+      }
+    }
+    return false;
+  }
+  _isTree(o) { const t = this.sc.treeGeo; return o.isInstancedMesh && (o.geometry === t?.trunk || o.geometry === t?.crown); }
+  // ¿está libre la huella? Devuelve { ok, pending } (pending = suelo aún sin construir)
+  _footFree(F, sx, len0, len1, depth, base, obst) {
+    const sc = this.sc, off = F.half + 0.6;
+    const ux = F.dx * sx, uz = F.dz * sx, vx = F.px * sx, vz = F.pz * sx;
+    const x0 = F.x + vx * off, z0 = F.z + vz * off;
+    const W = (lx, lz) => [x0 + ux * lx + vx * lz, z0 + uz * lx + vz * lz];
+    this._vray ||= new THREE.Raycaster();
+    const down = new THREE.Vector3(0, -1, 0), o = new THREE.Vector3();
+    const solid = obst.filter((m) => !this._isTree(m));
+    { // casas del mapa (planta exacta)
+      const [ax, az] = W(len0, 0), [bx, bz] = W(len1, 0), [cx, cz] = W(len0, depth);
+      if (this._buildingIn(ax, az, bx - ax, bz - az, cx - ax, cz - az)) return { ok: false };
+    }
+    let lo = Infinity, hi = -Infinity;
+    for (let lx = len0 - 1; lx <= len1 + 1; lx += 2) {
+      for (let lz = 0.3; lz <= depth + 1; lz += 2) {
+        const [x, z] = W(lx, lz);
+        const g = this._ground(F, x, z);
+        if (Number.isNaN(g)) return { ok: false, pending: true };
+        lo = Math.min(lo, g); hi = Math.max(hi, g);
+        if (!solid.length) continue;
+        o.set(x, base + 25, z); this._vray.set(o, down); this._vray.far = 50;
+        const h = this._vray.intersectObjects(solid, false)[0];
+        if (h && h.point.y > g + 0.25) return { ok: false };
+      }
+    }
+    if (hi - lo > 1.5) return { ok: false }; // demasiado inclinado
+    // rayos horizontales desde la calzada (pillan paredes finas que la rejilla podría saltarse)
+    for (const lx of [len0, (len0 + len1) / 2, len1]) {
+      const [x, z] = W(lx, 0);
+      const F2 = { ...F, x: x - vx * off, z: z - vz * off };
+      if (this._wallDist(F2, sx) < off + depth + 1) return { ok: false };
+    }
+    // otra pasada de la ruta cerca de la huella
+    for (const lx of [len0, 0, len1]) for (const lz of [0, depth]) {
+      const [x, z] = W(lx, lz);
+      if (this._otherPass(F, x, z, 4 + 1.5)) return { ok: false };
+    }
+    return { ok: true, W, ux, uz, vx, vz, x0, z0 };
+  }
+  _placeFeed(it) {
+    const sc = this.sc, n = sc.route.n, T = sc.route.total;
+    const others = this.items.filter((o) => o !== it && o.kind !== 'feed').map((o) => o.d);
+    const obst = this._obstacles();
+    let pending = false;
+    const shifts = [0];
+    for (let k = 60; k <= 800; k += 60) shifts.push(k, -k);
+    for (const compact of [false, true]) {
+      const depth = compact ? 4.5 : 9.5;
+      for (const sh of shifts) {
+        const d = it.d + sh;
+        if (d < 300 || d > T - 300 || others.some((o) => Math.abs(o - d) < 60)) continue;
+        const fi = d / sc.route.step, i = Math.round(fi);
+        let bridge = false;
+        const r = Math.ceil(30 / sc.route.step);
+        for (let k = Math.max(0, i - r); k <= Math.min(n - 1, i + r) && !bridge; k++) bridge = !!sc.flag?.[k];
+        if (bridge) continue;
+        const F = this._frame(fi);
+        for (const sx of [it.side, -it.side]) {
+          const base0 = this._ground(F, F.x + F.px * sx * (F.half + 2), F.z + F.pz * sx * (F.half + 2));
+          if (Number.isNaN(base0)) { pending = true; continue; }
+          const f = this._footFree(F, sx, -9.5, 8.5, depth, base0, obst);
+          if (f.pending) { pending = true; continue; }
+          if (!f.ok) continue;
+          const [bx, bz] = f.W(0, 1.5);
+          const base = this._ground(F, bx, bz);
+          const gy = (lx, lz) => { const [x, z] = f.W(lx, lz); const y = this._ground(F, x, z); return Number.isNaN(y) ? 0 : y - base; };
+          const { group, people } = makeFeed(it.mil, it.variant, gy, compact);
+          group.position.set(f.x0, base, f.z0);
+          group.rotation.y = Math.atan2(-f.uz, f.ux);
+          group.userData.people = people;
+          this._clearTrees(obst, f.W, -9.5, 8.5, depth);
+          it.placedAt = d;
+          return group;
+        }
+      }
+      if (pending) return null; // el suelo de algún candidato aún no está: se vuelve a intentar luego
+    }
+    it.skip = true; // no hay sitio libre en 1,6 km: este puesto no se pone
+    return null;
+  }
+  // quita los árboles que caen dentro de la huella del puesto
+  _clearTrees(obst, W, len0, len1, depth) {
+    const [ax, az] = W(len0 - 1, -0.5), [bx, bz] = W(len1 + 1, -0.5), [cx, cz] = W(len0 - 1, depth + 1);
+    const ex = bx - ax, ez = bz - az, fx = cx - ax, fz = cz - az, le = ex * ex + ez * ez, lf = fx * fx + fz * fz;
+    const M = new THREE.Matrix4(), P = new THREE.Vector3(), Z = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (const m of obst) {
+      if (!this._isTree(m)) continue;
+      let changed = false;
+      for (let k = 0; k < m.count; k++) {
+        m.getMatrixAt(k, M); P.setFromMatrixPosition(M);
+        const px = P.x - ax, pz = P.z - az, s = (px * ex + pz * ez) / le, t = (px * fx + pz * fz) / lf;
+        if (s >= 0 && s <= 1 && t >= 0 && t <= 1) { m.setMatrixAt(k, Z); changed = true; }
+      }
+      if (changed) { m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere?.(); }
+    }
   }
 }
