@@ -876,3 +876,15 @@ a.hero.live-hero { text-decoration: none; color: inherit; margin-top: 10px; }
 #setup .lm-card p { margin: 0; flex: 1; }
 #setup .lm-card button { align-self: flex-start; margin-top: 4px; }
 #setup #live-race, #setup #live-gps { scroll-margin-top: 80px; }
+
+/* Traccar Client: opción recomendada para seguir en directo con el móvil */
+#setup .trc-card { display: grid; gap: 8px; margin: 10px 0 4px; padding: 14px; border-radius: 14px; background: linear-gradient(135deg, #3d4719, #4b5320); color: #f4f5ec; }
+#setup .trc-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; }
+#setup .trc-tag { background: #ff7a1a; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; }
+#setup .trc-card p { margin: 0; color: #e9ecdc; line-height: 1.5; }
+#setup .trc-stores { display: flex; gap: 8px; flex-wrap: wrap; }
+#setup .trc-store { flex: 1 1 150px; text-align: center; padding: 10px 12px; border-radius: 10px; background: #fff; color: #1b1e12; font-weight: 700; font-size: 14px; text-decoration: none; }
+#setup .trc-store:hover { background: #ffe6d3; }
+#setup .trc-steps { margin: 0; padding-left: 22px; display: grid; gap: 5px; font-size: 13.5px; line-height: 1.45; }
+#setup .trc-steps li::marker { color: #ffb68a; font-weight: 800; }
+#setup .trc-warn { background: #fff4e8; border-left: 3px solid #ff7a1a; padding: 8px 10px; border-radius: 6px; }

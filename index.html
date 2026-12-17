@@ -435,7 +435,7 @@
           <div class="lm-card"><span class="lm-ico">🏠</span><b>Rodillo</b><p class="mut small">Con el directo autorizado, empieza solo al pulsar «Empezar» en una ruta y termina al acabar. Te verán en 3D con tus vatios, pulso y cadencia.</p><button type="button" class="ghost" data-go="route">Elegir ruta ›</button></div>
           <div class="lm-card"><span class="lm-ico">📍</span><b>Salida en exterior</b><p class="mut small">Con el GPS de este móvil: verán por dónde vas en el mapa. Deja la pantalla encendida mientras ruedas.</p><button id="btn-outdoor" class="primary" type="button">📍 Emitir una salida en exterior</button></div>
           <div class="lm-card"><span class="lm-ico">🏁</span><b>Carrera o evento</b><p class="mut small">Pon el evento, tu dorsal y el track: verán cuánto te queda, la pendiente y tu llegada estimada.</p><button type="button" class="ghost" id="lm-race">Preparar mi carrera ›</button></div>
-          <div class="lm-card"><span class="lm-ico">⌚</span><b>GPS o reloj</b><p class="mut small">Sin tener TENAX abierto: tu Garmin, un GPS de bici o una app de seguimiento mandan tu posición.</p><button type="button" class="ghost" id="lm-gps">Conectar mi dispositivo ›</button></div>
+          <div class="lm-card"><span class="lm-ico">⌚</span><b>GPS o reloj</b><p class="mut small">Sin tener TENAX abierto: lo más fácil es Traccar en tu móvil (gratis, en directo y con la pantalla apagada). También tu Garmin o un GPS de bici.</p><button type="button" class="ghost" id="lm-gps">Conectar mi dispositivo ›</button></div>
         </div>
         <div class="block" id="live-race">
           <h3>🏁 Carrera o evento</h3>
@@ -453,6 +453,20 @@
         <div class="block" id="live-gps">
           <h3>⌚ Con tu GPS, reloj o ciclocomputador</h3>
           <p class="mut small">Sin tener TENAX abierto: un reloj o GPS de bici, o una app de seguimiento del móvil (que sigue funcionando con la pantalla apagada), mandan tu posición a tu canal. Tu enlace personal es el mismo para todos ellos.</p>
+          <div class="trc-card">
+            <div class="trc-top"><span class="trc-tag">Recomendado</span><b>📱 Traccar Client en tu móvil</b></div>
+            <p class="small">Gratis, sin anuncios y sin cuenta. Va en directo de verdad (cada 5 s) con la pantalla apagada y el móvil en el bolsillo o el maillot, con cualquier reloj o ciclocomputador que lleves.</p>
+            <div class="trc-stores">
+              <a class="trc-store" href="https://apps.apple.com/app/traccar-client/id843156974" target="_blank" rel="noopener">Descargar para iPhone</a>
+              <a class="trc-store" href="https://play.google.com/store/apps/details?id=org.traccar.client" target="_blank" rel="noopener">Descargar para Android</a>
+            </div>
+            <ol class="trc-steps">
+              <li><b>Instala Traccar Client</b> con el botón de tu móvil.</li>
+              <li>Aquí abajo pulsa <b>Crear mi enlace para GPS y relojes</b> y luego <b>Copiar</b>.</li>
+              <li>En Traccar, pega el enlace en <i>URL del servidor</i> (<i>Server URL</i>), pon <i>Precisión</i> en <b>Alta</b> e <i>Intervalo</i> en <b>5</b> segundos.</li>
+              <li>Acepta el permiso de ubicación <b>«Siempre»</b> y activa el <b>Seguimiento continuo</b>. Al terminar la salida, desactívalo.</li>
+            </ol>
+          </div>
           <div class="rbtns"><button id="gps-make" class="ghost" type="button">Crear mi enlace para GPS y relojes</button></div>
           <div id="gps-box" class="gps-box" hidden>
             <label class="fld">Tu enlace para dispositivos (privado: quien lo tenga puede emitir en tu canal)
@@ -460,10 +474,9 @@
             </label>
             <details class="howto"><summary>⌚ Garmin (reloj o Edge)</summary>
               <p class="small">Instala el campo de datos <b>TENAX Live</b> de Connect IQ, añádelo a una pantalla de datos de tu actividad de ciclismo y, en la app Garmin Connect › Connect IQ › TENAX Live › Ajustes, pega tu enlace. Al empezar la actividad, tu posición, pulso, potencia y cadencia salen en directo. En tiempo real (cada 5 s) en equipos con Connect IQ 5 o superior (Edge 540/840/1040/1050, Fenix 7 y 8, Forerunner 265/965…).</p>
+              <p class="small trc-warn"><b>Garmin más antiguos</b> (Fenix 6, Edge 530/830, Forerunner 245/945 y similares): Garmin no deja que un campo de datos envíe información en directo, como mucho una vez cada 5 minutos. Con ellos, usa <b>Traccar Client</b> en el móvil: tus seguidores te verán en tiempo real.</p>
             </details>
-            <details class="howto"><summary>📱 Traccar Client (iPhone y Android, gratis)</summary>
-              <p class="small">Instálala, en <i>Server URL</i> pega tu enlace, pon <i>Frequency</i> a 5 segundos y precisión alta, y activa el seguimiento. Funciona con la pantalla apagada y el móvil en el bolsillo.</p>
-            </details>
+            <p class="small trc-again">📱 <b>Traccar Client</b>: pega este enlace en <i>URL del servidor</i> y sigue los pasos de arriba.</p>
             <details class="howto"><summary>🗺️ OsmAnd (iPhone y Android)</summary>
               <p class="small">Complemento <i>Grabación de viaje</i> › Seguimiento en línea. En la dirección web pega tu enlace seguido de: <code id="gps-osmand"></code></p>
             </details>
