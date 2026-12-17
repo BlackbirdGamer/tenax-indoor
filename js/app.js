@@ -1,33 +1,34 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=166';
-import { BikePhysics } from './physics.js?v=166';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=166';
-import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=166';
-import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=166';
-import { readActivityFiles, summarize } from './activity.js?v=166';
-import { Scene3D } from './scene.js?v=166';
-import { Hud, toast } from './hud.js?v=166';
-import { download } from './tcx.js?v=166';
-import { buildFit } from './fit.js?v=166';
-import { Bridge } from './connect.js?v=166';
-import { PlaceNamer } from './places.js?v=166';
-import { ViewerSim } from './viewsim.js?v=166';
-import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=166';
-import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=166';
-import { TrainerDiag } from './diag.js?v=166';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=167';
+import { BikePhysics } from './physics.js?v=167';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=167';
+import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=167';
+import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=167';
+import { readActivityFiles, summarize } from './activity.js?v=167';
+import { Scene3D } from './scene.js?v=167';
+import { Hud, toast } from './hud.js?v=167';
+import { download } from './tcx.js?v=167';
+import { buildFit } from './fit.js?v=167';
+import { Bridge } from './connect.js?v=167';
+import { PlaceNamer } from './places.js?v=167';
+import { ViewerSim } from './viewsim.js?v=167';
+import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=167';
+import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=167';
+import { TrainerDiag } from './diag.js?v=167';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=166';
-import { Weather, PRESETS } from './weather.js?v=166';
-import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState, equipped } from './shop.js?v=166';
-import { initAchv, renderAchv, achvCheck, achvOverview, achvSummaryText } from './achievements.js?v=166';
-import { showHome3D } from './home3d.js?v=166';
-import { ringsHtml, statsHtml, saveGoals } from './homestats.js?v=166';
-import { LiveCast, liveIdentity, liveLink } from './live.js?v=166';
-import { OutdoorRide } from './outdoor.js?v=166';
-import { activeRace, loadRace, initRaceUI } from './race.js?v=166';
-import { Race, fmtHMS, country3 } from './compe.js?v=166';
-import { initCompeUI } from './compe-ui.js?v=166';
-import { flagImg } from './flags.js?v=166';
+import { MiniEarth } from './minimap3d.js?v=167';
+import { Weather, PRESETS } from './weather.js?v=167';
+import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState, equipped } from './shop.js?v=167';
+import { initAchv, renderAchv, achvCheck, achvOverview, achvSummaryText } from './achievements.js?v=167';
+import { showHome3D } from './home3d.js?v=167';
+import { initBoxDrag } from './boxdrag.js?v=167';
+import { ringsHtml, statsHtml, saveGoals } from './homestats.js?v=167';
+import { LiveCast, liveIdentity, liveLink } from './live.js?v=167';
+import { OutdoorRide } from './outdoor.js?v=167';
+import { activeRace, loadRace, initRaceUI } from './race.js?v=167';
+import { Race, fmtHMS, country3 } from './compe.js?v=167';
+import { initCompeUI } from './compe-ui.js?v=167';
+import { flagImg } from './flags.js?v=167';
 const mini = new MiniEarth('minimap3d');
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
 async function setupMini(toon) {
@@ -48,7 +49,7 @@ function miniTick(now) {
 const namer = new PlaceNamer();
 
 // Al subir la versión, añade arriba en novedades.json lo que trae (se enseña antes de actualizar).
-const APP_VERSION = 'v0.9.91';
+const APP_VERSION = 'v0.9.92';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -409,10 +410,10 @@ async function pickRoute(key) {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
     setRouteStatus('Cargando ruta…');
-    const r = await fetch(x.file + '?v=166');
+    const r = await fetch(x.file + '?v=167');
     await loadText(await r.text(), x.label, x.label);
     // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=166';
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=167';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
@@ -989,6 +990,8 @@ for (const box of minBoxes) {
   box.prepend(b);
   setMin(box, !!minState[box.dataset.min]);
 }
+// y se pueden mover (asa ✥) y agrandar o achicar (esquina ◢) con el dedo; ver js/boxdrag.js
+initBoxDrag(minBoxes);
 function toggleAllPanels() {
   const visible = minBoxes.filter((b) => b.offsetParent !== null || b.classList.contains('is-min'));
   const anyOpen = visible.some((b) => !b.classList.contains('is-min'));
@@ -1003,6 +1006,8 @@ const ro = new ResizeObserver(() => {
 });
 ro.observe($('viewer-bar')); ro.observe(document.querySelector('#hud .hudtop')); ro.observe(document.querySelector('#hud .controls'));
 $('vw-panels').onclick = toggleAllPanels;
+// rueda del ratón sobre los botones del visor: desplaza de lado
+document.querySelector('#hud .vw-btns').addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.currentTarget.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
 
 // ---------- Pantalla táctil: la escena no se mueve al tocarla ----------
 // En móvil y tablet solo responden los botones (minimizar, ampliar, menú, salir…). Arrastrar, pellizcar
@@ -1011,7 +1016,7 @@ const TOUCH = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoint
 if (TOUCH) {
   document.documentElement.classList.add('touch');
   $('vw-cam').querySelector('option[value="free"]')?.remove();
-  const scrollable = (t) => t.closest?.('.audit-list, #setup, .modal .card, select');
+  const scrollable = (t) => t.closest?.('.audit-list, #setup, .modal .card, select, .vw-btns, .md-body');
   const block = (e) => { if (!scrollable(e.target)) e.preventDefault(); };
   document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || !scrollable(e.target)) e.preventDefault(); }, { passive: false });
   for (const ev of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(ev, block, { passive: false });
@@ -1036,7 +1041,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=166');
+      const { SceneCartoon } = await import('./cartoon.js?v=167');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;

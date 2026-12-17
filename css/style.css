@@ -960,3 +960,23 @@ html.m #setup .trc-g { width: 62vw; max-width: 240px; }
 #setup .trc-manual .gps-box .fld { color: #e9ecdc; }
 #setup .sh-more { grid-column: 1 / -1; min-height: 44px; font-weight: 700; }
 #setup .sh-legal { margin: 28px 4px 8px; font-size: 11px; line-height: 1.4; color: #9a9c92; text-align: center; }
+
+/* Recuadros que se mueven (asa arriba al centro) y cambian de tamaño (esquina abajo a la derecha): js/boxdrag.js */
+#hud .boxgrip { position: absolute; top: 0; left: 50%; transform: translate(-50%, -45%); z-index: 3; width: 46px; height: 18px; padding: 0; margin: 0;
+  border-radius: 999px; border: 1px solid rgba(255,255,255,.35); background: rgba(75, 83, 32, .92); color: #fff; font-size: 11px; line-height: 16px;
+  cursor: grab; touch-action: none; opacity: .6; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+#hud .boxgrip:hover, #hud .dragging > .boxgrip { opacity: 1; }
+#hud .boxsize { position: absolute; right: 0; bottom: 0; z-index: 3; width: 22px; height: 22px; padding: 0; margin: 0; border: 0; border-radius: 0 0 12px 0;
+  background: linear-gradient(135deg, transparent 50%, rgba(255,106,19,.85) 50%); cursor: nwse-resize; touch-action: none; opacity: .7; }
+#hud .boxsize:hover, #hud .dragging > .boxsize { opacity: 1; }
+html.touch #hud .boxgrip { width: 54px; height: 22px; line-height: 20px; font-size: 13px; }
+html.touch #hud .boxsize { width: 28px; height: 28px; }
+#hud .box.dragging { box-shadow: 0 0 0 2px #ff6a13, 0 8px 24px rgba(0,0,0,.4); transition: none; }
+#hud .is-min.moved { transform: none !important; }
+
+/* Visor más pequeño: una sola fila; los botones se desplazan de lado con el dedo (o la rueda del ratón) */
+#hud .viewer-bar { width: min(560px, calc(100vw - 20px)); }
+#hud .vw-btns { display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-x;
+  scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); padding-right: 24px; }
+#hud .vw-btns::-webkit-scrollbar { display: none; }
+#hud .vw-btns > * { flex: none; scroll-snap-align: start; }

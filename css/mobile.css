@@ -368,3 +368,13 @@ html.m #hud #grade-tile .tr-state:not([hidden]) { display: block; grid-column: 1
 html.m #hud #grade-tile .tr-state.bad { color: #7a0d00; }
 html.m #setup .m-tabs button[data-tab=live] svg { stroke: #e0392b; }
 html.m #setup .rdetail input[type=number] { padding: 8px; font-size: 15px; }
+/* Visor en móvil: recuadro pequeño (no de lado a lado), botones más bajos y desplazables con el dedo */
+html.m #hud .viewer-bar { left: 50%; right: auto; transform: translateX(-50%); width: min(330px, calc(100vw - 16px)); padding: 4px 6px 5px !important; border-radius: 14px; }
+html.m #hud .viewer-bar.moved { transform-origin: 0 0; }
+html.m #hud .vw-info { font-size: 11px; gap: 8px; margin: 0 0 3px; }
+html.m #hud .vw-info > b { display: none; }
+html.m #hud .vw-btns > * { height: 34px; padding: 0 9px; font-size: 12.5px; border-radius: 10px; }
+html.m #hud .vw-btns .vw-goto > * { height: 34px; }
+html.m #hud .vw-btns .vw-goto input { width: 54px; }
+html.m #hud .vw-btns select { max-width: 120px; }
+@media (orientation: landscape) { html.m #hud .viewer-bar { width: min(440px, calc(100vw - 200px)); } }

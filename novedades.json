@@ -1,6 +1,10 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.92", "fecha": "2026-12-17", "novedades": [
+      "Recuadros a tu gusto: arrastra el asa ✥ de cualquier recuadro para llevarlo a otro sitio y la esquina naranja para hacerlo más grande o más pequeño. Dos toques en el asa lo devuelven a su sitio.",
+      "Visor más pequeño: los botones van en una fila que se desplaza con el dedo (o la rueda del ratón en el PC)."
+    ] },
     { "version": "v0.9.91", "fecha": "2026-12-17", "novedades": [
       "En «Ver el terreno del recorrido» siempre hay ciclistas rondando a tu alrededor: unos te pasan, aflojan y los vuelves a pasar. Al pedalear de verdad, la carrera sigue sus reglas (tu tiempo objetivo, el nivel y la grupeta)."
     ] },
