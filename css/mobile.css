@@ -308,3 +308,4 @@ html.m #hud .controls .sim b { min-width: 0; white-space: nowrap; }
   html.m #hud .viewer-bar { flex-wrap: nowrap; padding-right: 40px !important; }
   html.m #hud .vw-btns { flex: 1; min-width: 0; }
 }
+html.m #setup .home-3d { height: clamp(230px, 40vh, 330px); border-radius: 18px; }

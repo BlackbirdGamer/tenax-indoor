@@ -1,0 +1,117 @@
+// Ciclista del menú principal (three.js): de pie junto a su bici, con una mano en el manillar, respirando, cargando el
+// peso de una pierna a otra y mirando alrededor. Lleva lo equipado en la tienda (ropa, casco, gafas, zapatillas y bici)
+// y la bici del tipo elegido en Ajustes. Se puede girar arrastrando. Solo se dibuja mientras se ve el inicio.
+//
+// La animación «menu» va en un GLB pequeño (models/ciclista_menu_<tipo>.glb, tools/build_menu_pose.py) que solo
+// tiene el esqueleto: se aplica al modelo del ciclista por nombre de hueso, así no se descarga dos veces la malla.
+let stage = null;
+let pending = null;
+
+export function showHome3D(box, kind, look) {
+  if (!box) return;
+  pending = { kind, look };
+  (async () => {
+    try {
+      if (!stage) stage = await makeStage(box);
+      if (pending) await stage.show(pending.kind, pending.look);
+    } catch (e) {
+      console.warn('Ciclista del inicio', e);
+      box.classList.add('fail');
+    }
+  })();
+}
+export function stopHome3D() { stage?.stop(); }
+
+async function makeStage(box) {
+  const THREE = await import('three');
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=116');
+  const { applyKit } = await import('./kit.js?v=116');
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  box.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xf6f9ff, 0x9a9f80, 1.5));
+  const sun = new THREE.DirectionalLight(0xfff4e2, 2.0); sun.position.set(3, 5, 3); scene.add(sun);
+  const rim = new THREE.DirectionalLight(0xffffff, 0.7); rim.position.set(-3, 2.5, -3); scene.add(rim);
+  // sombra suave bajo ciclista y bici
+  const sh = document.createElement('canvas'); sh.width = sh.height = 128;
+  const g = sh.getContext('2d'); const grd = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+  grd.addColorStop(0, 'rgba(30,34,12,0.42)'); grd.addColorStop(1, 'rgba(30,34,12,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sh), transparent: true, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2; shadow.scale.set(1.5, 2.4, 1); shadow.position.set(0.18, 0.002, 0.1);
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+  const turn = new THREE.Group(); scene.add(turn);
+  const pivot = new THREE.Group(); pivot.position.set(-0.2, 0, -0.1); turn.add(pivot); // centro entre ciclista y bici
+  pivot.add(shadow);
+  const loader = new GLTFLoader();
+  const models = {};
+  let cur = null, raf = 0, last = 0, ang = 0, drag = null, vel = 0;
+  async function get(kind) {
+    if (!models[kind]) {
+      const p = RIDER_PARAMS[kind];
+      models[kind] = Promise.all([
+        loader.loadAsync(`models/${p.model}?v=${p.v}`),
+        loader.loadAsync(`models/ciclista_menu_${kind}.glb?v=${p.menuV || 1}`),
+      ]).then(([gl, menu]) => {
+        const m = gl.scene;
+        m.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+        const bones = new Set(); menu.scene.traverse((o) => bones.add(o.name));
+        // bielas y pedales quietos (las pistas del esqueleto de la pose de pedaleo no se usan)
+        const still = new THREE.AnimationMixer(m);
+        for (const c of gl.animations) {
+          const tr = c.tracks.filter((t) => !bones.has(t.name.split('.')[0]));
+          if (tr.length) still.clipAction(new THREE.AnimationClip(c.name, c.duration, tr)).play();
+        }
+        still.setTime(0);
+        const mixer = new THREE.AnimationMixer(m);
+        const clip = menu.animations.find((a) => a.name === 'menu') || menu.animations[0];
+        mixer.clipAction(clip).play();
+        mixer.setTime(Math.random() * clip.duration);
+        return { m, mixer };
+      });
+    }
+    return models[kind];
+  }
+  function size() {
+    const w = box.clientWidth, h = box.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false); cam.aspect = w / h;
+    // encuadre: ciclista entero (1,85 m) y la bici, también en pantallas estrechas
+    const dist = Math.max(4.2, 4.2 * 1.25 / Math.max(0.6, cam.aspect));
+    cam.position.set(0, 1.05, dist); cam.lookAt(0, 0.86, 0);
+    cam.updateProjectionMatrix();
+  }
+  const ro = new ResizeObserver(size); ro.observe(box);
+  box.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; drag = e.clientX; vel = 0; box.setPointerCapture(e.pointerId); box.classList.add('drag'); });
+  box.addEventListener('pointermove', (e) => { if (drag != null) { const d = (e.clientX - drag) * 0.01; ang += d; vel = d; drag = e.clientX; } });
+  const up = () => { drag = null; box.classList.remove('drag'); };
+  box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const BASE = -0.6; // de tres cuartos: la bici de lado y el ciclista mirando a cámara
+  function frame(t) {
+    raf = requestAnimationFrame(frame);
+    if (!box.isConnected || box.offsetParent === null || document.hidden) { stop(); return; }
+    const dt = last ? Math.min(0.1, (t - last) / 1000) : 0; last = t;
+    if (drag == null) { ang += vel; vel *= 0.9; }
+    turn.rotation.y = BASE + ang;
+    if (cur && !reduce) cur.mixer.update(dt);
+    renderer.render(scene, cam);
+  }
+  function stop() { cancelAnimationFrame(raf); raf = 0; last = 0; }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && cur && !raf && box.offsetParent) raf = requestAnimationFrame(frame); });
+  return {
+    async show(kind, look) {
+      const it = await get(kind);
+      if (cur?.m !== it.m) { if (cur) pivot.remove(cur.m); pivot.add(it.m); }
+      cur = it;
+      await applyKit(it.m, look, kind);
+      box.classList.remove('wait');
+      size();
+      if (!raf) raf = requestAnimationFrame(frame);
+    },
+    stop,
+  };
+}
