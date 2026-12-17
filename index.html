@@ -242,16 +242,22 @@
           <label class="fld">Altura (cm)<input id="set-heightCm" type="number" min="120" max="230" /></label>
           <label class="fld">Año de nacimiento<input id="set-birthYear" type="number" min="1920" max="2020" /></label>
           <label class="fld">FC máxima (ppm, opcional)<input id="set-hrMax" type="number" min="100" max="230" placeholder="Se estima sola" /></label>
+          <label class="fld">FC en reposo (ppm, opcional)<input id="set-hrRest" type="number" min="30" max="110" placeholder="Para las zonas de pulso" /></label>
+          <label class="fld">VO2 máx (opcional)<input id="set-vo2max" type="number" min="20" max="95" step="0.1" placeholder="Se estima solo" /></label>
           <label class="fld">FTP (W)<input id="set-ftp" type="number" min="50" max="600" /></label>
           <label class="fld">Peso de la bici (kg)<input id="set-bikeKg" type="number" min="5" max="30" step="0.1" /></label>
           <label class="chk wide"><input id="set-autoFtp" type="checkbox" /> <span>Subir el FTP automáticamente cuando mis entrenamientos muestren que ha mejorado</span></label>
         </div>
         <h3 class="sub">Calculado con tus entrenamientos</h3>
+        <p class="mut small">Si conectas Garmin o Strava, se usan sus datos. Mientras tanto, cada valor sale de lo que hayas escrito arriba o se calcula con tus sesiones en la app y las salidas importadas. Debajo de cada dato pone de dónde sale.</p>
         <div class="kpis" id="prof-kpis"></div>
         <h3 class="sub">Mejores potencias</h3>
         <div class="kpis" id="prof-best"></div>
         <h3 class="sub">Tus zonas de potencia</h3>
         <div id="prof-zones" class="zones"></div>
+        <h3 class="sub">Tus zonas de pulso</h3>
+        <p id="prof-hrz-note" class="mut small"></p>
+        <div id="prof-hrzones" class="zones"></div>
         <h3 class="sub">Últimas sesiones</h3>
         <div id="prof-hist" class="hist"></div>
         <div class="block imp">
@@ -518,6 +524,6 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=102"></script>
+  <script type="module" src="js/app.js?v=103"></script>
 </body>
 </html>

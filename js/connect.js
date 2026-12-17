@@ -60,13 +60,23 @@ export class Bridge {
     return any ? { value: Math.round(any.vO2MaxValue * 10) / 10, cycling: !!bike } : null;
   }
 
+  // FC en reposo: la más baja de los últimos 7 días del resumen diario de Garmin
+  async garminRestHr() {
+    const vals = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10);
+      try { const j = await this.call('/garmin/daily?date=' + d); if (j?.restingHeartRate) vals.push(j.restingHeartRate); } catch { /* día sin datos */ }
+    }
+    return vals.length ? Math.min(...vals) : null;
+  }
+
   // ---------- Strava ----------
   get strava() { try { return JSON.parse(localStorage.getItem(STRAVA_KEY) || 'null'); } catch { return null; } }
   set strava(v) { if (v) localStorage.setItem(STRAVA_KEY, JSON.stringify(v)); else localStorage.removeItem(STRAVA_KEY); }
 
   stravaAuthorize(clientId) {
     const redirect = location.origin + location.pathname;
-    const q = new URLSearchParams({ client_id: clientId, redirect_uri: redirect, response_type: 'code', approval_prompt: 'auto', scope: 'read,activity:read_all,activity:write', state: 'tenax-strava' });
+    const q = new URLSearchParams({ client_id: clientId, redirect_uri: redirect, response_type: 'code', approval_prompt: 'auto', scope: 'read,profile:read_all,activity:read_all,activity:write', state: 'tenax-strava' });
     location.href = 'https://www.strava.com/oauth/authorize?' + q;
   }
 
@@ -89,6 +99,12 @@ export class Bridge {
     const j = await this.call('/strava/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: s.refresh }) });
     this.strava = { ...s, access: j.access_token, refresh: j.refresh_token || s.refresh, exp: j.expires_at };
     return j.access_token;
+  }
+
+  // FTP y peso que el deportista tiene en su perfil de Strava
+  async stravaAthlete() {
+    const tok = await this.stravaAccess();
+    return this.call('/strava/api/athlete', { headers: { 'X-Strava-Token': tok } });
   }
 
   // Sube la sesión (FIT) y espera a que Strava la procese. Devuelve el id de la actividad.

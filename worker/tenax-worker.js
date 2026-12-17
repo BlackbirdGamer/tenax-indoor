@@ -57,6 +57,11 @@ export default {
           const r = await get('/download-service/files/activity/' + m[1], 'application/zip, application/x-zip-compressed, application/octet-stream');
           return reply(await r.arrayBuffer(), r.ok ? 200 : r.status, 'application/zip');
         }
+        if (path === '/garmin/daily') {
+          const d = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('date') || '') ? url.searchParams.get('date') : new Date().toISOString().slice(0, 10);
+          const r = await get('/usersummary-service/usersummary/daily?calendarDate=' + d);
+          return reply(r.status === 204 ? '{}' : await r.text(), r.ok ? 200 : r.status);
+        }
         if (path === '/garmin/hrzones') {
           const r = await get('/biometric-service/heartRateZones/v2');
           return reply(await r.text(), r.ok ? 200 : r.status);
@@ -77,7 +82,7 @@ export default {
         // Solo lo necesario: tokens, caducidad y nombre del deportista
         return reply({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at, athlete: j.athlete ? { firstname: j.athlete.firstname } : undefined, error: r.ok ? undefined : (j.message || 'Strava rechazó la conexión') }, r.ok ? 200 : r.status);
       }
-      const s = path.match(/^\/strava\/api\/(uploads(?:\/\d+)?|athlete\/activities)$/);
+      const s = path.match(/^\/strava\/api\/(uploads(?:\/\d+)?|athlete|athlete\/activities)$/);
       if (s) {
         const tok = req.headers.get('X-Strava-Token');
         if (!tok) return reply({ error: 'Falta el token de Strava' }, 401);

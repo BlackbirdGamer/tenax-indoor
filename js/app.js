@@ -9,7 +9,7 @@ import { Scene3D } from './scene.js?v=102';
 import { Hud, toast } from './hud.js?v=102';
 import { download } from './tcx.js?v=102';
 import { buildFit } from './fit.js?v=102';
-import { Bridge } from './connect.js?v=102';
+import { Bridge } from './connect.js?v=103';
 import { PlaceNamer } from './places.js?v=102';
 import { ViewerSim } from './viewsim.js?v=102';
 import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, blockStars } from './workouts.js?v=102';
@@ -38,7 +38,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.24';
+const APP_VERSION = 'v0.9.25';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -48,7 +48,7 @@ const SAMPLES = [
 // ---------- Ajustes y datos personales (se guardan en este navegador) ----------
 const DEFAULTS = {
   riderKg: 75, bikeKg: 9, ftp: 220, difficulty: 100, googleKey: '', ionToken: '', mlyToken: '', bikeType: 'auto',
-  name: '', heightCm: '', birthYear: '', hrMax: '', autoFtp: true, graphics: 'toon',
+  name: '', heightCm: '', birthYear: '', hrMax: '', hrRest: '', vo2max: '', autoFtp: true, graphics: 'toon',
   workerUrl: '', workerKey: '', descent: 'real', autoStrava: false, weather: 'real', weatherHour: 'real',
 };
 const settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}') };
@@ -134,7 +134,14 @@ function renderHome() {
     kpi('Sesiones', fmtN(t.n)) + kpi('Distancia total', fmtN(t.km, t.km < 10 ? 1 : 0), 'km');
   $('home-points').textContent = `${fmtN(points())} pts`;
 }
+// Datos que llegan de Garmin o Strava (tienen prioridad); si no hay, lo que escribe el usuario o lo calculado con sus sesiones
+const EXT_KEY = 'rodillo3d.ext';
+function ext() { try { return JSON.parse(localStorage.getItem(EXT_KEY) || '{}'); } catch { return {}; } }
+function setExt(patch) { localStorage.setItem(EXT_KEY, JSON.stringify({ ...ext(), ...patch })); }
+const fromApp = (x) => `de ${x.src}, ${new Date(x.at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`;
 function hrMaxNow() {
+  const e = ext().hrMax;
+  if (e?.v) return { v: e.v, note: fromApp(e) };
   if (Number(settings.hrMax)) return { v: Number(settings.hrMax), note: 'introducida por ti' };
   const rec = records().hrMax;
   const age = Number(settings.birthYear) ? new Date().getFullYear() - Number(settings.birthYear) : 0;
@@ -142,6 +149,21 @@ function hrMaxNow() {
   if (rec && rec >= est) return { v: rec, note: 'la más alta registrada' };
   if (est) return { v: est, note: `estimada por edad (${age} años)` };
   return rec ? { v: rec, note: 'la más alta registrada' } : null;
+}
+function hrRestNow() {
+  const e = ext().hrRest;
+  if (e?.v) return { v: e.v, note: fromApp(e) };
+  if (Number(settings.hrRest)) return { v: Number(settings.hrRest), note: 'introducida por ti' };
+  return null;
+}
+// VO2 máx: Garmin › el tuyo › estimado con tu mejor potencia de 5 min (fórmula ACSM: 10,8 × W/kg + 7)
+function vo2Now() {
+  const e = ext().vo2;
+  if (e?.v) return { v: e.v, note: fromApp(e) + (e.cycling ? ' (bici)' : '') };
+  if (Number(settings.vo2max)) return { v: Number(settings.vo2max), note: 'introducido por ti' };
+  const p5 = records().best[300];
+  if (p5 && settings.riderKg) return { v: Math.round((10.8 * p5 / settings.riderKg + 7) * 10) / 10, note: 'estimado con tu mejor 5 min' };
+  return null;
 }
 function histDetail(x) {
   const parts = [];
@@ -155,14 +177,16 @@ function renderProfile() {
   const ftp = settings.ftp, kg = settings.riderKg;
   const est = estimateFtp();
   const t = totals();
-  const hm = hrMaxNow();
+  const hm = hrMaxNow(), hr0 = hrRestNow(), vo2 = vo2Now(), sv = ext().strava;
   const cm = Number(settings.heightCm);
   $('prof-kpis').innerHTML =
-    kpi('FTP actual', fmtN(ftp), 'W') +
+    kpi('FTP actual', fmtN(ftp), 'W', sv?.ftp ? `en Strava: ${fmtN(sv.ftp)} W` : '') +
     kpi('FTP estimado', est ? fmtN(est) : '–', est ? 'W' : '', est ? '95 % de tu mejor 20 min' : 'necesita un esfuerzo de 20 min') +
     kpi('W/kg al FTP', fmtN(ftp / kg, 2)) +
     (cm ? kpi('IMC', fmtN(kg / (cm / 100) ** 2, 1)) : '') +
     kpi('FC máxima', hm ? fmtN(hm.v) : '–', hm ? 'ppm' : '', hm?.note || 'pon tu año de nacimiento') +
+    kpi('FC en reposo', hr0 ? fmtN(hr0.v) : '–', hr0 ? 'ppm' : '', hr0?.note || 'escríbela arriba o trae Garmin') +
+    kpi('VO2 máx', vo2 ? fmtN(vo2.v, 1) : '–', vo2 ? 'ml/kg/min' : '', vo2?.note || 'necesita un esfuerzo de 5 min') +
     kpi('Sesiones', fmtN(t.n)) + kpi('Distancia', fmtN(t.km, t.km < 10 ? 1 : 0), 'km') +
     kpi('Tiempo', fmtN(t.s / 3600, 1), 'h') + kpi('Desnivel', fmtN(t.up), 'm');
   const best = records().best;
@@ -176,6 +200,14 @@ function renderProfile() {
     lo = hi;
     return row;
   }).join('');
+  // Zonas de pulso: con FC en reposo, método Karvonen (reserva de pulso); si no, % de la FC máxima
+  const HRZ = [['Z1', 'Recuperación', 0.5, 0.6, '#7f8c8d'], ['Z2', 'Resistencia', 0.6, 0.7, '#3498db'], ['Z3', 'Tempo', 0.7, 0.8, '#27ae60'], ['Z4', 'Umbral', 0.8, 0.9, '#f39c12'], ['Z5', 'Máximo', 0.9, 1, '#e74c3c']];
+  if (hm) {
+    const r0 = hr0?.v || 0;
+    const at = (f) => Math.round(r0 + f * (hm.v - r0));
+    $('prof-hrzones').innerHTML = HRZ.map(([z, n, a, b, c]) => `<div class="zone-row" style="border-left-color:${c}"><b>${z}</b><span>${n}</span><span>${at(a)}–${b === 1 ? hm.v : at(b) - 1} ppm</span></div>`).join('');
+    $('prof-hrz-note').textContent = r0 ? 'Calculadas con tu FC máxima y en reposo (reserva de pulso).' : 'Calculadas con tu FC máxima. Si pones tu FC en reposo, serán más precisas.';
+  } else { $('prof-hrzones').innerHTML = ''; $('prof-hrz-note').textContent = 'Pon tu año de nacimiento o tu FC máxima para verlas.'; }
   const h = history().slice(0, 10);
   $('prof-hist').innerHTML = h.length ? h.map((x) =>
     `<div class="hrow"><span><b>${x.kind === 'outdoor' ? '<em class="xtag">Exterior</em> ' : ''}${esc(x.route)}</b><br><small>${new Date(x.date).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}</small></span>` +
@@ -1239,7 +1271,13 @@ $('btn-strava').onclick = async () => {
     bridge.stravaAuthorize(p.stravaClientId);
   } catch (e) { toast('No se pudo conectar: ' + e.message); }
 };
-bridge.stravaCallback().then((ok) => { if (ok) { toast('Strava conectado'); go('config'); } renderConnections(); })
+bridge.stravaCallback().then(async (ok) => {
+  if (ok) {
+    toast('Strava conectado'); go('config');
+    try { const a = await bridge.stravaAthlete(); if (a) setExt({ strava: { ftp: a.ftp || null, weight: a.weight || null, at: Date.now() } }); } catch (e) { console.warn(e); }
+  }
+  renderConnections();
+})
   .catch((e) => { toast(e.message, 6000); renderConnections(); });
 $('btn-garmin').onclick = async () => {
   const st = $('act-status');
@@ -1258,10 +1296,14 @@ $('btn-garmin').onclick = async () => {
     const r = await readActivityFiles(files, { ftp: settings.ftp, onProgress: (i, n) => { st.textContent = `Leyendo ${i} de ${n}…`; } });
     let extra = '';
     try {
+      const at = Date.now();
       const hr = await bridge.garminHrMax();
-      if (hr && !settings.hrMax) { settings.hrMax = hr; localStorage.setItem('rodillo3d.settings', JSON.stringify(settings)); fillSettings(); extra += ` FC máxima de Garmin: ${hr}.`; }
+      if (hr) { setExt({ hrMax: { v: hr, src: 'Garmin', at } }); extra += ` FC máxima de Garmin: ${hr}.`; }
       const vo2 = await bridge.garminVo2();
-      if (vo2) extra += ` VO2 máx${vo2.cycling ? ' en bici' : ''}: ${vo2.value}.`;
+      if (vo2) { setExt({ vo2: { v: vo2.value, cycling: vo2.cycling, src: 'Garmin', at } }); extra += ` VO2 máx${vo2.cycling ? ' en bici' : ''}: ${vo2.value}.`; }
+      const rest = await bridge.garminRestHr();
+      if (rest) { setExt({ hrRest: { v: rest, src: 'Garmin', at } }); extra += ` FC en reposo: ${rest}.`; }
+      renderProfile();
     } catch (e) { console.warn(e); }
     if (!rides.length) st.textContent = 'No hay salidas nuevas en Garmin.' + extra;
     else applyImport(r, st, extra);
