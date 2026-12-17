@@ -1,0 +1,8 @@
+<settings>
+    <setting propertyKey="@Properties.pushUrl" title="@Strings.PushUrlTitle">
+        <settingConfig type="alphaNumeric"/>
+    </setting>
+    <setting propertyKey="@Properties.every" title="@Strings.EveryTitle">
+        <settingConfig type="numeric" min="3" max="60"/>
+    </setting>
+</settings>

@@ -5,7 +5,7 @@
 import { TENAX_BRIDGE } from '../js/connect.js?v=119';
 import { PlaceNamer } from '../js/places.js?v=126';
 
-const LIVE_VERSION = 'v1.1'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
+const LIVE_VERSION = 'v1.2'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 const ownBridge = (() => { try { return JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}').workerUrl || ''; } catch { return ''; } })();
@@ -13,6 +13,8 @@ const BRIDGE = (qs.get('b') || ownBridge || TENAX_BRIDGE || '').trim().replace(/
 const WS = BRIDGE.replace(/^http/, 'ws') + '/live/ws';
 const fmt1 = (n) => n.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const fmtT = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+const SRC = { garmin: 'Garmin', traccar: 'Traccar', osmand: 'OsmAnd', gpslogger: 'GPSLogger', locus: 'Locus', gps: 'GPS' };
+const srcName = (s) => (s ? SRC[s] || s.charAt(0).toUpperCase() + s.slice(1) : '');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jerseySvg = (k = {}) => `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M13 5l-9 6 4 9 4-2v18h16V18l4 2 4-9-9-6c-1 3-4 5-7 5s-6-2-7-5z" fill="${esc(k.m || '#4b5320')}" stroke="rgba(0,0,0,.35)" stroke-width="1.2"/><path d="M12 22h16v4H12z" fill="${esc(k.a || '#ff6a13')}"/></svg>`;
 
@@ -54,8 +56,8 @@ function renderList(riders) {
     const km = (r.d || 0) / 1000;
     return `<button class="rider" data-id="${esc(r.id)}">
       <span class="av" style="background:${esc(r.color || '#4b5320')}22">${jerseySvg({ m: r.color })}</span>
-      <span><h3>${esc(r.name)}</h3><p>${r.mode === 'out' ? 'Rodando en la calle con GPS' : esc(r.route)}</p><p>${fmt1(km)}${r.mode === 'out' ? '' : ' de ' + fmt1((r.total || 0) / 1000)} km · ${fmtT(r.el)} ${r.viewers ? '· 👁 ' + r.viewers : ''}</p>
-      <span class="chip ${r.pause ? 'p' : ''}"><i></i>${r.pause ? 'EN PAUSA' : 'EN DIRECTO'}</span> <span class="mode ${r.mode === 'out' ? 'out' : 'in'}">${r.mode === 'out' ? '📍 EXTERIOR' : '🏠 TENAX INDOOR'}</span></span>
+      <span><h3>${esc(r.name)}</h3><p>${r.mode === 'out' ? (r.src ? `Rodando en la calle · posición de su ${esc(srcName(r.src))}` : 'Rodando en la calle con GPS') : esc(r.route)}</p><p>${fmt1(km)}${r.mode === 'out' ? '' : ' de ' + fmt1((r.total || 0) / 1000)} km · ${fmtT(r.el)} ${r.viewers ? '· 👁 ' + r.viewers : ''}</p>
+      <span class="chip ${r.pause ? 'p' : ''}"><i></i>${r.pause ? 'EN PAUSA' : 'EN DIRECTO'}</span> <span class="mode ${r.mode === 'out' ? 'out' : 'in'}">${r.mode === 'out' ? '📍 EXTERIOR' + (r.src ? ' · ' + esc(srcName(r.src)).toUpperCase() : '') : '🏠 TENAX INDOOR'}</span></span>
       ${r.mode === 'out' ? '' : `<span class="pw">${Math.round(r.p || 0)}<small>vatios</small></span>`}</button>`;
   }).join('');
 }
@@ -164,8 +166,8 @@ function startWatch(m) {
   cur = { ...m, out, pts, total: out ? 0 : m.route.total };
   document.title = `${m.name} en directo · TENAX Live`;
   $('w-name').textContent = m.name;
-  $('w-route').textContent = out ? 'Salida en exterior · posición GPS real' : m.route.name + ' · ' + fmt1(m.route.total / 1000) + ' km';
-  $('w-mode').textContent = out ? '📍 EXTERIOR' : '🏠 TENAX INDOOR';
+  $('w-route').textContent = out ? `Salida en exterior · ${m.src ? 'posición de su ' + srcName(m.src) : 'posición GPS real'}` : m.route.name + ' · ' + fmt1(m.route.total / 1000) + ' km';
+  $('w-mode').textContent = out ? '📍 EXTERIOR' + (m.src ? ' · ' + srcName(m.src).toUpperCase() : '') : '🏠 TENAX INDOOR';
   $('w-mode').className = 'wmode ' + (out ? 'out' : 'in');
   $('watch').classList.toggle('out', out);
   $('l-g').textContent = out ? 'Altitud' : 'Pendiente';

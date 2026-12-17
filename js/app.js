@@ -41,7 +41,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.45';
+const APP_VERSION = 'v0.9.46';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -1476,6 +1476,32 @@ $('od-go').onclick = () => {
   outdoor.start({ name: settings.liveName || settings.name, equip: equipped(), bikeKind: settings.bikeType === 'montana' ? 'montana' : 'carretera', priv: settings.livePrivate });
 };
 addEventListener('pagehide', () => outdoor.stop());
+
+// ---------- GPS, relojes y apps de seguimiento ----------
+// La app registra el canal en el puente (nombre, maillot, zona privada) y da el enlace al que los dispositivos mandan la posición.
+const deviceUrl = () => { const me = liveIdentity(); return `${bridge.base}/live/push/${me.id}/${me.key}`; };
+async function registerDevices(show) {
+  if (!settings.liveOn) { toast('Primero marca «Autorizo emitir mis entrenamientos»', 3500); return; }
+  if (!bridge.configured) { toast('Aún no disponible: falta montar el puente de TENAX', 4000); return; }
+  const me = liveIdentity();
+  $('gps-state').textContent = 'Activando tu enlace…';
+  try {
+    const kit = liveCast.kitOf ? liveCast.kitOf(equipped(), settings.bikeType === 'montana' ? 'montana' : 'carretera') : null;
+    await bridge.call('/live/device', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: me.id, key: me.key, name: settings.liveName || settings.name || 'Ciclista TENAX', kit, priv: settings.livePrivate }) });
+    localStorage.setItem('rodillo3d.liveDev', '1');
+    $('gps-url').value = deviceUrl();
+    $('gps-osmand').textContent = '?lat={0}&lon={1}&altitude={4}&src=osmand';
+    $('gps-gpslogger').textContent = '?lat=%LAT&lon=%LON&altitude=%ALT&src=gpslogger';
+    $('gps-box').hidden = false;
+    $('gps-state').textContent = 'Enlace activo. Cuando tu dispositivo mande posiciones, aparecerás en directo como «EXTERIOR».';
+    if (show) $('gps-box').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } catch (e) { $('gps-state').textContent = 'No se pudo activar: ' + e.message; $('gps-box').hidden = false; }
+}
+$('gps-make').onclick = () => registerDevices(true);
+$('gps-copy').onclick = async () => { try { await navigator.clipboard.writeText($('gps-url').value); toast('Enlace copiado', 1800); } catch { $('gps-url').select(); } };
+// Si ya lo creó, se mantiene al día (nombre, maillot y zona privada) al cambiar los ajustes del directo
+for (const k of ['liveName', 'livePrivate']) $('set-' + k).addEventListener('change', () => { if (localStorage.getItem('rodillo3d.liveDev') && settings.liveOn) registerDevices(false); });
+if (localStorage.getItem('rodillo3d.liveDev') && settings.liveOn && bridge.configured) registerDevices(false);
 
 $('live-sharebtn').onclick = () => {
   const url = $('live-link').href;

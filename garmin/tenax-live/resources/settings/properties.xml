@@ -1,0 +1,4 @@
+<properties>
+    <property id="pushUrl" type="string"></property>
+    <property id="every" type="number">5</property>
+</properties>

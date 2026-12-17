@@ -53,19 +53,23 @@ export class LiveCast {
   start({ name, route, equip, bikeKind, priv, outdoor }) {
     this.stop(true);
     if (!this.bridge.configured) { this.onstatus('nobridge'); return false; }
-    const col = (slot) => ({ ...DEFAULT_COLORS[slot], ...(ITEM[equip?.[slot]]?.colors || {}) });
-    const mai = col('maillot'), bike = col(bikeKind === 'montana' ? 'bici_montana' : 'bici_carretera');
+    const kit = this.kitOf(equip, bikeKind);
     const hide = !outdoor && priv && route.total > PRIVATE_M * 3 ? [PRIVATE_M, route.total - PRIVATE_M] : null;
     this.hello = {
       t: 'hello', mode: outdoor ? 'out' : 'in', name: (name || 'Ciclista TENAX').slice(0, 40), start: Date.now(),
-      kit: {
-        m: mai.m, s: mai.s, a: mai.a, b: col('culote').b, h: col('casco').shell, bike: bike.frame,
-      },
+      kit,
       route: outdoor ? { name: 'Salida en exterior', total: 0, pts: [] } : { name: route.name, total: Math.round(route.total), pts: routePoints(route, hide), hide },
     };
     this.on = true; this.retry = 0;
     this.connect();
     return true;
+  }
+
+  // Colores del maillot, culote, casco y bici para que el espectador pinte al ciclista
+  kitOf(equip, bikeKind) {
+    const col = (slot) => ({ ...DEFAULT_COLORS[slot], ...(ITEM[equip?.[slot]]?.colors || {}) });
+    const mai = col('maillot'), bike = col(bikeKind === 'montana' ? 'bici_montana' : 'bici_carretera');
+    return { m: mai.m, s: mai.s, a: mai.a, b: col('culote').b, h: col('casco').shell, bike: bike.frame };
   }
 
   connect() {

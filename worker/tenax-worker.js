@@ -34,12 +34,23 @@ export default {
 
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, '');
+    // GPS y relojes (Garmin, Traccar, OsmAnd, GPSLogger…) mandan su posición aquí. No son una web, así que no
+    // traen Origin: se comprueba la clave del canal, que solo conoce su dueño (va dentro del enlace).
+    if (path.startsWith('/live/push/')) {
+      if (!env.LIVE) return reply({ error: 'El directo no está activado en el puente' }, 501);
+      return env.LIVE.get(env.LIVE.idFromName('lobby')).fetch(req);
+    }
     // Las rutas públicas (Strava) solo se atienden desde la propia app; las de Garmin personal, además, con APP_KEY
     if (!allowed.includes(origin)) return reply({ error: 'Origen no permitido' }, 403);
     const owner = !!env.APP_KEY && req.headers.get('X-Tenax-Key') === env.APP_KEY;
     if (path.startsWith('/garmin/') && !owner) return reply({ error: 'Clave de la app incorrecta' }, 401);
 
     // ---------- TENAX Live: todo pasa por una única «sala» (un Durable Object) ----------
+    if (path === '/live/device' && req.method === 'POST') { // la app registra su canal para los dispositivos GPS
+      if (!env.LIVE) return reply({ error: 'El directo no está activado en el puente' }, 501);
+      const r = await env.LIVE.get(env.LIVE.idFromName('lobby')).fetch(req);
+      return reply(await r.text(), r.status);
+    }
     if (path === '/live/ws') {
       if (!env.LIVE) return reply({ error: 'El directo no está activado en el puente' }, 501);
       if ((req.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return reply({ error: 'Se espera WebSocket' }, 426);
@@ -141,6 +152,15 @@ async function garminAccess(env) {
 }
 
 // ======================= TENAX Live =======================
+function haversine(a1, o1, a2, o2) {
+  const r = Math.PI / 180, dA = (a2 - a1) * r, dO = (o2 - o1) * r;
+  const h = Math.sin(dA / 2) ** 2 + Math.cos(a1 * r) * Math.cos(a2 * r) * Math.sin(dO / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+function bearingDeg(a1, o1, a2, o2) {
+  const r = Math.PI / 180;
+  return ((Math.atan2((o2 - o1) * r * Math.cos(a1 * r), (a2 - a1) * r) / r) + 360) % 360;
+}
 // Una sola sala para todos: los ciclistas que emiten (role=rider) y los espectadores (role=viewer).
 // Usa la API de WebSockets con hibernación: si nadie emite, la sala se duerme y no gasta.
 // Mensajes del ciclista:  {t:'hello', mode:'in'|'out', name, kit, route:{name,total,pts:[[lat,lon,ele,d],...]}, start}
@@ -158,10 +178,115 @@ export class LiveLobby {
     this.last = new Map();   // id -> último estado (en memoria; si la sala se durmió, se rehace con el siguiente)
     this.listAt = 0;
     this.trail = new Map();  // id -> recorrido en exterior [[lat,lon,alt,d],...]
+    this.devs = new Map();   // id -> salida activa enviada por un GPS o reloj (sin app abierta)
+    ctx.blockConcurrencyWhile(async () => { // tras dormirse la sala, se recuperan las salidas de dispositivos
+      for (const [k, v] of await ctx.storage.list({ prefix: 'ds:' })) this.devs.set(k.slice(3), v);
+      for (const id of this.devs.keys()) { const tr = await ctx.storage.get('tr:' + id); if (tr) { tr.start = this.devs.get(id).start; this.trail.set(id, tr); } }
+    });
+  }
+
+  // ---------- GPS y relojes ----------
+  // La app registra el canal (id + clave + nombre + maillot + zona privada) para que un dispositivo pueda emitir en él.
+  async deviceRegister(req) {
+    let m; try { m = await req.json(); } catch { return new Response('{"error":"JSON no válido"}', { status: 400 }); }
+    const id = String(m.id || ''), key = String(m.key || '');
+    if (!/^[\w-]{8,40}$/.test(id) || key.length < 16) return new Response('{"error":"Canal no válido"}', { status: 400 });
+    const old = await this.ctx.storage.get('p:' + id);
+    if (old && old.key !== key) return new Response('{"error":"Ese canal es de otra persona"}', { status: 409 });
+    const prof = { key, name: String(m.name || 'Ciclista').slice(0, 40), kit: m.kit && JSON.stringify(m.kit).length < 3000 ? m.kit : null, priv: m.priv !== false };
+    await this.ctx.storage.put('p:' + id, prof);
+    return new Response('{"ok":true}', { status: 200 });
+  }
+
+  // Una posición de un dispositivo: /live/push/<id>/<clave>?lat=…&lon=… (o JSON de Traccar, o JSON propio del reloj)
+  async devicePush(req, url) {
+    const [, , , id, key] = url.pathname.split('/');
+    const ok = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'Content-Type': 'application/json' } });
+    const prof = /^[\w-]{8,40}$/.test(id || '') ? await this.ctx.storage.get('p:' + id) : null;
+    if (!prof || prof.key !== key) return ok({ error: 'Enlace no válido: cópialo de nuevo desde TENAX › Configuración › Directos' }, 403);
+    // Datos: parámetros de la dirección, formulario o JSON (Traccar Client nuevo: {location:{coords:{…}}})
+    const q = Object.fromEntries(url.searchParams);
+    if (req.method === 'POST') {
+      const ct = req.headers.get('Content-Type') || '';
+      try {
+        if (ct.includes('json')) {
+          const j = await req.json(), loc = j.location || j, c = loc.coords || loc;
+          Object.assign(q, { lat: c.latitude ?? c.lat, lon: c.longitude ?? c.lon, alt: c.altitude ?? c.alt, speed: c.speed, hdg: c.heading ?? c.bearing ?? c.hdg,
+            hr: j.hr ?? loc.hr, p: j.p ?? j.power, cad: j.cad ?? j.cadence, dist: j.dist ?? j.distance, el: j.el ?? j.elapsed, src: j.src ?? q.src, acc: c.accuracy });
+        } else if (ct.includes('form')) Object.assign(q, Object.fromEntries(new URLSearchParams(await req.text())));
+      } catch { /* se usa lo que haya en la dirección */ }
+    }
+    const lat = +(q.lat ?? q.latitude), lon = +(q.lon ?? q.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180 || (!lat && !lon)) return ok({ error: 'Faltan lat y lon' }, 400);
+    if (this.appOnline(id)) return ok({ ok: true, note: 'La app TENAX ya está emitiendo en este canal' });
+    if (+q.acc > 80) return ok({ ok: true, note: 'Posición poco precisa, ignorada' });
+    const now = Date.now();
+    let s = this.devs.get(id);
+    const src = String(q.src || (req.headers.get('User-Agent') || '').match(/traccar|osmand|gpslogger|garmin|locus/i)?.[0] || 'gps').toLowerCase().slice(0, 20);
+    if (!s || now - s.seen > 10 * 60 * 1000) { // salida nueva (o vuelve tras más de 10 min parado)
+      s = { start: now, seen: now, d: 0, home: [lat, lon], src, lat: null, lon: null, t: 0, v: 0, hdg: 0, saved: 0 };
+      const info = { mode: 'out', src, name: prof.name, kit: prof.kit, route: { name: 'Salida en exterior', total: 0, pts: [] }, start: now };
+      await this.ctx.storage.put('h:' + id, info);
+      const tr = []; tr.start = now; this.trail.set(id, tr);
+      this.devs.set(id, s);
+      this.broadcast('w:' + id, { t: 'hello', id, ...info });
+      await this.pushList(true);
+    }
+    // Distancia y velocidad a partir de las posiciones (cada app manda la velocidad en unidades distintas)
+    if (s.lat != null) {
+      const step = haversine(s.lat, s.lon, lat, lon), dt = Math.max(1, (now - s.t) / 1000);
+      if (step / dt < 35) {
+        s.jumps = 0;
+        if (step >= 4) { s.d += step; s.hdg = bearingDeg(s.lat, s.lon, lat, lon); }
+        const vNow = q.speed != null && url.searchParams.get('speedunit') === 'ms' ? +q.speed : step / dt;
+        s.v = Number.isFinite(vNow) ? s.v * 0.4 + vNow * 0.6 : s.v;
+      } else if ((s.jumps = (s.jumps || 0) + 1) < 3) return ok({ ok: true, note: 'Salto de posición ignorado' });
+      // tras 3 saltos seguidos se da por buena la nueva posición (el GPS se había perdido), sin sumar distancia
+    }
+    if (Number.isFinite(+q.dist) && +q.dist > s.d) s.d = +q.dist; // el reloj sabe su distancia: manda la suya
+    Object.assign(s, { lat, lon, t: now, seen: now, src });
+    const hid = prof.priv && haversine(s.home[0], s.home[1], lat, lon) < 400;
+    const altRaw = q.alt ?? q.altitude ?? q.ele, alt = altRaw == null || altRaw === '' || !Number.isFinite(+altRaw) ? null : Math.round(+altRaw);
+    const st = { d: Math.round(s.d), p: Math.round(+q.p || 0), hr: Math.round(+q.hr || 0), cad: Math.round(+q.cad || 0), v: Math.round(s.v * 100) / 100, g: 0,
+      el: Number.isFinite(+q.el) && +q.el > 0 ? Math.round(+q.el) : Math.round((now - s.start) / 1000), pause: false };
+    if (hid) st.hid = true;
+    else {
+      Object.assign(st, { lat: Math.round(lat * 1e6) / 1e6, lon: Math.round(lon * 1e6) / 1e6, alt, hdg: Math.round(s.hdg) });
+      const tr = this.trail.get(id), lp = tr?.[tr.length - 1];
+      if (tr && (!lp || st.d - lp[3] >= 15)) { tr.push([st.lat, st.lon, alt, st.d]); if (tr.length > 8000) tr.splice(0, tr.length - 8000); }
+    }
+    this.last.set(id, st);
+    this.broadcast('w:' + id, { t: 's', id, ...st });
+    // Se guarda cada 30 s (si la sala se duerme entre posiciones, se recupera de aquí)
+    if (now - s.saved > 30000) { s.saved = now; await this.ctx.storage.put('ds:' + id, s); await this.ctx.storage.put('tr:' + id, this.trail.get(id) || []); }
+    if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(now + 30000);
+    await this.pushList(false);
+    return ok({ ok: true, viewers: this.ctx.getWebSockets('w:' + id).length });
+  }
+
+  // Cada 30 s: un dispositivo que lleva 20 s callado sale «en pausa»; a los 5 min la salida termina.
+  async alarm() {
+    const now = Date.now();
+    for (const [id, s] of this.devs) {
+      const quiet = now - s.seen;
+      if (quiet > 5 * 60 * 1000) {
+        this.devs.delete(id); this.trail.delete(id);
+        await this.ctx.storage.delete(['ds:' + id, 'tr:' + id]);
+        await this.gone(id);
+      } else if (quiet > 20000) {
+        const st = { ...(this.last.get(id) || {}), v: 0, pause: true };
+        this.last.set(id, st);
+        this.broadcast('w:' + id, { t: 's', id, ...st });
+      }
+    }
+    if (this.devs.size) await this.ctx.storage.setAlarm(now + 30000);
+    await this.pushList(true);
   }
 
   async fetch(req) {
     const url = new URL(req.url);
+    if (url.pathname.startsWith('/live/push/')) return this.devicePush(req, url);
+    if (url.pathname.startsWith('/live/device')) return this.deviceRegister(req);
     const role = url.searchParams.get('role');
     const id = (url.searchParams.get('id') || '').slice(0, 40);
     const pair = new WebSocketPair();
@@ -195,7 +320,8 @@ export class LiveLobby {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  online(id) { return this.ctx.getWebSockets('r:' + id).some((ws) => ws.deserializeAttachment()?.hello); }
+  appOnline(id) { return this.ctx.getWebSockets('r:' + id).some((ws) => ws.deserializeAttachment()?.hello); }
+  online(id) { return this.appOnline(id) || !!this.devs.get(id); }
   send(ws, msg) { try { ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg)); } catch { /* cerrado */ } }
   broadcast(tag, msg) { const s = JSON.stringify(msg); for (const ws of this.ctx.getWebSockets(tag)) this.send(ws, s); }
 
@@ -206,6 +332,13 @@ export class LiveLobby {
       if (!a?.hello) continue;
       const l = this.last.get(a.id) || {};
       riders.push({ id: a.id, mode: a.mode || 'in', name: a.name, route: a.routeName, total: a.total, color: a.color, start: a.start, d: l.d || 0, el: l.el || 0, p: l.p || 0, pause: !!l.pause, viewers: this.ctx.getWebSockets('w:' + a.id).length });
+    }
+    for (const [id, s] of this.devs) {
+      if (this.appOnline(id)) continue;
+      const info = await this.ctx.storage.get('h:' + id);
+      if (!info) continue;
+      const l = this.last.get(id) || {};
+      riders.push({ id, mode: 'out', src: s.src, name: info.name, route: info.route.name, total: 0, color: String(info.kit?.m || '').slice(0, 9), start: s.start, d: l.d || 0, el: l.el || 0, p: l.p || 0, pause: !!l.pause, viewers: this.ctx.getWebSockets('w:' + id).length });
     }
     riders.sort((x, y) => x.start - y.start);
     return { t: 'list', riders };
