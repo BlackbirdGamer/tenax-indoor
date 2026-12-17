@@ -3,7 +3,7 @@ import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v
 import { BikePhysics } from './physics.js?v=110';
 import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=110';
 import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=110';
-import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=110';
+import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=111';
 import { readActivityFiles } from './activity.js?v=110';
 import { Scene3D } from './scene.js?v=110';
 import { Hud, toast } from './hud.js?v=110';
@@ -38,7 +38,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.28';
+const APP_VERSION = 'v0.9.29';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -173,7 +173,69 @@ function histDetail(x) {
   if (x.hrAvg) parts.push(`FC ${fmtN(x.hrAvg)} / ${fmtN(x.hrMax)}`);
   return parts.join(' · ');
 }
+// ---------- Apartado «Tu FTP» ----------
+// Modo automático: el FTP sube solo cuando tus salidas de los últimos 90 días muestran más potencia.
+// Para bajarlo se propone con un botón (una racha de salidas suaves no debe bajarlo sin preguntar).
+function setFtp(v) {
+  settings.ftp = Math.round(v);
+  localStorage.setItem('rodillo3d.settings', JSON.stringify(settings));
+  localStorage.setItem('rodillo3d.ftpSrc', settings.autoFtp ? 'auto' : 'manual');
+  fillSettings();
+}
+function syncAutoFtp() {
+  if (!settings.autoFtp) return null;
+  const { est } = ftpInsight();
+  if (!est || est <= settings.ftp) return null;
+  const from = settings.ftp;
+  setFtp(est);
+  return { from, to: est };
+}
+function renderFtpCard() {
+  const auto = !!settings.autoFtp;
+  const ins = ftpInsight();
+  $('ftp-val').textContent = fmtN(settings.ftp);
+  $('ftp-wkg').textContent = settings.riderKg ? `${fmtN(settings.ftp / settings.riderKg, 2)} W/kg` : '';
+  const src = localStorage.getItem('rodillo3d.ftpSrc');
+  $('ftp-src').textContent = auto ? (src === 'auto' ? 'Calculado con tus salidas' : 'Se actualizará con tus salidas') : 'Introducido por ti';
+  for (const b of document.querySelectorAll('#ftp-card [data-mode]')) b.setAttribute('aria-checked', String((b.dataset.mode === 'auto') === auto));
+  $('ftp-manual').hidden = auto;
+  $('ftp-auto').hidden = !auto;
+  const fecha = (t) => new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  $('ftp-basis').innerHTML = !ins.n
+    ? 'Aún no hay salidas con potencia de los últimos 3 meses. Mientras tanto se usa el FTP actual. <b>Importa tus salidas</b> o haz una sesión de al menos 20 minutos.'
+    : !ins.b20
+      ? `Tienes ${ins.n} ${ins.n === 1 ? 'salida' : 'salidas'} con potencia, pero ninguna con un esfuerzo de 20 minutos seguidos. Con una así la app ya puede calcularlo.`
+      : `Estimado: <b>${fmtN(ins.est)} W</b>. Sale de tu mejor potencia de 20 minutos (${fmtN(ins.b20)} W el ${fecha(ins.d20)}) × 95 %${ins.b60 ? `, comparada con tu mejor hora (${fmtN(ins.b60)} W)` : ''}.`;
+  const LV = ['Sin datos', 'Precisión baja', 'Precisión media', 'Precisión alta'];
+  $('ftp-meter-bar').style.width = `${Math.min(100, ins.level === 0 ? 4 : ins.level === 1 ? 25 : Math.max(45, (Math.min(ins.n, 10) / 10) * 100))}%`;
+  $('ftp-meter-txt').textContent = `${LV[ins.level]} · ${ins.n} de 10 salidas con potencia recomendadas (últimos 3 meses)`;
+  const lower = auto && ins.level >= 2 && ins.est && ins.est < settings.ftp * 0.97;
+  $('ftp-lower').hidden = !lower;
+  if (lower) $('ftp-lower').textContent = `Tus salidas recientes apuntan a ${fmtN(ins.est)} W. Usar ese FTP`;
+}
+for (const b of document.querySelectorAll('#ftp-card [data-mode]')) {
+  b.addEventListener('click', () => {
+    const auto = b.dataset.mode === 'auto';
+    if (auto === !!settings.autoFtp) return;
+    settings.autoFtp = auto;
+    localStorage.setItem('rodillo3d.settings', JSON.stringify(settings));
+    fillSettings();
+    if (!auto) localStorage.setItem('rodillo3d.ftpSrc', 'manual');
+    const ch = syncAutoFtp();
+    renderProfile(); renderHome();
+    toast(ch ? `FTP calculado: ${ch.to} W` : auto ? 'La app irá ajustando tu FTP con tus salidas' : 'Ahora tu FTP lo pones tú', 3000);
+  });
+}
+$('ftp-lower').onclick = () => { const { est } = ftpInsight(); if (est) { setFtp(est); renderProfile(); renderHome(); toast(`FTP: ${est} W`); } };
+$('ftp-howto').onclick = (e) => {
+  e.preventDefault();
+  const d = document.querySelector('#pg-profile .imp details.howto');
+  if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+};
+$('set-ftp').addEventListener('change', () => localStorage.setItem('rodillo3d.ftpSrc', 'manual'));
+
 function renderProfile() {
+  renderFtpCard();
   const ftp = settings.ftp, kg = settings.riderKg;
   const est = estimateFtp();
   const t = totals();
@@ -1194,13 +1256,8 @@ function finish(completed) {
       ascent: stats.ascent, avgP: stats.avgPower, np: stats.np, tss: stats.tss(ftp), kcal: stats.kcal,
       hrAvg: stats.avgHr, hrMax: stats.hrMax, best: { ...stats.best },
     });
-    const est = estimateFtp();
-    if (settings.autoFtp && est > settings.ftp) {
-      rows.push(['Nuevo FTP', `${est} W (antes ${settings.ftp} W)`]);
-      settings.ftp = est;
-      localStorage.setItem('rodillo3d.settings', JSON.stringify(settings));
-      fillSettings();
-    }
+    const ch = syncAutoFtp();
+    if (ch) rows.push(['Nuevo FTP', `${ch.to} W (antes ${ch.from} W)`]);
     rows.push(['Puntos TENAX ganados', `+${fmtN(pointsFor(stats.distance / 1000, stats.ascent))} (tienes ${fmtN(points())})`]);
     if (beaten.length) {
       const N = { 5: '5 s', 60: '1 min', 300: '5 min', 1200: '20 min', 3600: '60 min' };
@@ -1278,18 +1335,15 @@ function applyImport(r, st, extra = '') {
     (dup ? ` · ${dup} ya estaban` : '') +
     (r.skipped ? ` · ${r.skipped} no eran de bici o eran muy cortas` : '') +
     (r.failed ? ` · ${r.failed} no se pudieron leer` : '') + '.' + extra;
-  if (settings.autoFtp) {
-    const est = estimateFtp();
-    if (est > settings.ftp) { settings.ftp = est; localStorage.setItem('rodillo3d.settings', JSON.stringify(settings)); fillSettings(); }
-  }
+  const ch = syncAutoFtp();
+  if (ch) st.textContent += ` Tu FTP sube de ${ch.from} a ${ch.to} W.`;
   renderProfile();
   renderHome();
 }
-$('act-files').onchange = async (e) => {
+async function importFiles(e, st) {
   const files = [...e.target.files];
   e.target.value = '';
   if (!files.length) return;
-  const st = $('act-status');
   st.textContent = 'Leyendo archivos…';
   try {
     const r = await readActivityFiles(files, {
@@ -1301,7 +1355,9 @@ $('act-files').onchange = async (e) => {
     console.warn(err);
     st.textContent = 'No se pudo importar: ' + (err?.message || err);
   }
-};
+}
+$('act-files').onchange = (e) => importFiles(e, $('act-status'));
+$('ftp-files').onchange = (e) => importFiles(e, $('ftp-imp-status'));
 
 // ---------- Garmin Connect y Strava (a través de tu puente en Cloudflare) ----------
 const bridge = new Bridge(settings);

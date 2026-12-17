@@ -672,3 +672,36 @@ html.touch .box > .label, html.touch #grade-tile, html.touch .vw-info, html.touc
 #setup .hfit .hs { color: #fc4c02; border-color: #fc4c02; }
 #setup .hfit .hg { color: #2a86d6; border-color: #2a86d6; }
 #setup .hfit .hf { color: inherit; border-color: currentColor; opacity: 0.8; }
+
+/* Apartado «Tu FTP» (Datos personales) */
+#setup .ftp-card { margin: 20px 0 8px; border-radius: 20px; padding: 18px; color: #fff; background: linear-gradient(135deg, #5a6427 0%, #4B5320 45%, #2c3112 100%); box-shadow: 0 10px 28px rgba(44, 49, 18, 0.28); position: relative; overflow: hidden; }
+#setup .ftp-card::after { content: ''; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, rgba(255,106,19,0.45), rgba(255,106,19,0) 70%); pointer-events: none; }
+#setup .ftp-top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: center; position: relative; z-index: 1; }
+#setup .ftp-tag { display: inline-block; background: #ff6a13; color: #fff; font-weight: 800; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; border-radius: 999px; padding: 3px 10px; }
+#setup .ftp-big { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; }
+#setup .ftp-big b { font-family: 'Barlow Condensed', sans-serif; font-size: 64px; line-height: 1; }
+#setup .ftp-big i { font-style: normal; font-size: 22px; opacity: .85; }
+#setup .ftp-big span { margin-left: 8px; font-size: 15px; font-weight: 700; color: #ffd2b3; }
+#setup .ftp-card small { color: rgba(255,255,255,.8); font-size: 13px; line-height: 1.4; display: block; }
+#setup .ftp-what { margin: 0; font-size: 14px; color: rgba(255,255,255,.88); }
+#setup .ftp-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 16px 0 12px; background: rgba(0,0,0,.22); padding: 5px; border-radius: 14px; position: relative; z-index: 1; }
+#setup .ftp-mode button { background: transparent; border: 0; color: rgba(255,255,255,.85); font-weight: 700; min-height: 42px; }
+#setup .ftp-mode button[aria-checked="true"] { background: #fff; color: #2c3112; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+#setup .ftp-pane { position: relative; z-index: 1; }
+#setup .ftp-pane[hidden] { display: none; }
+#setup .ftp-card .fld { color: #fff; }
+#setup .ftp-card input[type=number] { max-width: 180px; font-size: 22px; font-weight: 700; }
+#setup #ftp-basis { margin: 0 0 10px; font-size: 15px; }
+#setup .ftp-meter { height: 10px; border-radius: 999px; background: rgba(255,255,255,.18); overflow: hidden; }
+#setup .ftp-meter span { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #ffb347, #ff6a13); transition: width .4s; }
+#setup #ftp-meter-txt { margin-top: 6px; }
+#setup .ftp-lower { margin-top: 10px; background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.4); min-height: 38px; font-size: 14px; }
+#setup .ftp-cta { margin-top: 16px; border-radius: 16px; padding: 14px 16px; background: linear-gradient(135deg, #ff8a3d, #ff6a13 60%, #e8540a); position: relative; z-index: 1; }
+#setup .ftp-cta b { font-family: 'Barlow Condensed', sans-serif; font-size: 22px; }
+#setup .ftp-cta p { margin: 4px 0 10px; font-size: 14px; color: rgba(255,255,255,.95); }
+#setup .ftp-cta-row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+#setup .ftp-imp { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 12px; background: #fff; color: #c2470a; font-weight: 800; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.18); }
+#setup .ftp-cta a { color: #fff; text-decoration: underline; }
+#setup .ftp-st { margin: 8px 0 0; font-size: 13px; font-weight: 600; }
+#setup .ftp-st:empty { display: none; }
+@media (max-width: 560px) { #setup .ftp-top { grid-template-columns: 1fr; gap: 8px; } #setup .ftp-big b { font-size: 56px; } }

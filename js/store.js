@@ -106,6 +106,21 @@ export function importSessions(list) {
 }
 
 // FTP estimado: 95 % de la mejor potencia de 20 min, o la de 60 min si es mayor
+// FTP con tus salidas recientes (90 días): sigue tu forma actual, sube y baja.
+// est = mayor de (95 % del mejor 20 min) o (mejor 60 min) entre las salidas con potencia de ese periodo.
+export function ftpInsight(days = 90) {
+  const from = Date.now() - days * 864e5;
+  const recent = history().filter((x) => x.date >= from && (x.avgP > 0 || x.hasPower));
+  let b20 = 0, b60 = 0, d20 = 0;
+  for (const x of recent) {
+    if ((x.best?.[1200] || 0) > b20) { b20 = x.best[1200]; d20 = x.date; }
+    b60 = Math.max(b60, x.best?.[3600] || 0);
+  }
+  const est = Math.round(Math.max(0.95 * b20, b60));
+  const level = !recent.length ? 0 : !b20 ? 1 : recent.length < 6 ? 2 : 3; // sin datos · baja · media · alta
+  return { est, n: recent.length, b20: Math.round(b20), b60: Math.round(b60), d20, level, days };
+}
+
 export function estimateFtp(best = records().best) {
   return Math.round(Math.max(0.95 * (best[1200] || 0), best[3600] || 0));
 }
