@@ -1588,7 +1588,12 @@ addEventListener('pagehide', () => outdoor.stop());
 // La app registra el canal en el puente (nombre, maillot, zona privada) y da el enlace al que los dispositivos mandan la posición.
 const deviceUrl = () => { const me = liveIdentity(); return `${bridge.base}/live/push/${me.id}/${me.key}`; };
 async function registerDevices(show) {
-  if (!settings.liveOn) { toast('Primero marca «Autorizo emitir mis entrenamientos»', 3500); return; }
+  if (!settings.liveOn) {
+    toast('Primero marca «Autorizo emitir mis entrenamientos»', 3500);
+    $('trc-pre').innerHTML = '⚠️ Antes, marca arriba <b>«Autorizo emitir mis entrenamientos en directo»</b> y vuelve a pulsar el botón.';
+    if (show) $('set-liveOn').closest('label').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
   if (!bridge.configured) { toast('Aún no disponible: falta montar el puente de TENAX', 4000); return; }
   const me = liveIdentity();
   $('gps-state').textContent = 'Activando tu enlace…';
@@ -1599,11 +1604,70 @@ async function registerDevices(show) {
     $('gps-url').value = deviceUrl();
     $('gps-osmand').textContent = '?lat={0}&lon={1}&altitude={4}&src=osmand';
     $('gps-gpslogger').textContent = '?lat=%LAT&lon=%LON&altitude=%ALT&src=gpslogger';
-    $('gps-box').hidden = false;
-    $('gps-state').textContent = 'Enlace activo. Cuando tu dispositivo mande posiciones, aparecerás en directo como «EXTERIOR».';
-    if (show) $('gps-box').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  } catch (e) { $('gps-state').textContent = 'No se pudo activar: ' + e.message; $('gps-box').hidden = false; }
+    $('gps-box').hidden = false; $('gps-need').hidden = true;
+    $('gps-state').textContent = '';
+    traccarReady(show);
+  } catch (e) { $('gps-state').textContent = 'No se pudo activar: ' + e.message; $('trc-pre').textContent = 'No se pudo preparar: ' + e.message; }
 }
+// ---------- Traccar Client: se configura solo con un QR (desde el PC) o con un toque (en el mismo móvil) ----------
+// Traccar acepta una dirección http(s) con los ajustes como parámetros (QR, desde su pantalla Ajustes) o el enlace
+// org.traccar.client://?url=… (abre la app y pregunta). Ajustes: precisión máxima, un envío cada 20 m o 10 s,
+// latido cada 60 s parado (el directo no se corta en un semáforo) y sin pausa automática al parar.
+const TRC_OPTS = 'accuracy=highest&distance=20&interval=10&heartbeat=60&stop_detection=false&buffer=true';
+const isPhone = /iPhone|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 600);
+let trcView = isPhone ? 'phone' : 'pc';
+function loadQrLib() {
+  if (window.qrcode) return Promise.resolve(window.qrcode);
+  return new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = 'js/vendor/qrcode.js'; sc.onload = () => ok(window.qrcode); sc.onerror = ko; document.head.appendChild(sc); });
+}
+function trcShow() {
+  $('trc-phone').hidden = trcView !== 'phone';
+  $('trc-pc').hidden = trcView !== 'pc';
+  $('trc-swap').textContent = trcView === 'phone' ? '¿Traccar está en otro móvil? Ver el código QR' : '¿Estás en el mismo móvil que tiene Traccar? Configurar con un toque';
+}
+async function traccarReady(show) {
+  const url = deviceUrl();
+  $('trc-open').href = 'org.traccar.client://?url=' + encodeURIComponent(url) + '&' + TRC_OPTS;
+  $('trc-pre').textContent = 'Hecho. Ahora conecta Traccar:';
+  $('gps-make').hidden = true;
+  $('trc-link').hidden = false;
+  trcShow();
+  try {
+    const qrcode = await loadQrLib();
+    const qr = qrcode(0, 'L'); qr.addData(url + '?' + TRC_OPTS); qr.make();
+    $('trc-qr').innerHTML = qr.createSvgTag({ cellSize: 5, margin: 3, scalable: true });
+  } catch { $('trc-qr').textContent = 'No se pudo dibujar el código QR: usa «Hazlo a mano».'; }
+  trcWatch();
+  if (show) $('live-gps').querySelector('.trc-flow li:nth-child(2)').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+$('trc-swap').onclick = () => { trcView = trcView === 'phone' ? 'pc' : 'phone'; trcShow(); };
+// «¿Llega mi posición?»: TENAX mira su propio canal como un espectador más mientras el apartado Live está abierto
+let trcWs = null, trcLast = 0, trcTimer = 0;
+function trcSet(kind, html) { const el = $('trc-status'); el.hidden = false; el.className = 'trc-status ' + kind; el.innerHTML = html; }
+function trcWatch() {
+  if (trcWs || !bridge.configured || $('pg-live').hidden || document.hidden) return;
+  const me = liveIdentity();
+  if (!trcLast) trcSet('wait', '<span class="trc-dot"></span> Esperando tu posición… Activa <b>Seguimiento continuo</b> en Traccar o pulsa <b>Enviar ubicación</b>.');
+  let ws; try { ws = new WebSocket(bridge.base.replace(/^http/, 'ws') + '/live/ws?role=viewer&id=' + encodeURIComponent(me.id)); } catch { return; }
+  trcWs = ws;
+  const src = { traccar: 'Traccar', osmand: 'OsmAnd', gpslogger: 'GPSLogger', garmin: 'tu Garmin', locus: 'Locus' };
+  let from = 'tu dispositivo';
+  ws.onmessage = (ev) => {
+    let m; try { m = JSON.parse(ev.data); } catch { return; }
+    if (m.t === 'hello' && m.mode === 'out') { from = src[m.src] || 'tu dispositivo'; trcLast = Date.now(); }
+    else if (m.t === 's' && trcLast) { if (!m.pause) trcLast = Date.now(); }
+    else if (m.t === 'end' || m.t === 'off') { if (trcLast) trcSet('wait', '<span class="trc-dot"></span> El directo ha terminado. Cuando Traccar vuelva a mandar tu posición, saldrá aquí.'); trcLast = 0; return; }
+    else return;
+    const ago = Math.round((Date.now() - trcLast) / 1000);
+    if (m.pause) trcSet('pause', '⏸️ Llegan datos de ' + from + ', pero hace un rato que no se mueve. Si estás parado, es normal.');
+    else trcSet('ok', '✅ <b>¡Funciona!</b> Recibiendo tu posición desde ' + from + (ago > 5 ? ' (hace ' + ago + ' s)' : '') + '. Ya estás en directo. <a href="' + liveLink(me.id) + '" target="_blank" rel="noopener">Verlo como tus seguidores ›</a>');
+  };
+  ws.onclose = () => { if (trcWs === ws) trcWs = null; clearTimeout(trcTimer); trcTimer = setTimeout(trcWatch, 5000); };
+}
+function trcStop() { clearTimeout(trcTimer); if (trcWs) { const w = trcWs; trcWs = null; w.onclose = null; try { w.close(); } catch { /* ya cerrada */ } } }
+// Solo mientras el apartado Live está a la vista (no cuenta como espectador el resto del tiempo)
+new MutationObserver(() => { if ($('pg-live').hidden) trcStop(); else if (!$('trc-link').hidden) trcWatch(); }).observe($('pg-live'), { attributes: true, attributeFilter: ['hidden'] });
+document.addEventListener('visibilitychange', () => { if (document.hidden) trcStop(); else if (!$('trc-link').hidden) trcWatch(); });
 // Carrera o evento (race.js): va también al puente para que los GPS y relojes emitan sobre el recorrido.
 // Se manda aunque falten horas para la salida: el puente la aplica solo de 12 h antes a 24 h después.
 function raceForDevices() {
