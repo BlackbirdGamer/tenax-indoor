@@ -1,6 +1,6 @@
 // Dibujos planos de cada producto de la tienda (SVG), pintados con sus colores: maillot con su dibujo,
 // culote, casco (normal o de contrarreloj), gafas, zapatillas, guantes, calcetines y bicis de carretera y montaña.
-import { DEFAULT_COLORS } from './shop-data.js?v=156';
+import { DEFAULT_COLORS } from './shop-data.js?v=157';
 
 let uid = 0;
 const sh = (hex, f) => { // aclara (f > 0) u oscurece (f < 0) un color
@@ -158,6 +158,13 @@ function ruedas(c) {
     <circle cx="${cx}" cy="${cy}" r="5" fill="#6b6e75"/>`;
 }
 
+function bidon(c) {
+  return `<path d="M36 34 Q36 28 42 28 L58 28 Q64 28 64 34 L64 84 Q64 90 58 90 L42 90 Q36 90 36 84 Z" fill="${c.b}" stroke="#2a2b2f" stroke-width="1.2"/>
+    <path d="M38 34 L38 22 Q38 18 42 18 L58 18 Q62 18 62 22 L62 34 Z" fill="${c.c}"/><rect x="46" y="9" width="8" height="10" rx="2" fill="${c.c}"/>
+    <path d="M38 50 L62 50 M38 76 L62 76" stroke="#000" stroke-opacity=".12" stroke-width="2"/>
+    <rect x="44" y="56" width="12" height="16" rx="3" fill="${c.logo}" opacity=".9"/>`;
+}
+
 export function itemIcon(it) {
   const c = { ...(DEFAULT_COLORS[it.slot] || {}), ...(it.colors || {}) };
   let g = '';
@@ -172,6 +179,7 @@ export function itemIcon(it) {
     case 'bici_carretera': g = bici(c, false); break;
     case 'bici_montana': g = bici(c, true); break;
     case 'ruedas': g = ruedas(c); break;
+    case 'bidon': g = bidon(c); break;
   }
   return `<svg viewBox="0 0 100 100" aria-hidden="true">${g}</svg>`;
 }

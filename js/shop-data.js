@@ -9,6 +9,7 @@
 //   maillot p:  dibujo opcional { type: bandas|degradado|diagonal|lunares|pecho, c: color, ... } (kit.js)
 //   casco shape: carretera | aero (contrarreloj) | aerocarretera | ligero | urbano | mtb; size: talla 0,96..1,06
 //   bici tubo: { w ancho, d canto (perfil), mat alu|acero|carbono } del cuadro (kit.js frameTubes)
+//   bidon:      b cuerpo, c tapón, logo color del nombre (lleva el escudo y el nombre de la marca a cada lado)
 //   ruedas:     depth perfil de la llanta (m), rim color, logo color de las letras, disc rueda trasera lenticular
 //   calcetines p: dibujo como el del maillot (bandas, lunares, degradado, cuadros, chevron)
 
@@ -23,6 +24,7 @@ export const SLOTS = [
   { id: 'bici_carretera', name: 'Bicis de carretera' },
   { id: 'bici_montana', name: 'Bicis de montaña' },
   { id: 'ruedas', name: 'Ruedas' },
+  { id: 'bidon', name: 'Bidones' },
 ];
 
 export const RARITY = {
@@ -38,6 +40,7 @@ const RAW = [
   ['tenax-zapatillas', 'tenax', 'zapatillas', 'Zapatillas TENAX Blancas', 'comun', 0, null],
   ['tenax-guantes', 'tenax', 'guantes', 'Guantes TENAX', 'comun', 0, null],
   ['tenax-calcetines', 'tenax', 'calcetines', 'Calcetines TENAX', 'comun', 0, null],
+  ['tenax-bidon', 'tenax', 'bidon', 'Bidón TENAX Blanco', 'comun', 0, null],
   ['tenax-carretera', 'tenax', 'bici_carretera', 'TENAX Alu Negra (de serie)', 'comun', 0, null],
   ['tenax-montana', 'tenax', 'bici_montana', 'TENAX Trail Alu Negra (de serie)', 'comun', 0, null],
   ['tenax-ruedas', 'tenax', 'ruedas', 'Ruedas TENAX 30 de serie', 'comun', 0, null],
@@ -246,8 +249,8 @@ for (const [brand, model, depth, rar, price, disc] of WHEELS) {
 // Cuadros por niveles: de aluminio fino y barato a carbono cada vez más ancho, hasta las «bestias» de tubos enormes.
 // tubo: w ancho de los tubos (lado), d canto (alto, perfil aero), mat alu | acero | carbono (brillo). TENAX de serie: alu fino.
 const FRAME_TIERS = [
-  ['alu', 0.95, 1.0, 'alu', 'comun', 300], ['sport', 1.05, 1.15, 'alu', 'comun', 650], ['carbono', 1.2, 1.4, 'carbono', 'rara', 1100],
-  ['pro', 1.3, 1.75, 'carbono', 'epica', 1900], ['aero', 1.4, 2.3, 'carbono', 'epica', 3000], ['bestia', 1.75, 3.0, 'carbono', 'legendaria', 5500],
+  ['alu', 0.85, 0.9, 'alu', 'comun', 300], ['sport', 0.95, 1.1, 'alu', 'comun', 650], ['carbono', 1.05, 1.4, 'carbono', 'rara', 1100],
+  ['pro', 1.15, 1.8, 'carbono', 'epica', 1900], ['aero', 1.3, 2.4, 'carbono', 'epica', 3000], ['bestia', 1.5, 3.1, 'carbono', 'legendaria', 5500],
 ];
 const FRAME_NAMES = {
   ferrovento: ['Strada', 'Gran Fondo', 'Carbonio', 'Corsa', 'Freccia', 'Mostro'],
@@ -266,6 +269,15 @@ for (const [brand, names] of Object.entries(FRAME_NAMES)) {
   });
 }
 
+// Bidones: tres por marca, con los colores de su paleta (el nombre y el escudo van a los lados)
+for (const [brand, pal] of Object.entries(PAL)) {
+  const bn = BN[brand], dark = [...pal].sort((a, b) => lum(a[1]) - lum(b[1]))[0][1];
+  [0, 2, 1].forEach((i, k) => {
+    const [n, c] = pal[i], cap = lum(c) > 0.35 ? dark : pal.find((x) => lum(x[1]) > 0.6)?.[1] || '#f2f2ee';
+    add([`${brand}-bidon-${slug(n)}`, brand, 'bidon', `Bidón ${bn} ${n}`, 'comun', 80 + k * 40, { b: c, c: cap, logo: far(c, pal) }]);
+  });
+}
+
 export const ITEMS = RAW.map(([id, brand, slot, name, rarity, price, colors]) => ({ id, brand, slot, name, rarity, price, colors }));
 export const ITEM = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
 
@@ -281,13 +293,14 @@ export const DEFAULT_COLORS = {
   bici_carretera: { frame: '#16181c', c1: '#4b5320', c2: '#ff6a13', wh: '#f0f0ee' },
   bici_montana: { frame: '#16181c', c1: '#4b5320', c2: '#ff6a13', wh: '#f0f0ee' },
   ruedas: { depth: 0.03, rim: '#17181b', logo: '#f1f0ea' },
+  bidon: { b: '#f4f4f2', c: '#17181b', logo: '#4b5320' },
 };
 
 // Grupos de la tienda (pestañas grandes) y sus huecos
 export const GROUPS = [
   { id: 'ropa', name: 'Ropa', slots: ['maillot', 'culote', 'calcetines', 'guantes'] },
   { id: 'equipo', name: 'Equipo', slots: ['casco', 'gafas', 'zapatillas'] },
-  { id: 'bicis', name: 'Bicis', slots: ['bici_carretera', 'bici_montana', 'ruedas'] },
+  { id: 'bicis', name: 'Bicis', slots: ['bici_carretera', 'bici_montana', 'ruedas', 'bidon'] },
 ];
 
 // Lo que cuenta la ficha de cada marca (todas inventadas)

@@ -5,9 +5,9 @@
 // espalda del maillot (máscara models/kit_back.png: posición en la espalda de cada píxel) y en calcomanías planas
 // pegadas al tubo diagonal y a las llantas.
 import * as THREE from 'three';
-import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=156';
-import { buildGear, paintGear } from './gear.js?v=156';
-import { BRANDS } from './shop-brands.js?v=156';
+import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=157';
+import { buildGear, paintGear } from './gear.js?v=157';
+import { BRANDS } from './shop-brands.js?v=157';
 
 const BRAND = Object.fromEntries(BRANDS.map((b) => [b.id, b]));
 // rótulos TENAX en 3D del modelo, y casco y gafas de Blender (se cambian por los de gear.js, hechos a la medida de la cabeza)
@@ -42,9 +42,9 @@ function loadImgData(url) {
   }
   return imgData[url];
 }
-const loadMask = () => loadImgData('models/kit_mask.png?v=156');
-const loadBack = () => loadImgData('models/kit_back.png?v=156');
-const loadPos = () => loadImgData('models/kit_pos.png?v=156');
+const loadMask = () => loadImgData('models/kit_mask.png?v=157');
+const loadBack = () => loadImgData('models/kit_back.png?v=157');
+const loadPos = () => loadImgData('models/kit_pos.png?v=157');
 
 // Dibujos del maillot (sobre el color principal): p = { type, c, ... }. x = lado (+ izquierda), h = altura de pie (m).
 // Devuelve la mezcla 0..1 del color del dibujo, con borde suavizado (E m) para que no salga dentado.
@@ -94,6 +94,8 @@ export function lookColors(equip, bikeKind) {
   out.jerseyLogo = jer?.colors?.logo || (jer?.colors ? contrast(jer.colors.m) : '#f1f0ea');
   out.bikeBrand = bike?.brand || 'tenax';
   out.bikeLogo = bike?.colors?.logo || (bike?.colors ? contrast(bike.colors.frame) : '#f0f0ee');
+  const bd = ITEM[equip?.bidon];
+  out.bidonBrand = bd?.brand || 'tenax';
   const wh = ITEM[equip?.ruedas];
   if (wh?.colors) { out.wheelBrand = wh.brand; out.wheelLogo = wh.colors.logo || contrast(wh.colors.rim); }
   return out;
@@ -142,6 +144,7 @@ export async function applyKit(root, equip, bikeKind) {
   try { deepRims(root, look); } catch (e) { console.warn('Ruedas', e); }
   try { bikeDecals(root, logos, look); } catch (e) { console.warn('Rótulos de la bici', e); }
   try { frameTubes(root, look); } catch (e) { console.warn('Cuadro de la bici', e); }
+  try { await paintBottle(root, look); } catch (e) { console.warn('Bidón', e); }
   if (skin) await paintSkin(skin, look).catch((e) => console.warn('No se pudo pintar la equipación', e));
 }
 
@@ -223,7 +226,7 @@ function tubeParts(mesh) {
 }
 function tubeFactors(p, W, D) {
   if (p.cross) return [1 + (W - 1) * 0.6, 1 + (W - 1) * 0.6]; // caja del pedalier: algo más gorda
-  if (p.side) return [1 + (W - 1) * 0.45, 1 + (D - 1) * 0.5]; // vainas y horquilla: menos
+  if (p.side) return [1 + (W - 1) * 0.35, 1 + (D - 1) * 0.3]; // vainas y horquilla: menos
   return [W, D];
 }
 function moveOnTube(p, W, D, x, y, z, out) {
@@ -243,6 +246,47 @@ function nearestTube(parts, x, y, z) {
   }
   return best && { p: best, score: bd };
 }
+// Ruedas en el espacio del cuadro: centro (y, z), radio exterior de la cubierta y medio ancho
+function wheelsIn(root, fr) {
+  root.updateMatrixWorld(true);
+  const out = [];
+  root.traverse((o) => {
+    if (!o.isMesh || o.material?.name !== 'bike_tire') return;
+    const g = o.geometry; g.computeBoundingBox();
+    const b = g.boundingBox, c = new THREE.Vector3(), q = new THREE.Vector3();
+    b.getCenter(c);
+    const pos = g.attributes.position;
+    let R = 0, hx = 0;
+    for (let i = 0; i < pos.count; i++) { q.fromBufferAttribute(pos, i); R = Math.max(R, Math.hypot(q.y - c.y, q.z - c.z)); hx = Math.max(hx, Math.abs(q.x - c.x)); }
+    const w = fr.worldToLocal(o.localToWorld(c.clone()));
+    const sc = o.getWorldScale(new THREE.Vector3()).y / fr.getWorldScale(new THREE.Vector3()).y;
+    out.push({ y: w.y, z: w.z, R: R * sc, hx: hx * sc });
+  });
+  return out;
+}
+// Ningún tubo puede tocar la cubierta: lo que caiga dentro del círculo de la rueda (más 1,2 cm de holgura) se aparta;
+// así los cuadros gordos hacen el recorte curvo junto a la rueda trasera, como los de verdad. Horquilla y vainas
+// van a los lados de la rueda: solo se impide que se metan hacia dentro.
+const WHEEL_GAP = 0.012;
+function clearWheels(wheels, v, side) {
+  for (const w of wheels) {
+    const dy = v.y - w.y, dz = v.z - w.z, d = Math.hypot(dy, dz), lim = w.R + WHEEL_GAP;
+    if (d >= lim) continue;
+    if (side) { const m = w.hx + 0.004; if (Math.abs(v.x) < m) v.x = Math.sign(v.x || 1) * m; continue; }
+    if (d < 1e-6) continue;
+    v.y = w.y + (dy / d) * lim; v.z = w.z + (dz / d) * lim;
+  }
+}
+// Bidón: va pegado al tubo diagonal, así que se aparta lo que crece el tubo; colores y escudo + nombre de su marca
+function frameBottle(fr, st, W, D) {
+  const bo = st.bottle;
+  if (!bo) return;
+  const p = bo.tube;
+  const v = new THREE.Vector3();
+  moveOnTube(p, W, D, bo.contact.x, bo.contact.y, bo.contact.z, v);
+  clearWheels(st.wheels, v, false);
+  bo.mesh.position.copy(bo.pos0).add(v.sub(bo.contact));
+}
 function frameTubes(root, look) {
   let fr = null;
   root.traverse((o) => { if (!fr && o.isMesh && o.material?.name === 'bike_frame') fr = o; });
@@ -257,13 +301,31 @@ function frameTubes(root, look) {
     const meshes = [fr];
     fr.parent.traverse((o) => { if (o.isMesh && o !== fr && o.parent === fr.parent && /^bike_(olive|orange)$/.test(o.material?.name)) meshes.push(o); });
     for (const o of meshes) { if (!o.geometry.userData.tubeOwn) { o.geometry = o.geometry.clone(); o.geometry.userData.tubeOwn = true; } o.userData.p0 = o.geometry.attributes.position.array.slice(); }
-    st = fr.userData.tubes = { meshes, ...tubeParts(fr), key: '' };
+    st = fr.userData.tubes = { meshes, ...tubeParts(fr), key: '', wheels: wheelsIn(root, fr) };
     // franjas de color: cada pieza entera va con el tubo del cuadro más cercano a su centro (si no, se rasgan)
     // (una pieza que no abraza ningún tubo, como el remate entre la pipa y el diagonal, crece sobre su propio centro)
     for (const o of meshes.slice(1)) {
       const t = tubeParts(o);
       o.userData.tubeOf = t.parts.map((q) => { const n = nearestTube(st.parts, q.c.x, q.c.y, q.c.z); return n && n.score <= 1.6 ? n.p : { own: q.c }; });
       o.userData.partOf = t.of;
+    }
+    let bm = null;
+    fr.parent.traverse((o) => { if (!bm && o.isMesh && o.material?.name === 'bike_bottle') bm = o; });
+    if (bm && bm.parent === fr.parent) {
+      const bp = tubeParts(bm), pos = bm.geometry.attributes.position;
+      let all = bp.parts[0];
+      for (const q of bp.parts) if (q.hi - q.lo > all.hi - all.lo) all = q;
+      const tube = nearestTube(st.parts, all.c.x, all.c.y, all.c.z)?.p;
+      if (tube) {
+        let best = null, bd = Infinity;
+        const q = new THREE.Vector3();
+        for (let i = 0; i < pos.count; i++) {
+          q.fromBufferAttribute(pos, i);
+          const d = q.clone().sub(tube.c), t = d.dot(tube.a), r = d.addScaledVector(tube.a, -t).length();
+          if (r < bd) { bd = r; best = q.clone(); }
+        }
+        st.bottle = { mesh: bm, tube, contact: best, pos0: bm.position.clone() };
+      }
     }
   }
   if (st.key === key) return;
@@ -275,14 +337,16 @@ function frameTubes(root, look) {
       const x = p0[i * 3], y = p0[i * 3 + 1], z = p0[i * 3 + 2];
       const p = o === fr ? st.parts[st.of[i]] : o.userData.tubeOf[o.userData.partOf[i]];
       if (!p) continue;
-      if (p.own) { const k = Math.min(W, 1.3); v.set(p.own.x + (x - p.own.x) * k, p.own.y + (y - p.own.y) * k, p.own.z + (z - p.own.z) * k); }
+      if (p.own) { const k = 1; /* remates sueltos: no crecen (en los cuadros gordos quedan dentro del tubo) */ v.set(p.own.x + (x - p.own.x) * k, p.own.y + (y - p.own.y) * k, p.own.z + (z - p.own.z) * k); }
       else moveOnTube(p, W, D, x, y, z, v);
+      clearWheels(st.wheels, v, !!p.side);
       pos.setXYZ(i, v.x, v.y, v.z);
     }
     pos.needsUpdate = true;
     o.geometry.computeVertexNormals();
     o.geometry.computeBoundingSphere();
   }
+  frameBottle(fr, st, W, D);
   // calcomanías del cuadro: siguen al tubo y crecen con el canto
   for (const o of fr.parent.children) {
     if (o.name !== 'brand_decal') continue;
@@ -294,6 +358,69 @@ function frameTubes(root, look) {
     const k = Math.min(1 + (D - 1) * 0.55, 1.9);
     o.scale.copy(b.s).multiplyScalar(k);
   }
+}
+
+// ---------- bidón: cuerpo y tapón del color de la marca, con su escudo y su nombre a cada lado ----------
+async function paintBottle(root, look) {
+  let bm = null;
+  root.traverse((o) => { if (!bm && o.isMesh && o.material?.name === 'bike_bottle') bm = o; });
+  if (!bm) return;
+  const c = look.bidon || DEFAULT_COLORS.bidon, brand = look.bidonBrand || 'tenax';
+  let b = bm.userData.bidon;
+  if (!b) {
+    const g = bm.geometry = bm.geometry.clone();
+    const pos = g.attributes.position;
+    // eje del bidón y tapón (el extremo estrecho)
+    const P = tubeParts(bm).parts.reduce((a, q) => (q.hi - q.lo > a.hi - a.lo ? q : a));
+    const ts = [];
+    let lo = Infinity, hi = -Infinity, R = 0;
+    const q = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) { q.fromBufferAttribute(pos, i).sub(P.c); const t = q.dot(P.a); ts.push(t); lo = Math.min(lo, t); hi = Math.max(hi, t); R = Math.max(R, q.addScaledVector(P.a, -t).length()); }
+    // el tapón está en el extremo donde el radio es menor
+    let rLo = 0, rHi = 0;
+    for (let i = 0; i < pos.count; i++) {
+      q.fromBufferAttribute(pos, i).sub(P.c); const t = ts[i], r = q.addScaledVector(P.a, -t).length();
+      if (t < lo + 0.02) rLo = Math.max(rLo, r); if (t > hi - 0.02) rHi = Math.max(rHi, r);
+    }
+    const up = rLo < rHi ? P.a.clone().negate() : P.a.clone(); // hacia el tapón
+    const capFrom = rLo < rHi ? (t) => t < lo + (hi - lo) * 0.24 : (t) => t > hi - (hi - lo) * 0.24;
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3));
+    const m = bm.material = bm.material.clone();
+    m.vertexColors = true; m.color.set('#ffffff'); m.roughness = 0.45; m.metalness = 0;
+    // calcomanías curvas a los dos lados (CylinderGeometry: eje Y = hacia el tapón, X = lado de la bici)
+    const cv = document.createElement('canvas'); cv.width = 192; cv.height = 512;
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const dm = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.2, depthWrite: false, roughness: 0.45,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const L = (hi - lo) * 0.62, mid = (lo + hi) / 2 + (rLo < rHi ? 1 : -1) * (hi - lo) * 0.06;
+    const X = new THREE.Vector3(1, 0, 0), Y = up, Z = new THREE.Vector3().crossVectors(X, Y);
+    const basis = new THREE.Matrix4().makeBasis(X, Y, Z);
+    for (const sx of [1, -1]) {
+      const span = 1.6, th0 = (sx > 0 ? Math.PI / 2 : -Math.PI / 2) - span / 2;
+      const dg = new THREE.CylinderGeometry(R + 0.0009, R + 0.0009, L, 16, 1, true, th0, span);
+      if (sx > 0) { const uv = dg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); } // si no, se lee al revés
+      const d = new THREE.Mesh(dg, dm);
+      d.quaternion.setFromRotationMatrix(basis);
+      d.position.copy(P.c).addScaledVector(P.a, mid);
+      d.name = 'bottle_decal'; d.frustumCulled = false;
+      bm.add(d);
+    }
+    b = bm.userData.bidon = { ts, capFrom, cv, tex, key: '' };
+  }
+  const key = [c.b, c.c, c.logo, brand].join();
+  if (b.key === key) return;
+  b.key = key;
+  const col = bm.geometry.attributes.color, body = new THREE.Color(c.b), cap = new THREE.Color(c.c);
+  for (let i = 0; i < col.count; i++) { const k = b.capFrom(b.ts[i]) ? cap : body; col.setXYZ(i, k.r, k.g, k.b); }
+  col.needsUpdate = true;
+  const g = b.cv.getContext('2d');
+  g.clearRect(0, 0, 192, 512);
+  // escudo arriba (derecho) y el nombre a lo largo del bidón, de abajo arriba
+  try { g.drawImage(await symbolImg(brand), 36, 14, 120, 120); } catch { /* sin escudo */ }
+  g.save(); g.translate(96, 330); g.rotate(-Math.PI / 2);
+  drawWord(g, brand, 0, 0, 340, 120, c.logo || contrast(c.b));
+  g.restore();
+  b.tex.needsUpdate = true;
 }
 
 // ---------- rótulos de la bici: calcomanías planas donde estaban las letras 3D ----------

@@ -1,6 +1,11 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.82", "fecha": "2026-12-17", "novedades": [
+      "Bidones nuevos: cada marca tiene bidones de varios colores, con su escudo y su nombre a un lado. Están en Tienda > Bicis > Bidones.",
+      "Cuadros más cuidados: por gordos que sean, los tubos nunca tocan las ruedas. Junto a la rueda trasera hacen el recorte curvo, como las bicis aero de verdad.",
+      "Las bicis baratas tienen tubos más estrechos y el carbono se va ensanchando poco a poco hasta las más caras."
+    ] },
     { "version": "v0.9.81", "fecha": "2026-12-17", "novedades": [
       "En «Ver el terreno del recorrido» escribe un kilómetro y pulsa «Ir»: saltas directamente a ese punto de la ruta, sin recorrer lo de en medio.",
       "Tocar el perfil de abajo también te lleva al momento a ese punto."
