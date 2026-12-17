@@ -277,4 +277,5 @@ function drawProfile() {
 }
 addEventListener('resize', () => drawProfile());
 
+window.tenaxLive = { get map() { return map; }, get state() { return { bearing, shown, cam, here: cur && at(shown), ahead: cur && at(shown + 60), back: cur && at(shown - 20) }; } }; // para diagnóstico
 route(qs.get('c'));
