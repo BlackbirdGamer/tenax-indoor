@@ -115,6 +115,7 @@ const FEATURE_CHAR = 0x2acc;
 const POWER_RANGE = 0x2ad8;
 const MACHINE_STATUS = 0x2ada;
 const RES_RANGE = 0x2ad6;
+const REPEAT_MS = 2000;
 const hex = (v) => [...new Uint8Array(v.buffer, v.byteOffset, v.byteLength)].map((b) => b.toString(16).padStart(2, '0')).join(' ');
 
 // Rodillo FTMS: lee potencia, cadencia y velocidad, y manda la pendiente (simulación) o la potencia objetivo (ERG).
@@ -139,6 +140,8 @@ export class Trainer extends EventTarget {
     this._sentKey = null; // último objetivo confirmado por el rodillo
     this._lastSendAt = 0;
     this.diag = this._freshDiag();
+    // Aunque nadie cambie el objetivo (p. ej. en las pruebas), se vuelve a mandar cada 2 s
+    setInterval(() => { if (this.target && this.connected && this.hasControl && !this._busy) this._setTarget(this.target); }, 1000);
   }
 
   _freshDiag() {
@@ -374,8 +377,8 @@ export class Trainer extends EventTarget {
   _setTarget(t) {
     this.target = t;
     if (!this.connected || !this.hasControl || !this.cp) return;
-    // Igual que lo ya confirmado: solo se repite cada 10 s por si el rodillo lo ha olvidado
-    if (this._key(t) === this._sentKey && performance.now() - this._lastSendAt < 10000) return;
+    // Igual que lo ya confirmado: se repite cada 2 s (como hacen otras apps), por si el rodillo solo obedece mientras le llegan órdenes
+    if (this._key(t) === this._sentKey && performance.now() - this._lastSendAt < REPEAT_MS) return;
     this._kick();
   }
 

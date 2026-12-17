@@ -1,6 +1,9 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.58", "fecha": "2026-12-17", "novedades": [
+      "La app repite la pendiente o los vatios al rodillo cada 2 segundos, como hacen otras apps, para los rodillos que solo obedecen si les siguen llegando órdenes."
+    ] },
     { "version": "v0.9.57", "fecha": "2026-12-17", "novedades": [
       "La velocidad del rodillo Zycle se ve bien (antes salía diez veces más baja).",
       "El informe del rodillo ya no muestra un nivel de resistencia sin sentido."
