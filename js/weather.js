@@ -11,7 +11,7 @@ export const PRESETS = {
   fog:      { label: 'Niebla',         icon: '🌫️', night: '🌫️', cloud: 0.9,  rain: 0,    snow: 0,   fog: 1,    storm: 0, wind: 0.6 },
   drizzle:  { label: 'Llovizna',       icon: '🌦️', night: '🌧️', cloud: 0.95, rain: 0.3,  snow: 0,   fog: 0.3,  storm: 0, wind: 4 },
   rain:     { label: 'Lluvia',         icon: '🌧️', night: '🌧️', cloud: 1,    rain: 0.72, snow: 0,   fog: 0.22, storm: 0, wind: 7 },
-  storm:    { label: 'Tormenta',       icon: '⛈️', night: '⛈️', cloud: 1,    rain: 1,    snow: 0,   fog: 0.18, storm: 1, wind: 12 },
+  storm:    { label: 'Tormenta',       icon: '⛈️', night: '⛈️', cloud: 1,    rain: 1,    snow: 0,   fog: 0.18, storm: 1, wind: 9 },
   snow:     { label: 'Nieve',          icon: '🌨️', night: '🌨️', cloud: 1,    rain: 0,    snow: 0.8, fog: 0.35, storm: 0, wind: 3 },
 };
 export const HOURS = {

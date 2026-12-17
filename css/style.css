@@ -642,7 +642,15 @@ html.touch .box > .label, html.touch #grade-tile, html.touch .vw-info, html.touc
 .wx-menu[hidden] { display: none; }
 .wx-menu label { display: grid; gap: 4px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
 .wx-menu select { width: 100%; }
-@media (max-width: 640px) { .wx-menu { top: auto; bottom: calc(100% + 6px); } .wx-wind { display: none; } }
+@media (max-width: 640px) { .wx-menu { top: auto; bottom: calc(100% + 6px); } .wx-wind { font-size: 10px; } }
+.wx-wind i { font-size: 17px; vertical-align: -2px; }
+.wx-wind i.head { color: #ff6b5a; }
+.wx-wind i.tail { color: #5fdc8a; }
+.wx-wind i.cross { color: #f2c230; }
+.wx-eff { font-size: 11px; font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wx-eff[hidden] { display: none; }
+.wx-eff.up { color: #ff8a6b; }
+.wx-eff.down { color: #6ee08f; }
 
 /* Fin de sesión: guardar en Strava y Garmin */
 .saveto h3 { margin: 6px 0 10px; font-family: 'Barlow Condensed', sans-serif; font-size: 22px; }
