@@ -7,19 +7,20 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=144';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=145';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS, coastCrank } from './rider-params.js?v=144';
+import { RIDER_PARAMS, coastCrank } from './rider-params.js?v=145';
 const STAND_ROCK = 6 * Math.PI / 180; // vaivén de la bici de pie (el mismo que tools/build_stand_pose.py)
-import { applyKit } from './kit.js?v=144';
-import { equipped } from './shop.js?v=144';
-import { decodeMvt } from './mvt.js?v=144';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=144';
-import { Ortho, orthoCovers } from './ortho.js?v=144';
-import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=144';
-import { Facades } from './facades.js?v=144';
-import { ToonWeather } from './weather-toon.js?v=144';
+import { applyKit } from './kit.js?v=145';
+import { equipped } from './shop.js?v=145';
+import { decodeMvt } from './mvt.js?v=145';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=145';
+import { Ortho, orthoCovers } from './ortho.js?v=145';
+import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=145';
+import { Facades } from './facades.js?v=145';
+import { ToonWeather } from './weather-toon.js?v=145';
+import { TenaxBrand } from './tenax-brand.js?v=145';
 // Suelo del campo según la ortofoto (ver soilClass): verde, verde amarillento, rastrojo, arado, descampado, monte, roca
 const SOIL = ['#9cc56b', '#b2c274', '#d6c57c', '#c9a77c', '#d9cba6', '#8fae60', '#c6bfae'].map((h) => new THREE.Color(h));
 
@@ -419,6 +420,8 @@ export class SceneCartoon {
     this.tiles.clear(); // sus coordenadas dependen del origen de la ruta
     this.pendingTiles = 0;
     this.gen = (this.gen || 0) + 1;
+    this.brand?.dispose();
+    this.brand = new TenaxBrand(this); // arcos de salida y meta y carteles TENAX por el recorrido
     this.loadRider(bikeKind);
   }
 
@@ -3199,6 +3202,7 @@ export class SceneCartoon {
       ready = d;
     }
     this.scoutD = ready >= this.route.total - 60 ? this.route.total : ready;
+    try { this.brand?.manage(distance); } catch (e) { console.warn('Carteles TENAX', e); }
   }
 
   render(route, distance) {

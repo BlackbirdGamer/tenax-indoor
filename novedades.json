@@ -1,6 +1,11 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.78", "fecha": "2026-12-17", "novedades": [
+      "Gráficos cartoon: todas las rutas empiezan bajo un arco hinchable TENAX de SALIDA y terminan en uno de META, con la línea de meta a cuadros en el suelo.",
+      "Por el camino, cada pocos kilómetros, verás vallas y banderas TENAX junto a la carretera, y un aviso de ÚLTIMO KILÓMETRO.",
+      "Se colocan solos en cualquier ruta, fuera de la calzada y sin meterse en casas ni en otros tramos de la ruta."
+    ] },
     { "version": "v0.9.77", "fecha": "2026-12-17", "novedades": [
       "Casco nuevo: más ajustado a la cabeza, con rejillas abiertas de verdad, canto, barboquejo con cierres y rueda de ajuste en la nuca.",
       "Gafas nuevas de espejo rojo-naranja con montura negra, pegadas a la cara y con las patillas por encima de las orejas.",
