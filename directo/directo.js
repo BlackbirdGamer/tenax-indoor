@@ -5,14 +5,14 @@
 import { TENAX_BRIDGE } from '../js/connect.js?v=119';
 import { PlaceNamer } from '../js/places.js?v=126';
 
-const LIVE_VERSION = 'v1.2'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
+const LIVE_VERSION = 'v1.3'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 const ownBridge = (() => { try { return JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}').workerUrl || ''; } catch { return ''; } })();
 const BRIDGE = (qs.get('b') || ownBridge || TENAX_BRIDGE || '').trim().replace(/\/+$/, '');
 const WS = BRIDGE.replace(/^http/, 'ws') + '/live/ws';
 const fmt1 = (n) => n.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const fmtT = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+const fmtT = (s) => { s = Math.max(0, Math.round(+s || 0)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 const SRC = { garmin: 'Garmin', traccar: 'Traccar', osmand: 'OsmAnd', gpslogger: 'GPSLogger', locus: 'Locus', gps: 'GPS' };
 const srcName = (s) => (s ? SRC[s] || s.charAt(0).toUpperCase() + s.slice(1) : '');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -53,11 +53,14 @@ function showEmpty(on) { $('empty').hidden = !on; }
 function renderList(riders) {
   showEmpty(!riders.length);
   $('riders').innerHTML = riders.map((r) => {
-    const km = (r.d || 0) / 1000;
+    const km = (r.d || 0) / 1000, rc = r.race;
+    const what = rc ? `🏁 ${esc(rc.event || r.route)}` : r.mode === 'out' ? (r.src ? `Rodando en la calle · posición de su ${esc(srcName(r.src))}` : 'Rodando en la calle con GPS') : esc(r.route);
+    const dist = rc ? `km ${fmt1((r.rd || 0) / 1000)} de ${fmt1((r.total || 0) / 1000)} · quedan ${fmt1(Math.max(0, (r.total || 0) - (r.rd || 0)) / 1000)} km`
+      : `${fmt1(km)}${r.mode === 'out' ? '' : ' de ' + fmt1((r.total || 0) / 1000)} km`;
     return `<button class="rider" data-id="${esc(r.id)}">
       <span class="av" style="background:${esc(r.color || '#4b5320')}22">${jerseySvg({ m: r.color })}</span>
-      <span><h3>${esc(r.name)}</h3><p>${r.mode === 'out' ? (r.src ? `Rodando en la calle · posición de su ${esc(srcName(r.src))}` : 'Rodando en la calle con GPS') : esc(r.route)}</p><p>${fmt1(km)}${r.mode === 'out' ? '' : ' de ' + fmt1((r.total || 0) / 1000)} km · ${fmtT(r.el)} ${r.viewers ? '· 👁 ' + r.viewers : ''}</p>
-      <span class="chip ${r.pause ? 'p' : ''}"><i></i>${r.pause ? 'EN PAUSA' : 'EN DIRECTO'}</span> <span class="mode ${r.mode === 'out' ? 'out' : 'in'}">${r.mode === 'out' ? '📍 EXTERIOR' + (r.src ? ' · ' + esc(srcName(r.src)).toUpperCase() : '') : '🏠 TENAX INDOOR'}</span></span>
+      <span><h3>${esc(r.name)}${rc?.bib ? `<span class="bib">${esc(rc.bib)}</span>` : ''}</h3><p>${what}</p><p>${dist} · ${fmtT(r.el)} ${r.viewers ? '· 👁 ' + r.viewers : ''}</p>
+      <span class="chip ${r.pause ? 'p' : ''}"><i></i>${r.pause ? 'EN PAUSA' : 'EN DIRECTO'}</span> <span class="mode ${rc ? 'race' : r.mode === 'out' ? 'out' : 'in'}">${rc ? '🏁 CARRERA' + (r.src ? ' · ' + esc(srcName(r.src)).toUpperCase() : '') : r.mode === 'out' ? '📍 EXTERIOR' + (r.src ? ' · ' + esc(srcName(r.src)).toUpperCase() : '') : '🏠 TENAX INDOOR'}</span></span>
       ${r.mode === 'out' ? '' : `<span class="pw">${Math.round(r.p || 0)}<small>vatios</small></span>`}</button>`;
   }).join('');
 }
@@ -78,27 +81,31 @@ function route(id) {
   cur = null;
   stopDemo();
   if (id) { ensureMap(); resetWatch(); }
-  if (id === 'demo') { open(null); startDemo(); } else open(id || null);
+  if (id === 'demo' || id === 'demo-carrera') { open(null); startDemo(id === 'demo-carrera'); } else open(id || null);
 }
 $('demo').onclick = () => go('demo');
+$('demo-race').onclick = () => go('demo-carrera');
 
 // ---------- demostración (sin nadie emitiendo): un ciclista simulado en La Legión, Ronda ----------
 let demoTimer = null;
 function stopDemo() { clearInterval(demoTimer); demoTimer = null; }
-async function startDemo() {
+async function startDemo(race) {
   const { parseGpx, buildRoute } = await import('../js/gpx.js?v=119');
   const g = parseGpx(await (await fetch('../samples/la-legion-ronda-2025.gpx')).text());
   const r = buildRoute(g.name || 'La Legión', g.pts);
   const k = Math.max(1, Math.round(Math.max(25, r.total / 2000) / r.step)), pts = [];
   for (let i = 0; i < r.n; i += k) pts.push([r.lat[i], r.lon[i], Math.round(r.ele[i]), i * r.step]);
-  if (new URLSearchParams(location.search).get('c') !== 'demo') return;
-  startWatch({ name: 'Demostración', kit: { m: '#4b5320', a: '#ff6a13' }, route: { name: r.name, total: r.total, pts } });
+  if (new URLSearchParams(location.search).get('c') !== (race ? 'demo-carrera' : 'demo')) return;
+  if (race) startWatch({ mode: 'out', src: 'garmin', name: 'Demostración', kit: { m: '#4b5320', a: '#ff6a13' }, route: { name: r.name, total: r.total, pts }, race: { event: 'Marcha de Ronda (demostración)', bib: '127', start: Date.now() - 2400e3 } });
+  else startWatch({ name: 'Demostración', kit: { m: '#4b5320', a: '#ff6a13' }, route: { name: r.name, total: r.total, pts } });
   setState('live demo-tag', 'DEMOSTRACIÓN');
-  let d = 1500, el = 300, t = 0;
+  let d = race ? 9000 : 1500, el = race ? 2400 : 300, t = 0;
   const step = () => {
     const i = Math.min(r.n - 1, Math.round(d / r.step)), gr = r.grade[i];
     const p = Math.round(210 + gr * 14 + Math.sin(t / 7) * 15), v = Math.max(2.5, 9.5 - gr * 0.75);
-    liveState({ d, p, hr: Math.round(128 + p / 9), cad: Math.round(88 - Math.max(0, gr) * 1.2), v, g: Math.round(gr * 10) / 10, el, pause: false });
+    const g = Math.round(gr * 10) / 10;
+    liveState(race ? { d: d + 180, rd: d, p, hr: Math.round(128 + p / 9), cad: Math.round(88 - Math.max(0, gr) * 1.2), v, g: 0, el, pause: false, lat: r.lat[i], lon: r.lon[i], alt: Math.round(r.ele[i]) }
+      : { d, p, hr: Math.round(128 + p / 9), cad: Math.round(88 - Math.max(0, gr) * 1.2), v, g, el, pause: false });
     setState('live demo-tag', 'DEMOSTRACIÓN');
     d = (d + v) % r.total; el++; t++;
   };
@@ -142,6 +149,7 @@ function resetWatch() {
   $('w-name').textContent = 'Conectando…'; $('w-route').textContent = ''; $('w-jersey').innerHTML = '';
   for (const k of ['p', 'hr', 'v', 'cad', 'g', 'el']) $('t-' + k).textContent = '–';
   $('msg').hidden = true;
+  $('race').hidden = true; $('w-bib').hidden = true; $('watch').classList.remove('racing');
   marker?.remove();
   setState('off', 'Conectando…');
 }
@@ -161,15 +169,23 @@ function offline(title, txt) {
 }
 
 function startWatch(m) {
-  const out = m.mode === 'out';
+  // Carrera o evento: es exterior, pero con el track entero; se ve como en el rodillo (posición sobre el recorrido)
+  const race = m.mode === 'out' && m.race && m.route?.pts?.length > 1 ? m.race : null;
+  const out = m.mode === 'out' && !race;
   const pts = out ? (cur?.id === m.id && cur.out ? cur.pts : []) : m.route?.pts || [];
-  cur = { ...m, out, pts, total: out ? 0 : m.route.total };
-  document.title = `${m.name} en directo · TENAX Live`;
+  cur = { ...m, out, race, pts, total: out ? 0 : m.route.total };
+  document.title = `${m.name}${race?.bib ? ' (' + race.bib + ')' : ''} en directo · TENAX Live`;
   $('w-name').textContent = m.name;
-  $('w-route').textContent = out ? `Salida en exterior · ${m.src ? 'posición de su ' + srcName(m.src) : 'posición GPS real'}` : m.route.name + ' · ' + fmt1(m.route.total / 1000) + ' km';
-  $('w-mode').textContent = out ? '📍 EXTERIOR' + (m.src ? ' · ' + srcName(m.src).toUpperCase() : '') : '🏠 TENAX INDOOR';
-  $('w-mode').className = 'wmode ' + (out ? 'out' : 'in');
+  $('w-bib').hidden = !race?.bib; $('w-bib').textContent = race?.bib || '';
+  $('w-route').textContent = race ? `${race.event || m.route.name} · ${fmt1(m.route.total / 1000)} km`
+    : out ? `Salida en exterior · ${m.src ? 'posición de su ' + srcName(m.src) : 'posición GPS real'}` : m.route.name + ' · ' + fmt1(m.route.total / 1000) + ' km';
+  const srcTx = m.src ? ' · ' + srcName(m.src).toUpperCase() : '';
+  $('w-mode').textContent = race ? '🏁 CARRERA' : out ? '📍 EXTERIOR' + srcTx : '🏠 TENAX INDOOR';
+  $('w-mode').className = 'wmode ' + (race ? 'race' : out ? 'out' : 'in');
   $('watch').classList.toggle('out', out);
+  $('watch').classList.toggle('racing', !!race);
+  $('race').hidden = !race;
+  if (race) raceSetup();
   $('l-g').textContent = out ? 'Altitud' : 'Pendiente';
   $('u-g').textContent = out ? 'm' : '%';
   $('tot-wrap').hidden = out;
@@ -191,18 +207,23 @@ function startWatch(m) {
 function liveState(s) {
   if (!cur) return;
   const now = performance.now();
+  if (cur.race) { // la distancia que cuenta es la del recorrido; la pendiente, la del track donde está
+    cur.offPos = s.off && s.lat != null ? [s.lat, s.lon] : null;
+    s = { ...s, gd: s.d, d: s.rd ?? last?.d ?? 0 };
+    s.g = gradeAt(s.d);
+  }
   if (cur.out) {
     if (s.lat != null) addTrail([s.lat, s.lon, s.alt, s.d], 5);
     privacy(!!s.hid);
   }
   if (!last || Math.abs(s.d - shown) > 300) shown = s.d; // primera vez o salto grande
   last = s; lastAt = now;
-  $('t-p').textContent = cur.out && !s.p ? '–' : Math.round(s.p);
+  $('t-p').textContent = (cur.out || cur.race) && !s.p ? '–' : Math.round(s.p);
   $('t-hr').textContent = s.hr ? Math.round(s.hr) : '–';
   $('t-v').textContent = fmt1(s.v * 3.6);
   $('t-cad').textContent = s.cad ? Math.round(s.cad) : '–';
   $('t-g').textContent = cur.out ? (s.alt != null ? Math.round(s.alt) : '–') : fmt1(s.g);
-  $('t-el').textContent = fmtT(s.el);
+  $('t-el').textContent = fmtT(s.el || 0);
   setState(s.pause ? 'pause' : 'live', s.pause ? 'EN PAUSA' : 'EN DIRECTO');
 }
 
@@ -309,7 +330,7 @@ function loop(now) {
   if (cur.out) p.hidden = cur.hid;
   if (cur.out && p.hidden) marker.remove();
   else if (p.hidden) { marker.remove(); $('msg').innerHTML = '<b>Zona privada</b>El inicio y el final de la ruta no se muestran.'; $('msg').hidden = false; }
-  else { if (!marker._map) marker.addTo(map); if ($('msg').textContent.startsWith('Zona privada')) $('msg').hidden = true; marker.setLngLat([p.lon, p.lat]); }
+  else { if (!marker._map) marker.addTo(map); if ($('msg').textContent.startsWith('Zona privada')) $('msg').hidden = true; marker.setLngLat(cur.offPos ? [cur.offPos[1], cur.offPos[0]] : [p.lon, p.lat]); }
   const ahead = at(shown + (cur.out ? 0 : 60)), back = at(Math.max(0, shown - (cur.out ? 40 : 20)));
   if (ahead && back && !p.hidden) {
     let h = heading(back, ahead), dh = ((h - bearing + 540) % 360) - 180;
@@ -324,7 +345,92 @@ function loop(now) {
     lastDone = p.i;
     map.getSource('done').setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: cur.pts.slice(0, p.i + 1).map((q) => [q[1], q[0]]).concat([[p.lon, p.lat]]) } });
   }
-  if (now - lastProf > 500) { lastProf = now; drawProfile(); updatePlace(cur.out ? last.d : shown, !!p.hidden, now); }
+  if (now - lastProf > 500) { lastProf = now; drawProfile(); updatePlace(cur.out ? last.d : shown, !!p.hidden, now); if (cur.race) raceUpdate(); }
+}
+
+// ---------- carrera o evento: cuánto queda, lo que falta por subir, llegada estimada y la próxima subida ----------
+// Reglas generales para cualquier track: altitud suavizada (~150 m), subidas = tramos que ganan 40 m o más
+// a una media del 3 % o más (se cortan al bajar 20 m desde lo más alto y se recortan los llanos del principio y del final).
+function raceSetup() {
+  const p = cur.pts, n = p.length, e = new Float64Array(n);
+  let prevE = p.find((q) => q[2] != null)?.[2] ?? 0;
+  const raw = p.map((q) => (q[2] == null ? prevE : (prevE = q[2])));
+  for (let i = 0; i < n; i++) { // media de los puntos a ±75 m
+    let s = 0, c = 0;
+    for (let j = i; j >= 0 && p[i][3] - p[j][3] <= 75; j--) { s += raw[j]; c++; }
+    for (let j = i + 1; j < n && p[j][3] - p[i][3] <= 75; j++) { s += raw[j]; c++; }
+    e[i] = s / c;
+  }
+  const cg = new Float64Array(n); // desnivel positivo acumulado
+  for (let i = 1; i < n; i++) cg[i] = cg[i - 1] + Math.max(0, e[i] - e[i - 1]);
+  const climbs = [];
+  const eAt = (d) => { const i = idxAt(d); return e[i]; };
+  const push = (lo, hi) => {
+    let a = p[lo][3], b = p[hi][3];
+    while (b - a > 600 && eAt(a + 300) - eAt(a) < 6) a += 100; // llano al principio
+    while (b - a > 600 && eAt(b) - eAt(b - 300) < 6) b -= 100; // llano al final
+    const gain = eAt(b) - eAt(a), len = b - a;
+    if (gain >= 40 && len > 0 && gain / len >= 0.03) climbs.push({ s: a, e: b, gain, g: (gain / len) * 100, top: eAt(b) });
+  };
+  let lo = 0, hi = 0;
+  for (let i = 1; i < n; i++) {
+    if (e[i] > e[hi]) hi = i;
+    if (hi <= lo && e[i] < e[lo]) { lo = i; hi = i; }
+    if (hi > lo && e[hi] - e[i] > 20) { push(lo, hi); lo = i; hi = i; }
+  }
+  if (hi > lo) push(lo, hi);
+  cur.rs = { e, cg, climbs };
+}
+function idxAt(d) {
+  const p = cur.pts; let lo = 0, hi = p.length - 1;
+  if (d <= p[0][3]) return 0; if (d >= p[hi][3]) return hi;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (p[mid][3] <= d) lo = mid; else hi = mid; }
+  return d - p[lo][3] < p[hi][3] - d ? lo : hi;
+}
+// Pendiente del track en ese punto (sobre 100 m de altitud suavizada)
+function gradeAt(d) {
+  if (!cur?.rs) return 0;
+  const a = Math.max(0, d - 50), b = Math.min(cur.total, d + 50);
+  if (b - a < 20) return 0;
+  return Math.round(((cur.rs.e[idxAt(b)] - cur.rs.e[idxAt(a)]) / (b - a)) * 1000) / 10;
+}
+function raceUpdate() {
+  if (!cur?.rs || !last) return;
+  const tot = cur.total, d = Math.max(0, Math.min(tot, shown)), rem = Math.max(0, tot - d), rs = cur.rs;
+  const pct = tot ? (d / tot) * 100 : 0;
+  $('r-bar').style.width = pct.toFixed(1) + '%';
+  $('r-pct').textContent = `km ${fmt1(d / 1000)} de ${fmt1(tot / 1000)} · ${Math.round(pct)} %`;
+  $('r-rem').textContent = fmt1(rem / 1000);
+  $('r-up').textContent = Math.max(0, Math.round(rs.cg[rs.cg.length - 1] - rs.cg[idxAt(d)])).toLocaleString('es-ES');
+  // Media y llegada: con el tiempo en marcha desde la salida y lo recorrido del track
+  // (si el dato no cuadra, p. ej. empezó a emitir a mitad de carrera, se usa el tiempo desde la salida oficial)
+  let el = last.el || 0;
+  const st0 = cur.race.start;
+  if (el > 0 && d / el > 15 && st0 && Date.now() > st0) el = Math.max(el, (Date.now() - st0) / 1000);
+  const avg = el > 60 && d > 300 ? d / el : 0;
+  $('r-avg').textContent = avg ? fmt1(avg * 3.6) : '–';
+  const done = rem < 60;
+  if (done) { $('r-eta').textContent = '🏁'; $('r-eta2').textContent = 'en meta'; }
+  else if (avg > 1.5) {
+    const left = rem / avg, at = new Date(Date.now() + left * 1000);
+    $('r-eta').textContent = at.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    $('r-eta2').textContent = 'en ' + fmtT(left).replace(/:\d\d$/, '') + (left >= 3600 ? ' h' : ' min');
+  } else { $('r-eta').textContent = '–'; $('r-eta2').textContent = ''; }
+  // Lo que tiene por delante
+  let tx = '';
+  const st = cur.race.start;
+  if (st && Date.now() < st) tx = `Salida a las <b>${new Date(st).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</b> (en ${fmtT((st - Date.now()) / 1000).replace(/:\d\d$/, '')} ${st - Date.now() >= 3600e3 ? 'h' : 'min'}).`;
+  else if (done) tx = '<b>¡Ha llegado a meta!</b>';
+  else if (cur.offPos) tx = '<b>Fuera del recorrido</b> ahora mismo: se ve su posición GPS real.';
+  else {
+    const now = rs.climbs.find((c) => d >= c.s && d < c.e), next = rs.climbs.find((c) => c.s > d);
+    if (now) tx = `⛰️ <b>Subiendo</b>: le quedan ${fmt1((now.e - d) / 1000)} km al ${fmt1(now.g)} % de media hasta la cima (${Math.round(now.top)} m).`;
+    else if (next) tx = `⛰️ Próxima subida en <b>${fmt1((next.s - d) / 1000)} km</b>: ${fmt1((next.e - next.s) / 1000)} km al ${fmt1(next.g)} % (+${Math.round(next.gain)} m).`;
+    else tx = rem > 1000 ? 'Sin más subidas importantes hasta meta.' : '<b>Último kilómetro</b>.';
+    const left = rs.climbs.filter((c) => c.e > d).length;
+    if (left > 1) tx += ` Le quedan ${left} subidas.`;
+  }
+  $('r-next').innerHTML = tx;
 }
 
 function setCam(c) {

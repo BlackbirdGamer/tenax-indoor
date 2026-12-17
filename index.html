@@ -13,7 +13,7 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=132" rel="stylesheet" />
+  <link href="css/style.css?v=133" rel="stylesheet" />
   <link href="css/mobile.css?v=3" rel="stylesheet" />
   <link href="css/update.css?v=3" rel="stylesheet" />
   <link href="css/achv.css?v=1" rel="stylesheet" />
@@ -492,6 +492,17 @@
             <p class="mut small">Otros GPS o apps: cualquiera que pueda mandar la posición a una dirección web (parámetros <code>lat</code> y <code>lon</code>, o JSON). Wahoo, Coros, Polar o Suunto no dejan mandar la posición a otras apps: con ellos usa el botón de exterior o Traccar en el móvil.</p>
             <p id="gps-state" class="mut small"></p>
           </div>
+          <h3 class="sub">🏁 Carrera o evento</h3>
+          <p class="mut small">¿Vas a una carrera, una marcha o un evento? Prepara aquí tu directo antes de la salida: quien te siga verá el recorrido entero, por qué kilómetro vas, cuánto te queda, la pendiente que tienes delante, lo que te falta por subir y tu hora de llegada estimada. Sirve con el botón de exterior y con tu GPS o reloj.</p>
+          <div class="form race-form">
+            <label class="fld">Nombre con el que te verán<input id="race-name" type="text" maxlength="40" autocomplete="off" /></label>
+            <label class="fld">Evento<input id="race-event" type="text" maxlength="60" placeholder="Ej.: Marcha de Ronda 2027" autocomplete="off" /></label>
+            <label class="fld">Dorsal<input id="race-bib" type="text" maxlength="8" inputmode="numeric" placeholder="Ej.: 127" autocomplete="off" /></label>
+            <label class="fld">Salida (día y hora)<input id="race-start" type="datetime-local" /></label>
+          </div>
+          <div class="rbtns"><label class="ghost filebtn"><span id="race-file-tx">Cargar el track (GPX, FIT o TCX)</span><input id="race-file" type="file" accept=".gpx,.fit,.tcx,application/gpx+xml" hidden /></label><button id="race-clear" class="ghost" type="button" hidden>Quitar carrera</button></div>
+          <div id="race-card" class="race-card" hidden></div>
+          <p id="race-state" class="mut small"></p>
         </div>
         <div class="block">
           <h3>Conexiones: Strava y Garmin</h3>
@@ -736,7 +747,7 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=132"></script>
+  <script type="module" src="js/app.js?v=133"></script>
   <script src="js/update.js?v=3" defer></script>
   <script src="js/shell.js?v=1" defer></script>
 </body>

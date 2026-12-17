@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.js"></script>
-  <link href="directo.css?v=6" rel="stylesheet" />
+  <link href="directo.css?v=8" rel="stylesheet" />
 </head>
 <body>
   <!-- Portada: quién está entrenando ahora -->
@@ -28,7 +28,7 @@
         <div class="empty-ico">🚴</div>
         <h2>Ahora mismo no hay ningún directo</h2>
         <p>Deja esta página abierta: en cuanto alguien salga a rodar, empiece una carrera o se suba al rodillo, aparecerá aquí al momento.</p>
-        <button id="demo" class="demo-btn">Ver una demostración</button>
+        <div class="demo-row"><button id="demo" class="demo-btn">Ver una demostración</button><button id="demo-race" class="demo-btn alt">🏁 Demostración de carrera</button></div>
       </div>
       <div class="uses">
         <div class="use"><span>📍</span><b>Salidas en exterior</b><small>Mira por dónde va en el mapa, en tiempo real, quien comparte su ubicación GPS.</small></div>
@@ -47,7 +47,7 @@
       <button id="back" class="back" aria-label="Ver todos los directos">‹</button>
       <button id="upd2" class="back upd2" aria-label="Actualizar TENAX Live" title="Actualizar TENAX Live"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button>
       <div class="who">
-        <div class="who-name"><span id="w-jersey" class="jersey"></span><b id="w-name">—</b></div>
+        <div class="who-name"><span id="w-jersey" class="jersey"></span><b id="w-name">—</b><span id="w-bib" class="bib" hidden></span></div>
         <div class="who-route" id="w-route"></div>
       </div>
       <div class="wright"><div id="w-state" class="wstate"><i></i><span>EN DIRECTO</span></div><span id="w-mode" class="wmode"></span></div>
@@ -58,6 +58,16 @@
     <div id="place" class="place" hidden><b id="pl-street"></b><span id="pl-town"></span></div>
     <div id="msg" class="msg" hidden></div>
     <footer class="panel">
+      <div id="race" class="race" hidden>
+        <div class="race-bar"><i id="r-bar"></i><span id="r-pct"></span></div>
+        <div class="race-stats">
+          <div><small>Quedan</small><b id="r-rem">–</b><em>km</em></div>
+          <div><small>Por subir</small><b id="r-up">–</b><em>m</em></div>
+          <div><small>Media</small><b id="r-avg">–</b><em>km/h</em></div>
+          <div><small>Llegada</small><b id="r-eta">–</b><em id="r-eta2"></em></div>
+        </div>
+        <div id="r-next" class="race-next"></div>
+      </div>
       <div class="tiles">
         <div class="tile big"><small>Potencia</small><b id="t-p">–</b><em>W</em></div>
         <div class="tile big hr"><small>Pulso</small><b id="t-hr">–</b><em>ppm</em></div>
@@ -72,6 +82,6 @@
       </div>
     </footer>
   </section>
-  <script type="module" src="directo.js?v=10"></script>
+  <script type="module" src="directo.js?v=11"></script>
 </body>
 </html>

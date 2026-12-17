@@ -23,6 +23,7 @@ App web para pedalear rutas GPX reales en un rodillo inteligente viendo el terre
 - Clima: tiempo real en la posición de la ruta (Open-Meteo, sin clave), cambiante o elegido a mano (despejado, nubes, niebla, lluvia, tormenta, nieve) y hora del día con el sol real. En cartoon y realista.
 - Al terminar: resumen y descarga en TCX (Strava, Garmin Connect).
 - TENAX Live: directo opcional (desactivado por defecto) para que otros vean el entrenamiento desde el móvil en `directo/`.
+- Carrera o evento (v0.9.54, `js/race.js`): nombre, evento, dorsal, salida y track; el puente sitúa cada posición sobre el track y `directo/` enseña km restantes, pendiente, desnivel por subir, próxima subida y llegada estimada. Demo: `directo/?c=demo-carrera`.
   Solo se envían datos (posición en la ruta, vatios, pulso, cadencia, velocidad) por el puente `worker/` (Durable Object, plan gratuito).
   También en exterior con el GPS del móvil (`js/outdoor.js`); el canal distingue TENAX Indoor y Exterior.
 

@@ -1,6 +1,11 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.54", "fecha": "2026-12-17", "novedades": [
+      "TENAX Live para carreras y eventos: en Configuración › Directos pon tu nombre, el evento, tu dorsal, la hora de salida y carga el track.",
+      "Quien te siga verá el recorrido entero, el km por el que vas, cuánto te queda, la pendiente, lo que falta por subir, la próxima subida y tu llegada estimada.",
+      "Funciona con el GPS del móvil y con tu reloj o GPS de bici. En la web de directos hay una demostración de carrera."
+    ] },
     { "version": "v0.9.53", "fecha": "2026-12-17", "novedades": [
       "En el móvil, el minimapa pasa arriba a la derecha y más grande.",
       "La pendiente es ahora una pastilla pequeña que cambia de color según lo dura que sea la cuesta."

@@ -170,6 +170,43 @@ function bearingDeg(a1, o1, a2, o2) {
 // Mensajes al espectador: {t:'list', riders:[...]} (en la portada) · {t:'hello',...} {t:'s',...} {t:'end'} {t:'off'}
 // Al ciclista:            {t:'viewers', n}
 const MAX_RIDERS = 60, MAX_VIEWERS = 400, MAX_HELLO = 250000;
+// Carrera o evento: el ciclista prepara en la app el evento, su dorsal, la hora de salida y el track.
+// Vale de 12 h antes de la salida a 24 h después (sin hora, siempre). En exterior, cada posición se sitúa
+// sobre el track (rd = metros recorridos del recorrido; off = fuera del recorrido) para que el espectador
+// vea cuánto le queda y lo que tiene por delante.
+const RACE_BEFORE = 12 * 3600e3, RACE_AFTER = 24 * 3600e3;
+const cleanPts = (a) => (Array.isArray(a) ? a.slice(0, 4000).map((q) => (Array.isArray(q) ? q.slice(0, 4).map((x) => (x == null ? null : Math.round(+x * 1e5) / 1e5)) : [0, 0, 0, 0])) : []);
+const cleanRace = (r) => ({ event: String(r?.event || '').slice(0, 60), bib: String(r?.bib || '').slice(0, 8), start: Math.max(0, +r?.start || 0) });
+const raceNow = (r, now = Date.now()) => !!r && (!r.start || (now > r.start - RACE_BEFORE && now < r.start + RACE_AFTER));
+// Punto del track más cercano a una posición, buscando primero cerca de donde iba (y hacia delante):
+// así en un recorrido de ida y vuelta o que se cruza consigo mismo no salta al otro lado.
+function snapRace(rr, lat, lon) {
+  const P = rr.pts, n = P.length;
+  if (n < 2) return null;
+  const kx = Math.cos((lat * Math.PI) / 180) * 111320, ky = 110540;
+  const seg = (i) => {
+    const a = P[i], b = P[i + 1];
+    const ax = (a[1] - lon) * kx, ay = (a[0] - lat) * ky, dx = (b[1] - a[1]) * kx, dy = (b[0] - a[0]) * ky, L = dx * dx + dy * dy;
+    const t = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0;
+    return { e: Math.hypot(ax + t * dx, ay + t * dy), d: a[3] + t * (b[3] - a[3]), i };
+  };
+  let best = null;
+  if (rr.idx != null) {
+    for (let i = Math.max(0, rr.idx - 8); i < Math.min(n - 1, rr.idx + 160); i++) { const s = seg(i); if (!best || s.e < best.e) best = s; }
+    if (best && best.e < 60) { rr.idx = best.i; return best; }
+  }
+  // Perdido (o al empezar): todo el track; entre los tramos cercanos, el primero por delante de donde iba
+  const prev = rr.rd || 0;
+  let ahead = null; best = null;
+  for (let i = 0; i < n - 1; i++) {
+    const s = seg(i);
+    if (!best || s.e < best.e) best = s;
+    if (s.e < 80 && s.d >= prev - 300 && (!ahead || s.d < ahead.d - 500 || (Math.abs(s.d - ahead.d) <= 500 && s.e < ahead.e))) ahead = s;
+  }
+  const pick = ahead || best;
+  if (pick.e < 150) rr.idx = pick.i;
+  return pick;
+}
 
 export class LiveLobby {
   constructor(ctx, env) {
@@ -179,6 +216,7 @@ export class LiveLobby {
     this.listAt = 0;
     this.trail = new Map();  // id -> recorrido en exterior [[lat,lon,alt,d],...]
     this.devs = new Map();   // id -> salida activa enviada por un GPS o reloj (sin app abierta)
+    this.rr = new Map();     // id -> track de la carrera { pts, idx, rd } para situar las posiciones
     ctx.blockConcurrencyWhile(async () => { // tras dormirse la sala, se recuperan las salidas de dispositivos
       for (const [k, v] of await ctx.storage.list({ prefix: 'ds:' })) this.devs.set(k.slice(3), v);
       for (const id of this.devs.keys()) { const tr = await ctx.storage.get('tr:' + id); if (tr) { tr.start = this.devs.get(id).start; this.trail.set(id, tr); } }
@@ -194,6 +232,10 @@ export class LiveLobby {
     const old = await this.ctx.storage.get('p:' + id);
     if (old && old.key !== key) return new Response('{"error":"Ese canal es de otra persona"}', { status: 409 });
     const prof = { key, name: String(m.name || 'Ciclista').slice(0, 40), kit: m.kit && JSON.stringify(m.kit).length < 3000 ? m.kit : null, priv: m.priv !== false };
+    const r = m.race;
+    if (r && Array.isArray(r.pts) && r.pts.length > 1 && JSON.stringify(r.pts).length < 200000) {
+      prof.race = { ...cleanRace(r), name: String(r.name || '').slice(0, 40), track: String(r.track || 'Recorrido').slice(0, 80), total: +r.total || 0, pts: cleanPts(r.pts) };
+    }
     await this.ctx.storage.put('p:' + id, prof);
     return new Response('{"ok":true}', { status: 200 });
   }
@@ -225,7 +267,11 @@ export class LiveLobby {
     const src = String(q.src || (req.headers.get('User-Agent') || '').match(/traccar|osmand|gpslogger|garmin|locus/i)?.[0] || 'gps').toLowerCase().slice(0, 20);
     if (!s || now - s.seen > 10 * 60 * 1000) { // salida nueva (o vuelve tras más de 10 min parado)
       s = { start: now, seen: now, d: 0, home: [lat, lon], src, lat: null, lon: null, t: 0, v: 0, hdg: 0, saved: 0 };
-      const info = { mode: 'out', src, name: prof.name, kit: prof.kit, route: { name: 'Salida en exterior', total: 0, pts: [] }, start: now };
+      const race = raceNow(prof.race, now) ? prof.race : null;
+      s.race = !!race;
+      const info = { mode: 'out', src, name: (race?.name || prof.name), kit: prof.kit, start: now,
+        route: race ? { name: race.track, total: race.total, pts: race.pts } : { name: 'Salida en exterior', total: 0, pts: [] } };
+      if (race) { info.race = cleanRace(race); this.rr.set(id, { pts: race.pts, idx: null, rd: 0 }); } else this.rr.delete(id);
       await this.ctx.storage.put('h:' + id, info);
       const tr = []; tr.start = now; this.trail.set(id, tr);
       this.devs.set(id, s);
@@ -245,7 +291,7 @@ export class LiveLobby {
     }
     if (Number.isFinite(+q.dist) && +q.dist > s.d) s.d = +q.dist; // el reloj sabe su distancia: manda la suya
     Object.assign(s, { lat, lon, t: now, seen: now, src });
-    const hid = prof.priv && haversine(s.home[0], s.home[1], lat, lon) < 400;
+    const hid = prof.priv && !s.race && haversine(s.home[0], s.home[1], lat, lon) < 400;
     const altRaw = q.alt ?? q.altitude ?? q.ele, alt = altRaw == null || altRaw === '' || !Number.isFinite(+altRaw) ? null : Math.round(+altRaw);
     const st = { d: Math.round(s.d), p: Math.round(+q.p || 0), hr: Math.round(+q.hr || 0), cad: Math.round(+q.cad || 0), v: Math.round(s.v * 100) / 100, g: 0,
       el: Number.isFinite(+q.el) && +q.el > 0 ? Math.round(+q.el) : Math.round((now - s.start) / 1000), pause: false };
@@ -255,6 +301,7 @@ export class LiveLobby {
       const tr = this.trail.get(id), lp = tr?.[tr.length - 1];
       if (tr && (!lp || st.d - lp[3] >= 15)) { tr.push([st.lat, st.lon, alt, st.d]); if (tr.length > 8000) tr.splice(0, tr.length - 8000); }
     }
+    if (s.race) await this.onRace(id, st, lat, lon);
     this.last.set(id, st);
     this.broadcast('w:' + id, { t: 's', id, ...st });
     // Se guarda cada 30 s (si la sala se duerme entre posiciones, se recupera de aquí)
@@ -274,7 +321,7 @@ export class LiveLobby {
         await this.ctx.storage.delete(['ds:' + id, 'tr:' + id]);
         await this.gone(id);
       } else if (quiet > 20000) {
-        const st = { ...(this.last.get(id) || {}), v: 0, pause: true };
+        const st = { d: s.d || 0, el: Math.round((s.seen - s.start) / 1000), ...(s.rd != null ? { rd: s.rd } : {}), ...(this.last.get(id) || {}), v: 0, pause: true };
         this.last.set(id, st);
         this.broadcast('w:' + id, { t: 's', id, ...st });
       }
@@ -331,14 +378,16 @@ export class LiveLobby {
       const a = ws.deserializeAttachment();
       if (!a?.hello) continue;
       const l = this.last.get(a.id) || {};
-      riders.push({ id: a.id, mode: a.mode || 'in', name: a.name, route: a.routeName, total: a.total, color: a.color, start: a.start, d: l.d || 0, el: l.el || 0, p: l.p || 0, pause: !!l.pause, viewers: this.ctx.getWebSockets('w:' + a.id).length });
+      riders.push({ id: a.id, mode: a.mode || 'in', name: a.name, route: a.routeName, total: a.total, color: a.color, start: a.start, d: l.d || 0, el: l.el || 0, p: l.p || 0, pause: !!l.pause, viewers: this.ctx.getWebSockets('w:' + a.id).length,
+        ...(a.race ? { race: { event: a.ev, bib: a.bib }, rd: l.rd || 0 } : {}) });
     }
     for (const [id, s] of this.devs) {
       if (this.appOnline(id)) continue;
       const info = await this.ctx.storage.get('h:' + id);
       if (!info) continue;
       const l = this.last.get(id) || {};
-      riders.push({ id, mode: 'out', src: s.src, name: info.name, route: info.route.name, total: 0, color: String(info.kit?.m || '').slice(0, 9), start: s.start, d: l.d || 0, el: l.el || 0, p: l.p || 0, pause: !!l.pause, viewers: this.ctx.getWebSockets('w:' + id).length });
+      riders.push({ id, mode: 'out', src: s.src, name: info.name, route: info.route.name, total: info.race ? info.route.total : 0, color: String(info.kit?.m || '').slice(0, 9), start: s.start, d: l.d || 0, el: l.el || 0, p: l.p || 0, pause: !!l.pause, viewers: this.ctx.getWebSockets('w:' + id).length,
+        ...(info.race ? { race: info.race, rd: l.rd || 0 } : {}) });
     }
     riders.sort((x, y) => x.start - y.start);
     return { t: 'list', riders };
@@ -368,14 +417,15 @@ export class LiveLobby {
           Object.assign(st, { lat: Math.round(lat * 1e6) / 1e6, lon: Math.round(lon * 1e6) / 1e6, alt: m.alt == null || !Number.isFinite(+m.alt) ? null : Math.round(+m.alt), hdg: Math.round(+m.hdg || 0) });
           const tr = this.trail.get(a.id), lp = tr?.[tr.length - 1];
           if (tr && (!lp || st.d - lp[3] >= 15)) { tr.push([st.lat, st.lon, st.alt, Math.round(st.d)]); if (tr.length > 8000) tr.splice(0, tr.length - 8000); }
-        } else st.hid = true; // zona privada: sin posición
+          if (a.race) await this.onRace(a.id, st, lat, lon);
+        } else { st.hid = true; if (a.race) st.rd = this.last.get(a.id)?.rd || 0; } // zona privada: sin posición
       }
       this.last.set(a.id, st);
       this.broadcast('w:' + a.id, { t: 's', id: a.id, ...st });
       await this.pushList(false);
     } else if (m.t === 'hello') {
       const r = m.route || {};
-      const pts = Array.isArray(r.pts) ? r.pts.slice(0, 4000).map((q) => (Array.isArray(q) ? q.slice(0, 4).map((x) => Math.round(+x * 1e5) / 1e5) : [0, 0, 0, 0])) : [];
+      const pts = cleanPts(r.pts);
       const info = {
         mode: m.mode === 'out' ? 'out' : 'in',
         name: String(m.name || 'Ciclista').slice(0, 40),
@@ -383,10 +433,13 @@ export class LiveLobby {
         route: { name: String(r.name || 'Ruta').slice(0, 80), total: +r.total || 0, pts, hide: Array.isArray(r.hide) ? r.hide.slice(0, 2).map(Number) : null },
         start: +m.start || Date.now(),
       };
+      const race = info.mode === 'out' && m.race && pts.length > 1 ? cleanRace(m.race) : null;
+      if (race) { info.race = race; this.rr.set(a.id, { pts, idx: null, rd: this.trail.get(a.id)?.start === info.start ? this.last.get(a.id)?.rd || 0 : 0 }); } else this.rr.delete(a.id);
       await this.ctx.storage.put('h:' + a.id, info);
       // Salida nueva: recorrido vacío. Si es la misma salida que vuelve tras un corte de cobertura, se conserva.
       if (this.trail.get(a.id)?.start !== info.start) { const tr = []; tr.start = info.start; this.trail.set(a.id, tr); }
-      ws.serializeAttachment({ ...a, hello: true, mode: info.mode, name: info.name, routeName: info.route.name, total: info.route.total, color: String(m.kit?.m || '').slice(0, 9), start: info.start });
+      ws.serializeAttachment({ ...a, hello: true, mode: info.mode, name: info.name, routeName: info.route.name, total: info.route.total, color: String(m.kit?.m || '').slice(0, 9), start: info.start,
+        race: !!race, ev: race?.event || '', bib: race?.bib || '' });
       if (info.mode !== 'out') this.last.delete(a.id);
       this.broadcast('w:' + a.id, { t: 'hello', id: a.id, ...info });
       if (this.trail.get(a.id)?.length) this.broadcast('w:' + a.id, { t: 'trail', id: a.id, pts: this.trail.get(a.id) });
@@ -399,9 +452,25 @@ export class LiveLobby {
     }
   }
 
+  // Sitúa la posición sobre el track de la carrera (si la sala se durmió, el track se recupera de lo guardado)
+  async onRace(id, st, lat, lon) {
+    let rr = this.rr.get(id);
+    if (!rr) {
+      const info = await this.ctx.storage.get('h:' + id);
+      if (!info?.race || !(info.route?.pts?.length > 1)) return;
+      rr = { pts: info.route.pts, idx: null, rd: this.last.get(id)?.rd || this.devs.get(id)?.rd || 0 };
+      this.rr.set(id, rr);
+    }
+    const sn = snapRace(rr, lat, lon);
+    if (sn && sn.e < 150) { rr.rd = Math.round(sn.d); st.off = false; } else st.off = true;
+    st.rd = rr.rd || 0;
+    const ds = this.devs.get(id); if (ds) ds.rd = st.rd; // se guarda con la salida del dispositivo (por si la sala se duerme)
+  }
+
   async gone(id) {
     if (this.online(id)) return;
     this.last.delete(id);
+    this.rr.delete(id);
     await this.ctx.storage.delete('h:' + id);
     this.broadcast('w:' + id, { t: 'end', id });
     await this.pushList(true);

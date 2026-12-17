@@ -19,12 +19,14 @@ export class OutdoorRide {
   }
   get supported() { return 'geolocation' in navigator; }
 
-  start({ name, equip, bikeKind, priv }) {
+  // race: carrera o evento preparado en Configuración (race.js). En carrera no hay zona privada: el recorrido es público.
+  start({ name, equip, bikeKind, priv, race }) {
     if (this.running) return;
     this.running = true;
-    this.priv = priv;
+    this.priv = priv && !race;
+    this.race = race || null;
     this.t0 = Date.now(); this.d = 0; this.fix = null; this.prev = null; this.home = null; this.v = 0; this.hdg = 0; this.err = '';
-    this.cast.start({ outdoor: true, name, equip, bikeKind });
+    this.cast.start({ outdoor: true, name: race?.name || name, equip, bikeKind, race });
     this.watch = navigator.geolocation.watchPosition((p) => this.onFix(p), (e) => {
       this.err = e.code === 1 ? 'Sin permiso de ubicación: actívalo para esta web en el navegador.' : 'Buscando señal GPS…';
       this.onUpdate(this);

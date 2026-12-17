@@ -2,7 +2,7 @@
 // No se emite vídeo: solo datos ligeros (distancia en la ruta, vatios, pulso, cadencia, velocidad, pendiente)
 // una vez por segundo, más la ruta y los colores del maillot al empezar. La web espectadora reconstruye la vista.
 // Va por el puente de TENAX (Cloudflare Worker + Durable Object, worker/). Desactivado por defecto: el usuario lo autoriza.
-import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=132';
+import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=133';
 
 const ID_KEY = 'rodillo3d.live';
 const PRIVATE_M = 400; // con «zona privada», los primeros y últimos 400 m no se ven en el mapa
@@ -27,7 +27,7 @@ export function liveLink(id) {
 }
 
 // Ruta reducida para el espectador: [lat, lon, ele, d] cada ~25 m (máx. ~2.000 puntos, unos 60 KB)
-function routePoints(route, hide) {
+export function routePoints(route, hide) {
   const every = Math.max(25, route.total / 2000);
   const k = Math.max(1, Math.round(every / route.step));
   const pts = [];
@@ -50,7 +50,8 @@ export class LiveCast {
   get active() { return this.on; }
 
   // Empieza a emitir. Rodillo: { name, route, equip, bikeKind, priv }. Exterior: { outdoor: true, name, equip, bikeKind }
-  start({ name, route, equip, bikeKind, priv, outdoor }) {
+  // Exterior en una carrera o evento: además { race: { event, bib, start, track, total, pts } } (ver race.js): el espectador ve el recorrido entero
+  start({ name, route, equip, bikeKind, priv, outdoor, race }) {
     this.stop(true);
     if (!this.bridge.configured) { this.onstatus('nobridge'); return false; }
     const kit = this.kitOf(equip, bikeKind);
@@ -58,8 +59,10 @@ export class LiveCast {
     this.hello = {
       t: 'hello', mode: outdoor ? 'out' : 'in', name: (name || 'Ciclista TENAX').slice(0, 40), start: Date.now(),
       kit,
-      route: outdoor ? { name: 'Salida en exterior', total: 0, pts: [] } : { name: route.name, total: Math.round(route.total), pts: routePoints(route, hide), hide },
+      route: outdoor ? (race?.pts?.length ? { name: race.track || race.event || 'Recorrido', total: Math.round(race.total), pts: race.pts } : { name: 'Salida en exterior', total: 0, pts: [] })
+        : { name: route.name, total: Math.round(route.total), pts: routePoints(route, hide), hide },
     };
+    if (outdoor && race) this.hello.race = { event: race.event || '', bib: race.bib || '', start: race.start || 0 };
     this.on = true; this.retry = 0;
     this.connect();
     return true;
