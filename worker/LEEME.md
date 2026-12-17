@@ -49,9 +49,9 @@ Con la clave personal de Garmin puedes traer tus salidas, FC y VO2 máx a tu TEN
 3. En TENAX: **Configuración › Conexiones › Avanzado**, escribe tu `APP_KEY` y pulsa **Probar conexión**. En *Datos personales* aparecerá **Traer salidas de Garmin**.
 
 ## TENAX Live (directos)
-- Cada usuario lo activa en **Configuración › Directo para tu familia** (viene desactivado). Desde ahí copia o comparte el enlace de su canal.
+- Cada usuario lo activa en **Configuración › Directos** (viene desactivado). Desde ahí copia o comparte el enlace de su canal.
 - Al pulsar *Empezar* en una ruta se emite solo; al terminar la sesión se corta.
 - La web de los espectadores es `https://blackbirdgamer.github.io/rodillo3d/directo/`: lista quién entrena ahora y, al tocar uno, muestra su ciclista en un mapa 3D (satélite + relieve) con potencia, pulso, velocidad, cadencia, pendiente, tiempo y perfil. Con `?c=demo` se ve una demostración.
 - Opción **Zona privada** (activada por defecto): los primeros y últimos 400 m de la ruta no se ven.
-- **En exterior** (desde v0.9.41): Configuración › Directo para tu familia › *Emitir una salida en exterior*. Usa el GPS del móvil (pantalla encendida) y, en Android, el pulso del reloj por Bluetooth. En el canal aparece con la etiqueta *EXTERIOR* (el rodillo, *TENAX INDOOR*) y el recorrido se va dibujando. Con zona privada no se envía la posición a menos de 400 m del punto de salida.
+- **En exterior** (desde v0.9.41): Configuración › Directos › *Emitir una salida en exterior*. Usa el GPS del móvil (pantalla encendida) y, en Android, el pulso del reloj por Bluetooth. En el canal aparece con la etiqueta *EXTERIOR* (el rodillo, *TENAX INDOOR*) y el recorrido se va dibujando. Con zona privada no se envía la posición a menos de 400 m del punto de salida.
 - Relojes y Edge de Garmin: Garmin no da a otras apps el LiveTrack. La vía oficial sería un campo de datos Connect IQ propio de TENAX (envío en tiempo real solo en equipos con Connect IQ 5 o superior; un Fenix 6 Pro solo podría cada 5 minutos).

@@ -41,7 +41,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.42';
+const APP_VERSION = 'v0.9.43';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -1470,7 +1470,7 @@ $('od-close').onclick = () => { $('outdoor').hidden = true; };
 $('od-hrbtn').onclick = async () => { if (!hrm.connected) await connectHr(false); renderOutdoor(); };
 $('od-go').onclick = () => {
   if (outdoor.running) { outdoor.stop(); toast('Directo terminado', 2500); return; }
-  if (!settings.liveOn) { toast('Primero autoriza el directo en Configuración › Directo para tu familia', 4000); return renderOutdoor(); }
+  if (!settings.liveOn) { toast('Primero autoriza el directo en Configuración › Directos', 4000); return renderOutdoor(); }
   if (!bridge.configured) { toast('El directo aún no está disponible: falta montar el puente de TENAX', 5000); return; }
   if (!outdoor.supported) { toast('Este navegador no da la ubicación GPS', 4000); return; }
   outdoor.start({ name: settings.liveName || settings.name, equip: equipped(), bikeKind: settings.bikeType === 'montana' ? 'montana' : 'carretera', priv: settings.livePrivate });

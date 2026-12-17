@@ -781,3 +781,5 @@ html.touch .box > .label, html.touch #grade-tile, html.touch .vw-info, html.touc
 .od-btns button { padding: 13px; font-size: 16px; }
 .od-btns .ghost-d { background: #fff; color: #2f3a14; border: 1.5px solid #2f3a14; font-weight: 700; }
 .od-btns button.stop { background: #7a2430; border-color: #7a2430; }
+a.hero.live-hero { text-decoration: none; color: inherit; margin-top: 10px; }
+.live-hero .live-dot { background: #ff3b30 !important; color: #fff !important; }
