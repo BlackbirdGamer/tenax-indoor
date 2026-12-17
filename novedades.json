@@ -1,6 +1,9 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.90", "fecha": "2026-12-17", "novedades": [
+      "«Entrenar en ruta» pasa a ser una de las tres tarjetas grandes del Inicio, entre Entrenamientos estructurados y TENAX Live."
+    ] },
     { "version": "v0.9.89", "fecha": "2026-12-17", "novedades": [
       "Carreras contra rivales: antes de salir eliges en cuánto quieres acabar (te proponemos un ritmo tranquilo, medio y rápido según tu FTP, la distancia y el desnivel) o sales sin objetivo. Corren de 10 a 50 ciclistas de tu país o de todo el mundo, y el nivel va de Fácil a Extremo.",
       "Modo grupeta: hasta 5 compañeros de tu país, vestidos como tú, ruedan a tu ritmo a tu alrededor y en meta te dejan pasar primero. Puedes salir solo con ellos o meterlos en la carrera.",

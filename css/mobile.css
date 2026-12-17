@@ -62,6 +62,7 @@ html.m #setup .hero .tx small { font-size: 13.5px; }
 html.m #setup .hero .ico { width: 52px; height: 52px; }
 html.m #setup .hero .soon { grid-column: 2; justify-self: start; }
 html.m #setup .tiles { grid-template-columns: 1fr 1fr; gap: 10px; }
+html.m #setup .tiles > .tile:last-child:nth-child(odd) { grid-column: 1 / -1; } /* la última sola ocupa la fila entera */
 html.m #setup .tile { grid-template-columns: 1fr; align-content: start; gap: 8px; min-height: 122px; padding: 14px; border-radius: 16px; }
 html.m #setup .tile .ico { width: 40px; height: 40px; border-radius: 11px; }
 html.m #setup .tile .ico svg { width: 22px; height: 22px; }
