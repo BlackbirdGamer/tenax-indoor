@@ -1,5 +1,6 @@
 # Construye el ciclista realista de TENAX Indoor en Blender (con MPFB) y lo exporta a glTF.
 # Uso: blender --background --python build_rider.py -- carretera|montana [preview]
+# Después: tools/refine_rider.py (postura, sillín, manetas y balanceo) sobre el GLB que sale de aquí.
 # Ejes Blender: x lateral (+x = izquierda del ciclista), y hacia atrás (+y), z arriba. Delante = -y.
 import bpy, bmesh, math, os, sys, importlib, json
 from mathutils import Vector, Matrix, Euler

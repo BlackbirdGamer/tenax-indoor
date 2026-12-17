@@ -1,24 +1,24 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=114';
-import { BikePhysics } from './physics.js?v=114';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=114';
-import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=114';
-import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=114';
-import { readActivityFiles } from './activity.js?v=114';
-import { Scene3D } from './scene.js?v=114';
-import { Hud, toast } from './hud.js?v=114';
-import { download } from './tcx.js?v=114';
-import { buildFit } from './fit.js?v=114';
-import { Bridge } from './connect.js?v=114';
-import { PlaceNamer } from './places.js?v=114';
-import { ViewerSim } from './viewsim.js?v=114';
-import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, blockStars } from './workouts.js?v=114';
-import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=114';
-import { TrainerDiag } from './diag.js?v=114';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=115';
+import { BikePhysics } from './physics.js?v=115';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=115';
+import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=115';
+import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=115';
+import { readActivityFiles } from './activity.js?v=115';
+import { Scene3D } from './scene.js?v=115';
+import { Hud, toast } from './hud.js?v=115';
+import { download } from './tcx.js?v=115';
+import { buildFit } from './fit.js?v=115';
+import { Bridge } from './connect.js?v=115';
+import { PlaceNamer } from './places.js?v=115';
+import { ViewerSim } from './viewsim.js?v=115';
+import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, blockStars } from './workouts.js?v=115';
+import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=115';
+import { TrainerDiag } from './diag.js?v=115';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=114';
-import { Weather, PRESETS } from './weather.js?v=114';
-import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState } from './shop.js?v=114';
+import { MiniEarth } from './minimap3d.js?v=115';
+import { Weather, PRESETS } from './weather.js?v=115';
+import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState } from './shop.js?v=115';
 const mini = new MiniEarth('minimap3d');
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
 async function setupMini(toon) {
@@ -38,7 +38,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.33';
+const APP_VERSION = 'v0.9.34';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -316,10 +316,10 @@ async function pickRoute(key) {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
     setRouteStatus('Cargando ruta…');
-    const r = await fetch(x.file + '?v=114');
+    const r = await fetch(x.file + '?v=115');
     await loadText(await r.text(), x.label, x.label);
     // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=114';
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=115';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
@@ -854,7 +854,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=114');
+      const { SceneCartoon } = await import('./cartoon.js?v=115');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
