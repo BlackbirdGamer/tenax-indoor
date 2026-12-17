@@ -107,3 +107,15 @@ main { max-width: 720px; margin: 0 auto; padding: 16px; }
 .place.pop { animation: placepop .5s ease; }
 @keyframes placepop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @media (orientation: landscape) and (max-height: 520px) { .place { max-width: calc(100% - 330px); } }
+
+/* Botón «Actualizar» */
+.brand { flex-wrap: wrap; }
+.upd { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.12); color: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; }
+.upd svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.upd.new { background: var(--orange); border-color: var(--orange); }
+.upd:disabled { opacity: .7; }
+.foot.ver { margin-bottom: 0; }
+.upd-toast { position: fixed; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 99; background: var(--olive); color: #fff; padding: 10px 16px; border-radius: 12px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.25); max-width: 90vw; text-align: center; }
+.upd2 { display: grid; place-items: center; width: 34px; height: 34px; margin-left: -4px; }
+.upd2 svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.upd2.new { background: var(--orange); }

@@ -5,6 +5,7 @@
 import { TENAX_BRIDGE } from '../js/connect.js?v=119';
 import { PlaceNamer } from '../js/places.js?v=126';
 
+const LIVE_VERSION = 'v1.1'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 const ownBridge = (() => { try { return JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}').workerUrl || ''; } catch { return ''; } })();
@@ -353,4 +354,53 @@ function drawProfile() {
 addEventListener('resize', () => drawProfile());
 
 window.tenaxLive = { get map() { return map; }, get state() { return { bearing, shown, cam, here: cur && at(shown), ahead: cur && at(shown + 60), back: cur && at(shown - 20) }; } }; // para diagnóstico
+// ---------- botón «Actualizar» (como el de TENAX Indoor) ----------
+// Mira la versión publicada, vuelve a descargar sin caché la página y sus archivos, y recarga. No toca datos.
+const RE_VER = /LIVE_VERSION\s*=\s*['"](v?[\d.]+)['"]/;
+const vnum = (v) => String(v || '').replace(/^v/, '').split('.').map((n) => parseInt(n, 10) || 0);
+const newer = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
+async function checkUpdate() {
+  try {
+    const r = await fetch('directo.js?chk=' + Date.now(), { cache: 'no-store' });
+    const last = RE_VER.exec(await r.text())?.[1];
+    const up = last && newer(last, LIVE_VERSION);
+    $('upd').classList.toggle('new', !!up); $('upd2').classList.toggle('new', !!up);
+    $('upd-tx').textContent = up ? 'Nueva versión' : 'Actualizar';
+    $('upd-info').textContent = up ? `· ya está la ${last}, pulsa «Nueva versión»` : '· al día';
+  } catch { $('upd-info').textContent = ''; }
+}
+async function refetch(url, seen) {
+  const u = new URL(url, location.href);
+  if (u.origin !== location.origin || seen.has(u.href)) return;
+  seen.add(u.href);
+  let r; try { r = await fetch(u.href, { cache: 'reload' }); } catch { return; }
+  if (!r.ok || !/\.(m?js|html?)$|\/$/.test(u.pathname)) return;
+  const txt = await r.text(), refs = new Set();
+  const re = /\.html?$|\/$/.test(u.pathname) ? /(?:src|href)\s*=\s*["']([^"'#]+\.(?:js|css)(?:\?[^"']*)?)["']/g : /(?:\bfrom\s*|\bimport\s*\(?\s*)["'](\.{1,2}\/[^"']+)["']/g;
+  for (const m of txt.matchAll(re)) refs.add(m[1]);
+  await Promise.all([...refs].map((p) => refetch(new URL(p, u.href).href, seen)));
+}
+$('upd').onclick = $('upd2').onclick = async () => {
+  $('upd').disabled = $('upd2').disabled = true; $('upd-tx').textContent = 'Actualizando…';
+  try {
+    if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+    const page = new URL(location.href); page.search = ''; page.hash = '';
+    await refetch(page.href, new Set());
+  } catch { /* se recarga igualmente */ }
+  try { sessionStorage.setItem('tenax.live.upd', LIVE_VERSION); } catch { /* privado */ }
+  const u = new URL(location.href); u.searchParams.set('upd', Date.now().toString(36));
+  location.replace(u.href);
+};
+$('live-ver').textContent = LIVE_VERSION;
+if (qs.has('upd')) { // vuelta de una actualización: dirección limpia y aviso
+  const u = new URL(location.href); u.searchParams.delete('upd'); history.replaceState(history.state, '', u.pathname + u.search);
+  let from = ''; try { from = sessionStorage.getItem('tenax.live.upd') || ''; sessionStorage.removeItem('tenax.live.upd'); } catch { /* nada */ }
+  const t = document.createElement('div'); t.className = 'upd-toast';
+  t.textContent = from && from !== LIVE_VERSION ? `TENAX Live actualizada de ${from} a ${LIVE_VERSION}` : `TENAX Live al día (${LIVE_VERSION})`;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 4500);
+}
+setTimeout(checkUpdate, 1500);
+setInterval(checkUpdate, 30 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+
 route(qs.get('c'));

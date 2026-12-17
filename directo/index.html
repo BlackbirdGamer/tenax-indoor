@@ -11,13 +11,14 @@
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.js"></script>
-  <link href="directo.css?v=5" rel="stylesheet" />
+  <link href="directo.css?v=6" rel="stylesheet" />
 </head>
 <body>
   <!-- Portada: quién está entrenando ahora -->
   <section id="lobby">
     <header class="top">
-      <div class="brand"><span class="logo">TENAX</span><span class="live-word"><i></i>LIVE</span></div>
+      <div class="brand"><span class="logo">TENAX</span><span class="live-word"><i></i>LIVE</span>
+        <button id="upd" class="upd" type="button" title="Actualizar TENAX Live a la última versión"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg><span id="upd-tx">Actualizar</span></button></div>
       <p class="tag">Sigue en directo a quien quieras, esté donde esté: en la carretera, en una carrera o en su rodillo.</p>
     </header>
     <main>
@@ -34,6 +35,7 @@
         <div class="use"><span>🏁</span><b>Carreras y eventos</b><small>Anima a amigos y conocidos siguiendo su posición, su ritmo y su tiempo kilómetro a kilómetro.</small></div>
         <div class="use"><span>🏠</span><b>Rodillo indoor</b><small>Acompaña sus entrenamientos de TENAX Indoor sobre rutas reales en 3D, con vatios, pulso y cadencia.</small></div>
       </div>
+      <p class="foot ver">TENAX Live <b id="live-ver"></b> <span id="upd-info"></span></p>
       <p class="foot">Solo aparece quien ha decidido emitir en directo desde su app TENAX. No es vídeo: la vista se reconstruye con los datos del GPS o del rodillo, así funciona incluso con poca cobertura.</p>
     </main>
   </section>
@@ -43,6 +45,7 @@
     <div id="map"></div>
     <header class="wbar">
       <button id="back" class="back" aria-label="Ver todos los directos">‹</button>
+      <button id="upd2" class="back upd2" aria-label="Actualizar TENAX Live" title="Actualizar TENAX Live"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button>
       <div class="who">
         <div class="who-name"><span id="w-jersey" class="jersey"></span><b id="w-name">—</b></div>
         <div class="who-route" id="w-route"></div>
@@ -69,6 +72,6 @@
       </div>
     </footer>
   </section>
-  <script type="module" src="directo.js?v=8"></script>
+  <script type="module" src="directo.js?v=9"></script>
 </body>
 </html>
