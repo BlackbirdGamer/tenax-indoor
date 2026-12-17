@@ -18,18 +18,24 @@ Strava exige que la cuenta que crea la app tenga suscripción de pago (es su reg
 4. En esa misma página, sube la capacidad de 1 a **10 deportistas** (es automático, sin revisión).
 5. Cuando quieras abrir la app a más de 10 personas, pide la **revisión** de Strava desde esa página. Con ella se llega hasta 9.999 usuarios. Strava no da plazos.
 
-### 2. Puente en Cloudflare
-1. Crea una cuenta gratis en https://dash.cloudflare.com/sign-up
-2. **Workers y Pages › Crear › Worker**, llámalo `tenax` y pulsa **Desplegar**.
-3. **Editar código**: borra todo, pega el contenido completo de `tenax-worker.js` y pulsa **Desplegar**.
-4. **Configuración › Variables y secretos**, añade como tipo **Secreto**:
+### 2. Puente en Cloudflare (con un botón)
+El puente hace dos cosas: la conexión con Strava y **TENAX Live** (los directos para espectadores). Usa un *Durable Object*, que en el plan gratuito solo se crea bien con este botón:
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/BlackbirdGamer/rodillo3d/tree/main/worker)
+
+1. Pulsa el botón. Si no tienes cuenta de Cloudflare, créala gratis (no pide tarjeta).
+2. Deja el nombre `tenax` y pulsa **Crear y desplegar**. Cloudflare copia la carpeta `worker` a un repositorio tuyo en GitHub y monta el Worker solo.
+3. Copia la dirección del Worker (algo como `https://tenax.TU-USUARIO.workers.dev`) y pásasela a Claude. **No es secreta**: va dentro de la app (`js/connect.js`, `TENAX_BRIDGE`) y desde ese momento funcionan los directos para todo el mundo.
+4. Cuando tengas la app de Strava (paso 1): en el Worker, **Configuración › Variables y secretos**, añade como tipo **Secreto**:
 
    | Nombre | Valor |
    |---|---|
    | `STRAVA_CLIENT_ID` | el ID de cliente del paso 1 |
    | `STRAVA_CLIENT_SECRET` | el secreto de cliente del paso 1 |
 
-5. Copia la dirección del Worker (algo como `https://tenax.TU-USUARIO.workers.dev`). **No es secreta**: se escribe dentro de la app (`js/connect.js`, `TENAX_BRIDGE`) y a partir de ahí el botón funciona para todo el mundo.
+Los directos no necesitan ningún secreto: funcionan aunque aún no hayas hecho lo de Strava.
+
+**Coste:** cero. En el plan gratuito caben unas 25 horas de directo al día sumando a todos los ciclistas, con espectadores ilimitados dentro de lo razonable (a cada directo se envía un dato por segundo, nunca vídeo). Si algún día se queda corto, el plan de pago de Workers cuesta 5 $/mes.
 
 ### 3. Garmin (solicitud)
 Garmin no deja a ninguna app subir actividades a Garmin Connect. Para **leer** las salidas de cada usuario con un botón hay que pedir el acceso **Starter** (gratis hasta unos 1.000 usuarios) en
@@ -41,3 +47,9 @@ Con la clave personal de Garmin puedes traer tus salidas, FC y VO2 máx a tu TEN
 1. Crea la clave en https://connect.garmin.com/app/settings/personalApiToken (elige 1 año). Solo se muestra una vez.
 2. Añade en el Worker los secretos `GARMIN_API_KEY` (la clave) y `APP_KEY` (una contraseña larga que inventes).
 3. En TENAX: **Configuración › Conexiones › Avanzado**, escribe tu `APP_KEY` y pulsa **Probar conexión**. En *Datos personales* aparecerá **Traer salidas de Garmin**.
+
+## TENAX Live (directos)
+- Cada usuario lo activa en **Configuración › Directo para tu familia** (viene desactivado). Desde ahí copia o comparte el enlace de su canal.
+- Al pulsar *Empezar* en una ruta se emite solo; al terminar la sesión se corta.
+- La web de los espectadores es `https://blackbirdgamer.github.io/rodillo3d/directo/`: lista quién entrena ahora y, al tocar uno, muestra su ciclista en un mapa 3D (satélite + relieve) con potencia, pulso, velocidad, cadencia, pendiente, tiempo y perfil. Con `?c=demo` se ve una demostración.
+- Opción **Zona privada** (activada por defecto): los primeros y últimos 400 m de la ruta no se ven.

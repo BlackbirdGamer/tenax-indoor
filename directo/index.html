@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#2f3a14" />
+  <title>TENAX Live · Directos</title>
+  <meta name="description" content="Mira en directo a los ciclistas que entrenan con TENAX Indoor." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%234b5320%22/%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%2211%22 fill=%22%23ff3b30%22/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.js"></script>
+  <link href="directo.css?v=1" rel="stylesheet" />
+</head>
+<body>
+  <!-- Portada: quién está entrenando ahora -->
+  <section id="lobby">
+    <header class="top">
+      <div class="brand"><span class="logo">TENAX</span><span class="live-word"><i></i>LIVE</span></div>
+      <p class="tag">Directos de ciclistas entrenando ahora con TENAX Indoor</p>
+    </header>
+    <main>
+      <div id="conn" class="conn">Conectando…</div>
+      <div id="riders" class="riders"></div>
+      <div id="empty" class="empty" hidden>
+        <div class="empty-ico">🚴</div>
+        <h2>Ahora mismo nadie está entrenando en directo</h2>
+        <p>Deja esta página abierta: en cuanto alguien empiece, aparecerá aquí sola.</p>
+        <button id="demo" class="demo-btn">Ver una demostración</button>
+      </div>
+      <p class="foot">Solo aparecen quienes han autorizado emitir sus entrenamientos. No es vídeo: la vista se reconstruye con los datos del rodillo.</p>
+    </main>
+  </section>
+
+  <!-- Directo de un ciclista -->
+  <section id="watch" hidden>
+    <div id="map"></div>
+    <header class="wbar">
+      <button id="back" class="back" aria-label="Ver todos los directos">‹</button>
+      <div class="who">
+        <div class="who-name"><span id="w-jersey" class="jersey"></span><b id="w-name">—</b></div>
+        <div class="who-route" id="w-route"></div>
+      </div>
+      <div id="w-state" class="wstate"><i></i><span>EN DIRECTO</span></div>
+    </header>
+    <div class="camsw">
+      <button data-cam="follow" class="on">Seguir</button><button data-cam="side">Lateral</button><button data-cam="all">Ruta</button>
+    </div>
+    <div id="msg" class="msg" hidden></div>
+    <footer class="panel">
+      <div class="tiles">
+        <div class="tile big"><small>Potencia</small><b id="t-p">–</b><em>W</em></div>
+        <div class="tile big hr"><small>Pulso</small><b id="t-hr">–</b><em>ppm</em></div>
+        <div class="tile big"><small>Velocidad</small><b id="t-v">–</b><em>km/h</em></div>
+        <div class="tile"><small>Cadencia</small><b id="t-cad">–</b><em>rpm</em></div>
+        <div class="tile"><small>Pendiente</small><b id="t-g">–</b><em>%</em></div>
+        <div class="tile"><small>Tiempo</small><b id="t-el">–</b></div>
+      </div>
+      <div class="prog">
+        <div class="prog-txt"><b id="t-d">0,0</b> de <span id="t-tot">–</span> km · <span id="t-ele">–</span> m</div>
+        <canvas id="profile"></canvas>
+      </div>
+    </footer>
+  </section>
+  <script type="module" src="directo.js?v=1"></script>
+</body>
+</html>

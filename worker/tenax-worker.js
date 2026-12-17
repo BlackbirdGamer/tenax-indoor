@@ -9,6 +9,9 @@
 //   ALLOWED_ORIGIN        https://blackbirdgamer.github.io   (opcional; es el valor por defecto)
 //   GARMIN_API_KEY        opcional: tu clave personal de Garmin Connect (solo lee TU cuenta)
 //   APP_KEY               opcional: contraseña para usar las rutas de Garmin personal desde tu TENAX
+// TENAX Live (directos para espectadores): Durable Object LIVE (clase LiveLobby, ver wrangler.toml). No necesita secretos.
+//   Solo viajan datos ligeros (distancia, vatios, pulso, cadencia, velocidad y la ruta), nunca vídeo:
+//   la web «directo/» reconstruye la vista con ellos. Todo cabe en el plan gratuito de Cloudflare.
 
 const GARMIN = 'https://personal.connectapi.garmin.com';
 const STRAVA = 'https://www.strava.com';
@@ -36,8 +39,15 @@ export default {
     const owner = !!env.APP_KEY && req.headers.get('X-Tenax-Key') === env.APP_KEY;
     if (path.startsWith('/garmin/') && !owner) return reply({ error: 'Clave de la app incorrecta' }, 401);
 
+    // ---------- TENAX Live: todo pasa por una única «sala» (un Durable Object) ----------
+    if (path === '/live/ws') {
+      if (!env.LIVE) return reply({ error: 'El directo no está activado en el puente' }, 501);
+      if ((req.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return reply({ error: 'Se espera WebSocket' }, 426);
+      return env.LIVE.get(env.LIVE.idFromName('lobby')).fetch(req);
+    }
+
     try {
-      if (path === '/ping') return reply({ ok: true, owner, garmin: owner && !!env.GARMIN_API_KEY, strava: !!(env.STRAVA_CLIENT_ID && env.STRAVA_CLIENT_SECRET), stravaClientId: env.STRAVA_CLIENT_ID || null });
+      if (path === '/ping') return reply({ ok: true, owner, live: !!env.LIVE, garmin: owner && !!env.GARMIN_API_KEY, strava: !!(env.STRAVA_CLIENT_ID && env.STRAVA_CLIENT_SECRET), stravaClientId: env.STRAVA_CLIENT_ID || null });
 
       // ---------- Garmin (solo lectura) ----------
       if (path.startsWith('/garmin/')) {
@@ -128,4 +138,130 @@ async function garminAccess(env) {
   } catch { /* se queda la estimación */ }
   garminToken = { token, exp };
   return garminToken.token;
+}
+
+// ======================= TENAX Live =======================
+// Una sola sala para todos: los ciclistas que emiten (role=rider) y los espectadores (role=viewer).
+// Usa la API de WebSockets con hibernación: si nadie emite, la sala se duerme y no gasta.
+// Mensajes del ciclista:  {t:'hello', name, kit, route:{name,total,pts:[[lat,lon,ele,d],...]}, start}
+//                         {t:'s', d, p, hr, cad, v, g, el, pause}   (cada segundo)   ·   {t:'bye'}
+// Mensajes al espectador: {t:'list', riders:[...]} (en la portada) · {t:'hello',...} {t:'s',...} {t:'end'} {t:'off'}
+// Al ciclista:            {t:'viewers', n}
+const MAX_RIDERS = 60, MAX_VIEWERS = 400, MAX_HELLO = 250000;
+
+export class LiveLobby {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+    this.last = new Map();   // id -> último estado (en memoria; si la sala se durmió, se rehace con el siguiente)
+    this.listAt = 0;
+  }
+
+  async fetch(req) {
+    const url = new URL(req.url);
+    const role = url.searchParams.get('role');
+    const id = (url.searchParams.get('id') || '').slice(0, 40);
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+    if (role === 'rider') {
+      const key = url.searchParams.get('key') || '';
+      if (!/^[\w-]{8,40}$/.test(id) || key.length < 16) return new Response('Datos de emisión no válidos', { status: 400 });
+      const old = this.ctx.getWebSockets('r:' + id);
+      for (const ws of old) {
+        if (ws.deserializeAttachment()?.key !== key) return new Response('Ese canal ya está emitiendo', { status: 409 });
+        try { ws.close(4000, 'Sustituido por una conexión nueva'); } catch { /* ya cerrado */ }
+      }
+      if (!old.length && this.ctx.getWebSockets('rider').length >= MAX_RIDERS) return new Response('Hay demasiados directos ahora mismo', { status: 503 });
+      this.ctx.acceptWebSocket(server, ['rider', 'r:' + id]);
+      server.serializeAttachment({ role: 'rider', id, key, hello: false });
+    } else {
+      if (this.ctx.getWebSockets('viewer').length >= MAX_VIEWERS) return new Response('Demasiados espectadores', { status: 503 });
+      const watch = /^[\w-]{8,40}$/.test(id) ? id : null;
+      this.ctx.acceptWebSocket(server, ['viewer', watch ? 'w:' + id : 'lobby']);
+      server.serializeAttachment({ role: 'viewer', watch });
+      if (watch) {
+        const info = this.online(watch) ? await this.ctx.storage.get('h:' + watch) : null;
+        if (info) {
+          this.send(server, { t: 'hello', id: watch, ...info });
+          if (this.last.has(watch)) this.send(server, { t: 's', id: watch, ...this.last.get(watch) });
+        } else this.send(server, { t: 'off', id: watch });
+        this.tellViewers(watch);
+      } else this.send(server, await this.list());
+    }
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  online(id) { return this.ctx.getWebSockets('r:' + id).some((ws) => ws.deserializeAttachment()?.hello); }
+  send(ws, msg) { try { ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg)); } catch { /* cerrado */ } }
+  broadcast(tag, msg) { const s = JSON.stringify(msg); for (const ws of this.ctx.getWebSockets(tag)) this.send(ws, s); }
+
+  async list() {
+    const riders = [];
+    for (const ws of this.ctx.getWebSockets('rider')) {
+      const a = ws.deserializeAttachment();
+      if (!a?.hello) continue;
+      const l = this.last.get(a.id) || {};
+      riders.push({ id: a.id, name: a.name, route: a.routeName, total: a.total, color: a.color, start: a.start, d: l.d || 0, el: l.el || 0, p: l.p || 0, pause: !!l.pause, viewers: this.ctx.getWebSockets('w:' + a.id).length });
+    }
+    riders.sort((x, y) => x.start - y.start);
+    return { t: 'list', riders };
+  }
+  async pushList(force) {
+    const now = Date.now();
+    if (!force && now - this.listAt < 5000) return;
+    this.listAt = now;
+    if (this.ctx.getWebSockets('lobby').length) this.broadcast('lobby', await this.list());
+  }
+  tellViewers(id) {
+    const n = this.ctx.getWebSockets('w:' + id).length;
+    for (const ws of this.ctx.getWebSockets('r:' + id)) this.send(ws, { t: 'viewers', n });
+  }
+
+  async webSocketMessage(ws, raw) {
+    const a = ws.deserializeAttachment();
+    if (a?.role !== 'rider' || typeof raw !== 'string' || raw.length > MAX_HELLO) return;
+    let m;
+    try { m = JSON.parse(raw); } catch { return; }
+    if (m.t === 's') {
+      if (!a.hello) return;
+      const st = { d: +m.d || 0, p: +m.p || 0, hr: +m.hr || 0, cad: +m.cad || 0, v: +m.v || 0, g: +m.g || 0, el: +m.el || 0, pause: !!m.pause, wx: typeof m.wx === 'string' ? m.wx.slice(0, 40) : undefined };
+      this.last.set(a.id, st);
+      this.broadcast('w:' + a.id, { t: 's', id: a.id, ...st });
+      await this.pushList(false);
+    } else if (m.t === 'hello') {
+      const r = m.route || {};
+      const pts = Array.isArray(r.pts) ? r.pts.slice(0, 4000).map((q) => (Array.isArray(q) ? q.slice(0, 4).map((x) => Math.round(+x * 1e5) / 1e5) : [0, 0, 0, 0])) : [];
+      const info = {
+        name: String(m.name || 'Ciclista').slice(0, 40),
+        kit: m.kit && typeof m.kit === 'object' && JSON.stringify(m.kit).length < 3000 ? m.kit : null,
+        route: { name: String(r.name || 'Ruta').slice(0, 80), total: +r.total || 0, pts, hide: Array.isArray(r.hide) ? r.hide.slice(0, 2).map(Number) : null },
+        start: +m.start || Date.now(),
+      };
+      await this.ctx.storage.put('h:' + a.id, info);
+      ws.serializeAttachment({ ...a, hello: true, name: info.name, routeName: info.route.name, total: info.route.total, color: String(m.kit?.m || '').slice(0, 9), start: info.start });
+      this.last.delete(a.id);
+      this.broadcast('w:' + a.id, { t: 'hello', id: a.id, ...info });
+      this.tellViewers(a.id);
+      await this.pushList(true);
+    } else if (m.t === 'bye') {
+      ws.serializeAttachment({ ...a, hello: false });
+      await this.gone(a.id);
+    }
+  }
+
+  async gone(id) {
+    if (this.online(id)) return;
+    this.last.delete(id);
+    await this.ctx.storage.delete('h:' + id);
+    this.broadcast('w:' + id, { t: 'end', id });
+    await this.pushList(true);
+  }
+
+  async webSocketClose(ws) {
+    const a = ws.deserializeAttachment();
+    try { ws.close(1000, 'Fin'); } catch { /* ya cerrado */ }
+    if (a?.role === 'rider') await this.gone(a.id);
+    else if (a?.watch) this.tellViewers(a.watch);
+  }
+  async webSocketError(ws) { await this.webSocketClose(ws); }
 }

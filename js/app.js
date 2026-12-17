@@ -20,6 +20,7 @@ import { MiniEarth } from './minimap3d.js?v=119';
 import { Weather, PRESETS } from './weather.js?v=119';
 import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState, equipped } from './shop.js?v=119';
 import { showHome3D } from './home3d.js?v=119';
+import { LiveCast, liveIdentity, liveLink } from './live.js?v=119';
 const mini = new MiniEarth('minimap3d');
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
 async function setupMini(toon) {
@@ -39,7 +40,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.39';
+const APP_VERSION = 'v0.9.40';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -51,6 +52,7 @@ const DEFAULTS = {
   riderKg: 75, bikeKg: 9, ftp: 220, difficulty: 100, googleKey: '', ionToken: '', mlyToken: '', bikeType: 'auto',
   name: '', heightCm: '', birthYear: '', hrMax: '', hrRest: '', vo2max: '', autoFtp: true, graphics: 'toon',
   workerUrl: '', workerKey: '', descent: 'real', autoStrava: false, weather: 'real', weatherHour: 'real', wxResist: 'on',
+  liveOn: false, liveName: '', livePrivate: true,
 };
 const settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}') };
 const SETTING_FIELDS = Object.keys(DEFAULTS);
@@ -957,6 +959,7 @@ async function startSession(m) {
   startAudit();
   running = true; paused = false; finished = false;
   startTime = Date.now();
+  if (mode === 'ride' && settings.liveOn) liveCast.start({ name: settings.liveName || settings.name, route, equip: equipped(), bikeKind: bikeKind(), priv: settings.livePrivate });
   $('btn-pause').textContent = 'Pausa';
   devStatus();
   requestWakeLock();
@@ -1056,6 +1059,7 @@ function frame(now) {
     if (player) wkHud(power);
     lastHud = now;
   }
+  liveCast.tick({ d: distance, p: paused ? 0 : power, hr, cad: paused ? 0 : cadence, v: paused ? 0 : physics.v, g: pos.grade, el: stats.elapsed, pause: paused, wx: settings.weather }, now);
   weatherFrame(dt);
   scene.render(route, distance);
   showAhead(now);
@@ -1277,6 +1281,7 @@ document.addEventListener('keydown', (e) => {
 function finish(completed) {
   if (finished) return;
   finished = true;
+  liveCast.stop();
   const ftp = settings.ftp;
   const rows = [
     ['Distancia', `${(stats.distance / 1000).toFixed(2)} km`],
@@ -1408,6 +1413,35 @@ $('ftp-files').onchange = (e) => importFiles(e, $('ftp-imp-status'));
 
 // ---------- Garmin Connect y Strava (a través de tu puente en Cloudflare) ----------
 const bridge = new Bridge(settings);
+
+// ---------- TENAX Live (directo para espectadores) ----------
+const liveCast = new LiveCast(bridge);
+addEventListener('pagehide', () => liveCast.stop(true));
+liveCast.onstatus = (st) => {
+  const b = $('live-badge');
+  b.hidden = st === 'off' || st === 'nobridge';
+  b.classList.toggle('wait', st === 'connecting');
+  $('live-viewers').textContent = st === 'connecting' ? 'conectando…' : liveCast.viewers ? `👁 ${liveCast.viewers}` : '';
+  if (st === 'nobridge') toast('El directo aún no está disponible: falta montar el puente de TENAX', 5000);
+};
+function renderLive() {
+  const url = liveLink(liveIdentity().id);
+  $('live-link').href = url; $('live-link').textContent = url.replace(/^https?:\/\//, '');
+  $('live-open').href = liveLink();
+  $('live-share').classList.toggle('off', !settings.liveOn);
+  $('live-state').textContent = !bridge.configured ? 'Aún no disponible: falta montar el puente de TENAX (lo hace el dueño de la app una vez).' :
+    settings.liveOn ? 'Activado: el directo empieza solo cuando pulsas «Empezar» y termina al acabar la sesión.' : 'Desactivado: tus entrenamientos no se emiten.';
+}
+renderLive();
+for (const k of ['liveOn', 'livePrivate', 'workerUrl']) $('set-' + k).addEventListener('change', renderLive);
+$('live-copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('live-link').href); toast('Enlace copiado. Envíaselo a quien quieras que te vea.', 2500); } catch { toast('No se pudo copiar: mantén pulsado el enlace', 2500); }
+};
+$('live-sharebtn').onclick = () => {
+  const url = $('live-link').href;
+  if (navigator.share) navigator.share({ title: 'Mi directo en TENAX Live', text: 'Mírame entrenar en directo en el rodillo', url }).catch(() => {});
+  else $('live-copy').click();
+};
 function renderConnections() {
   const ok = bridge.configured;
   $('btn-garmin').hidden = !(ok && bridge.owner);

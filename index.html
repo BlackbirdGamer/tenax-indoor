@@ -13,7 +13,7 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=120" rel="stylesheet" />
+  <link href="css/style.css?v=121" rel="stylesheet" />
   <link href="css/mobile.css?v=2" rel="stylesheet" />
   <script src="js/mobile.js?v=1"></script>
 </head>
@@ -379,6 +379,21 @@
             <label class="fld">Bici en pantalla<select id="set-bikeType"><option value="auto">Automática según la ruta</option><option value="carretera">Carretera</option><option value="montana">Montaña</option></select></label>
           </div>
         </div>
+        <div class="block live-block">
+          <h3>Directo para tu familia (TENAX Live)</h3>
+          <p class="mut small">Si lo activas, cuando entrenes se emite un directo automático: quien abra tu enlace ve en su móvil tu ciclista avanzando por el mapa en 3D, con tus vatios, pulso, cadencia y velocidad. No se emite vídeo ni cámara, solo esos datos. Desactivado, nadie ve nada.</p>
+          <label class="chk wide"><input id="set-liveOn" type="checkbox" /> <span><b>Autorizo emitir mis entrenamientos en directo</b> en la web de TENAX Live (cualquiera con el enlace o que entre en ella mientras entreno puede verlos)</span></label>
+          <div class="form">
+            <label class="fld">Nombre que se verá en el directo<input id="set-liveName" type="text" maxlength="40" placeholder="Tu nombre o apodo" autocomplete="off" /></label>
+          </div>
+          <label class="chk wide"><input id="set-livePrivate" type="checkbox" /> <span>Zona privada: no mostrar los primeros ni los últimos 400 m de la ruta (por si sale de tu casa)</span></label>
+          <div id="live-share" class="live-share">
+            <span class="mut small">Tu canal:</span>
+            <a id="live-link" href="#" target="_blank" rel="noopener"></a>
+            <div class="rbtns"><button id="live-copy" class="ghost" type="button">Copiar enlace</button><button id="live-sharebtn" class="ghost" type="button">Compartir</button><a class="ghost btnlink" id="live-open" href="#" target="_blank" rel="noopener">Abrir el canal de directos</a></div>
+          </div>
+          <p id="live-state" class="mut small"></p>
+        </div>
         <div class="block">
           <h3>Conexiones: Strava y Garmin</h3>
           <h3 class="sub">Strava</h3>
@@ -430,6 +445,7 @@
   </section>
 
   <section id="hud" hidden>
+    <div id="live-badge" class="live-badge" hidden><i></i><b>EN DIRECTO</b><span id="live-viewers"></span></div>
     <div class="panel left">
       <div id="place-tag" class="place-tag" hidden><div class="pt-event" id="pt-event"></div><div class="pt-town" id="pt-town"></div><div class="pt-street" id="pt-street"></div></div>
       <div class="box" data-min="Mapa">
@@ -601,6 +617,6 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=120"></script>
+  <script type="module" src="js/app.js?v=121"></script>
 </body>
 </html>
