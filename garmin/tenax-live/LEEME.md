@@ -13,7 +13,7 @@ mientras grabas una actividad. Va por Bluetooth a la app Garmin Connect del móv
   por el móvil cada pocos segundos no cabe en su memoria ni en el Bluetooth. Para ver el mapa, pon el campo en la página de mapa del Edge.
 
 ## Uso
-1. En TENAX › Configuración › Directos, pulsa **Crear mi enlace para GPS y relojes** y cópialo.
+1. En TENAX › Live, pulsa **Crear mi enlace para GPS y relojes** y cópialo.
 2. Instala *TENAX Live* desde la tienda Connect IQ (o, mientras no esté publicado, cárgalo por cable: ver abajo).
 3. En la app Garmin Connect del móvil: tu dispositivo › Actividades y aplicaciones › TENAX Live › Ajustes, pega el enlace.
 4. En el reloj o Edge, añade el campo *TENAX Live* a una pantalla de datos de tu perfil de bici. Al pulsar ▶ empieza el directo.
@@ -34,8 +34,8 @@ mientras grabas una actividad. Va por Bluetooth a la app Garmin Connect del móv
      > Comparte tu salida, carrera o evento en directo en TENAX Live. Tu familia y amigos te siguen desde el móvil en
      > un mapa 3D con tu velocidad, vatios, pulso y, en carrera, cuánto te queda. En el campo ves si estás en directo,
      > cuántas personas te siguen, tu media, vatios y pulso, y el dibujo de tu recorrido. Necesita el enlace gratuito de
-     > tu canal (TENAX › Configuración › Directos) y la app Garmin Connect en el móvil.
+     > tu canal (TENAX › Live) y la app Garmin Connect en el móvil.
    - **Capturas**: 3 o 4 del simulador (hueco pequeño, mediano y pantalla entera).
    - **Política de privacidad**: la posición solo se envía a tu canal mientras grabas la actividad.
 4. Garmin lo revisa antes de que salga en la tienda (dice hasta 3 días; a finales de 2026 está tardando hasta 2 semanas).
-5. Cuando lo aprueben, el enlace de la tienda se pone en TENAX › Configuración › Directos › Garmin.
+5. Cuando lo aprueben, el enlace de la tienda se pone en TENAX › Live › Garmin.

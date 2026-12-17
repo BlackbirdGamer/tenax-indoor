@@ -245,7 +245,7 @@ export class LiveLobby {
     const [, , , id, key] = url.pathname.split('/');
     const ok = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'Content-Type': 'application/json' } });
     const prof = /^[\w-]{8,40}$/.test(id || '') ? await this.ctx.storage.get('p:' + id) : null;
-    if (!prof || prof.key !== key) return ok({ error: 'Enlace no válido: cópialo de nuevo desde TENAX › Configuración › Directos' }, 403);
+    if (!prof || prof.key !== key) return ok({ error: 'Enlace no válido: cópialo de nuevo desde TENAX › Live' }, 403);
     // Datos: parámetros de la dirección, formulario o JSON (Traccar Client nuevo: {location:{coords:{…}}})
     const q = Object.fromEntries(url.searchParams);
     if (req.method === 'POST') {

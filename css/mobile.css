@@ -113,7 +113,7 @@ html.m #setup .sh-tools .fld:last-child { grid-column: 1 / -1; }
 html.m #setup .sh-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
 
 /* Pestañas abajo */
-html.m .m-tabs { display: grid; grid-template-columns: repeat(6, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
+html.m .m-tabs { display: grid; grid-template-columns: repeat(7, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
   padding: 4px 4px calc(env(safe-area-inset-bottom) + 4px); background: rgba(255,255,255,.97); border-top: 1px solid #e1e4d5;
   box-shadow: 0 -4px 16px rgba(30,36,10,.08); backdrop-filter: blur(8px); }
 html.m #setup .m-tabs button { display: grid; justify-items: center; gap: 2px; min-height: 56px; padding: 6px 0 4px; border: 0; border-radius: 12px;
@@ -363,3 +363,4 @@ html.m #hud #grade-tile { width: max-content !important; max-width: none; align-
 html.m #hud #grade-tile:not(.is-min) { display: grid !important; grid-template-columns: auto auto; align-items: baseline; column-gap: 6px; }
 html.m #hud #grade-tile .tr-state:not([hidden]) { display: block; grid-column: 1 / -1; font-weight: 700; }
 html.m #hud #grade-tile .tr-state.bad { color: #7a0d00; }
+html.m #setup .m-tabs button[data-tab=live] svg { stroke: #e0392b; }

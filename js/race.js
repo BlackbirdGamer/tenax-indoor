@@ -4,9 +4,9 @@
 // delante, lo que le falta por subir y su llegada estimada. Vale con el botón de exterior (GPS del móvil) y con
 // los GPS y relojes (el puente guarda la carrera junto al enlace del dispositivo).
 // Se aplica desde 12 h antes de la salida hasta 24 h después; sin fecha, hasta que se quite.
-import { parseGpx, fillMissingElevation, buildRoute } from './gpx.js?v=138';
-import { parseFit, parseTcxActivity } from './activity.js?v=138';
-import { routePoints } from './live.js?v=138';
+import { parseGpx, fillMissingElevation, buildRoute } from './gpx.js?v=139';
+import { parseFit, parseTcxActivity } from './activity.js?v=139';
+import { routePoints } from './live.js?v=139';
 
 const KEY = 'rodillo3d.liveRace';
 const BEFORE = 12 * 3600e3, AFTER = 24 * 3600e3;
@@ -52,7 +52,7 @@ export async function readTrack(file, onProgress) {
 const fmt1 = (n) => n.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const toLocalInput = (ms) => { if (!ms) return ''; const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
 
-// Enlaza el apartado «Carrera o evento» de Configuración › Directos.
+// Enlaza el apartado «Carrera o evento» del apartado Live.
 // onChange(race) se llama al guardar o quitar (la app vuelve a registrar el enlace de los GPS y relojes).
 export function initRaceUI({ $, toast = () => {}, defaultName = () => '', onChange = () => {} }) {
   if (!$('race-event')) return;

@@ -1,6 +1,10 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.60", "fecha": "2026-12-17", "novedades": [
+      "Nuevo apartado Live: todo lo de los directos (tu canal, rodillo, salidas, carreras y relojes) en un solo sitio, fuera de Configuración.",
+      "Acceso desde Inicio y, en el móvil, con su propia pestaña Live abajo."
+    ] },
     { "version": "v0.9.59", "fecha": "2026-12-17", "novedades": [
       "Ruta 3D: en las curvas en cuesta y los caminos en zigzag la tierra ya no tapa el camino.",
       "Ruta 3D: el ciclista ya no se queda parado ni da un salto al pasar junto a un camino que cruza."

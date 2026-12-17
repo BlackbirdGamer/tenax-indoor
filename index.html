@@ -13,12 +13,12 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=138" rel="stylesheet" />
-  <link href="css/mobile.css?v=3" rel="stylesheet" />
+  <link href="css/style.css?v=139" rel="stylesheet" />
+  <link href="css/mobile.css?v=4" rel="stylesheet" />
   <link href="css/update.css?v=3" rel="stylesheet" />
   <link href="css/achv.css?v=1" rel="stylesheet" />
   <link href="css/shell.css?v=1" rel="stylesheet" />
-  <script src="js/mobile.js?v=2"></script>
+  <script src="js/mobile.js?v=3"></script>
 </head>
 <body>
   <div id="cesium"></div>
@@ -47,11 +47,11 @@
           <span class="tx"><b>Entrenamientos estructurados</b><small>Series y bloques por zonas de potencia</small></span>
           <span class="soon">ERG</span>
         </button>
-        <a class="hero live-hero" href="directo/" target="_blank" rel="noopener">
+        <button class="hero live-hero" data-go="live">
           <span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2" /></svg></span>
-          <span class="tx"><b>Ver directos</b><small>Salidas con GPS, carreras, eventos y rodillo, en tiempo real</small></span>
+          <span class="tx"><b>TENAX Live</b><small>Emite tu rodillo, tu salida o tu carrera en directo, y mira los directos</small></span>
           <span class="soon live-dot">LIVE</span>
-        </a>
+        </button>
         <div class="tiles">
           <button class="tile" data-go="route">
             <span class="ico"><svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 1 0 0-.01M18 5a2 2 0 1 0 0-.01M6 17V9a4 4 0 0 1 8 0v6a4 4 0 0 0 4 4M18 7v2" /></svg></span>
@@ -407,6 +407,75 @@
         </div>
       </div>
 
+      <!-- TENAX Live: directos (rodillo, exterior, carreras, GPS y relojes) -->
+      <div id="pg-live" class="page" hidden>
+        <button class="back" data-go="home">‹ Inicio</button>
+        <h2 class="ptitle">Live</h2>
+        <div class="live-top">
+          <div class="lt-brand"><span class="lt-logo">TENAX</span><span class="lt-live"><i></i>LIVE</span><span id="lt-state" class="lt-state"></span></div>
+          <p>Comparte en directo tu <b>rodillo</b>, tus <b>salidas con GPS</b> y tus <b>carreras y eventos</b>. Te siguen desde el móvil en un mapa 3D con tus datos. No se emite vídeo ni cámara, y mientras no lo autorices nadie ve nada.</p>
+          <a class="lt-watch" href="directo/" target="_blank" rel="noopener"><span class="lt-eye"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2" /></svg></span><span><b>Ver directos</b><small>Mira quién está rodando ahora mismo</small></span><span class="lt-go">›</span></a>
+        </div>
+        <div class="block live-block">
+          <h3>Tu canal</h3>
+          <label class="chk wide"><input id="set-liveOn" type="checkbox" /> <span><b>Autorizo emitir mis entrenamientos en directo</b> en la web de TENAX Live (cualquiera con el enlace o que entre en ella mientras entreno puede verlos)</span></label>
+          <div class="form">
+            <label class="fld">Nombre que se verá en el directo<input id="set-liveName" type="text" maxlength="40" placeholder="Tu nombre o apodo" autocomplete="off" /></label>
+          </div>
+          <label class="chk wide"><input id="set-livePrivate" type="checkbox" /> <span>Zona privada: no mostrar los primeros ni los últimos 400 m de la ruta (por si sale de tu casa)</span></label>
+          <div id="live-share" class="live-share">
+            <span class="mut small">Tu canal:</span>
+            <a id="live-link" href="#" target="_blank" rel="noopener"></a>
+            <div class="rbtns"><button id="live-copy" class="ghost" type="button">Copiar enlace</button><button id="live-sharebtn" class="ghost" type="button">Compartir</button><a class="ghost btnlink" id="live-open" href="#" target="_blank" rel="noopener">Abrir el canal de directos</a></div>
+          </div>
+          <p id="live-state" class="mut small"></p>
+        </div>
+        <h3 class="live-h">¿Qué quieres emitir?</h3>
+        <div class="live-modes">
+          <div class="lm-card"><span class="lm-ico">🏠</span><b>Rodillo</b><p class="mut small">Con el directo autorizado, empieza solo al pulsar «Empezar» en una ruta y termina al acabar. Te verán en 3D con tus vatios, pulso y cadencia.</p><button type="button" class="ghost" data-go="route">Elegir ruta ›</button></div>
+          <div class="lm-card"><span class="lm-ico">📍</span><b>Salida en exterior</b><p class="mut small">Con el GPS de este móvil: verán por dónde vas en el mapa. Deja la pantalla encendida mientras ruedas.</p><button id="btn-outdoor" class="primary" type="button">📍 Emitir una salida en exterior</button></div>
+          <div class="lm-card"><span class="lm-ico">🏁</span><b>Carrera o evento</b><p class="mut small">Pon el evento, tu dorsal y el track: verán cuánto te queda, la pendiente y tu llegada estimada.</p><button type="button" class="ghost" id="lm-race">Preparar mi carrera ›</button></div>
+          <div class="lm-card"><span class="lm-ico">⌚</span><b>GPS o reloj</b><p class="mut small">Sin tener TENAX abierto: tu Garmin, un GPS de bici o una app de seguimiento mandan tu posición.</p><button type="button" class="ghost" id="lm-gps">Conectar mi dispositivo ›</button></div>
+        </div>
+        <div class="block" id="live-race">
+          <h3>🏁 Carrera o evento</h3>
+          <p class="mut small">Prepara tu directo antes de la salida: quien te siga verá el recorrido entero, por qué kilómetro vas, cuánto te queda, la pendiente que tienes delante, lo que te falta por subir y tu hora de llegada estimada. Sirve con la salida en exterior y con tu GPS o reloj.</p>
+          <div class="form race-form">
+            <label class="fld">Nombre con el que te verán<input id="race-name" type="text" maxlength="40" autocomplete="off" /></label>
+            <label class="fld">Evento<input id="race-event" type="text" maxlength="60" placeholder="Ej.: Marcha de Ronda 2027" autocomplete="off" /></label>
+            <label class="fld">Dorsal<input id="race-bib" type="text" maxlength="8" inputmode="numeric" placeholder="Ej.: 127" autocomplete="off" /></label>
+            <label class="fld">Salida (día y hora)<input id="race-start" type="datetime-local" /></label>
+          </div>
+          <div class="rbtns"><label class="ghost filebtn"><span id="race-file-tx">Cargar el track (GPX, FIT o TCX)</span><input id="race-file" type="file" accept=".gpx,.fit,.tcx,application/gpx+xml" hidden /></label><button id="race-clear" class="ghost" type="button" hidden>Quitar carrera</button></div>
+          <div id="race-card" class="race-card" hidden></div>
+          <p id="race-state" class="mut small"></p>
+        </div>
+        <div class="block" id="live-gps">
+          <h3>⌚ Con tu GPS, reloj o ciclocomputador</h3>
+          <p class="mut small">Sin tener TENAX abierto: un reloj o GPS de bici, o una app de seguimiento del móvil (que sigue funcionando con la pantalla apagada), mandan tu posición a tu canal. Tu enlace personal es el mismo para todos ellos.</p>
+          <div class="rbtns"><button id="gps-make" class="ghost" type="button">Crear mi enlace para GPS y relojes</button></div>
+          <div id="gps-box" class="gps-box" hidden>
+            <label class="fld">Tu enlace para dispositivos (privado: quien lo tenga puede emitir en tu canal)
+              <span class="ion-in"><input id="gps-url" type="text" readonly spellcheck="false" /><button id="gps-copy" type="button" class="go">Copiar</button></span>
+            </label>
+            <details class="howto"><summary>⌚ Garmin (reloj o Edge)</summary>
+              <p class="small">Instala el campo de datos <b>TENAX Live</b> de Connect IQ, añádelo a una pantalla de datos de tu actividad de ciclismo y, en la app Garmin Connect › Connect IQ › TENAX Live › Ajustes, pega tu enlace. Al empezar la actividad, tu posición, pulso, potencia y cadencia salen en directo. En tiempo real (cada 5 s) en equipos con Connect IQ 5 o superior (Edge 540/840/1040/1050, Fenix 7 y 8, Forerunner 265/965…).</p>
+            </details>
+            <details class="howto"><summary>📱 Traccar Client (iPhone y Android, gratis)</summary>
+              <p class="small">Instálala, en <i>Server URL</i> pega tu enlace, pon <i>Frequency</i> a 5 segundos y precisión alta, y activa el seguimiento. Funciona con la pantalla apagada y el móvil en el bolsillo.</p>
+            </details>
+            <details class="howto"><summary>🗺️ OsmAnd (iPhone y Android)</summary>
+              <p class="small">Complemento <i>Grabación de viaje</i> › Seguimiento en línea. En la dirección web pega tu enlace seguido de: <code id="gps-osmand"></code></p>
+            </details>
+            <details class="howto"><summary>🤖 GPSLogger (Android)</summary>
+              <p class="small">Registro en URL personalizada, método GET, con tu enlace seguido de: <code id="gps-gpslogger"></code></p>
+            </details>
+            <p class="mut small">Otros GPS o apps: cualquiera que pueda mandar la posición a una dirección web (parámetros <code>lat</code> y <code>lon</code>, o JSON). Wahoo, Coros, Polar o Suunto no dejan mandar la posición a otras apps: con ellos usa el botón de exterior o Traccar en el móvil.</p>
+            <p id="gps-state" class="mut small"></p>
+          </div>
+        </div>
+      </div>
+
       <!-- Configuración -->
       <div id="pg-config" class="page" hidden>
         <button class="back" data-go="home">‹ Inicio</button>
@@ -455,56 +524,10 @@
             <label class="fld">Bici en pantalla<select id="set-bikeType"><option value="auto">Automática según la ruta</option><option value="carretera">Carretera</option><option value="montana">Montaña</option></select></label>
           </div>
         </div>
-        <div class="block live-block">
+        <div class="block">
           <h3>Directos (TENAX Live)</h3>
-          <p class="mut small">TENAX Live te permite compartir en directo tus <b>entrenamientos de rodillo</b>, tus <b>salidas en exterior con GPS</b> y tus <b>carreras y eventos</b>, para que familia, amigos o cualquiera que quiera animarte te siga desde su móvil. En el rodillo verán tu ciclista avanzando por la ruta en 3D con tus vatios, pulso y cadencia; en la calle, tu posición real en el mapa. No se emite vídeo ni cámara, solo esos datos, y mientras esté desactivado nadie ve nada.</p>
-          <label class="chk wide"><input id="set-liveOn" type="checkbox" /> <span><b>Autorizo emitir mis entrenamientos en directo</b> en la web de TENAX Live (cualquiera con el enlace o que entre en ella mientras entreno puede verlos)</span></label>
-          <div class="form">
-            <label class="fld">Nombre que se verá en el directo<input id="set-liveName" type="text" maxlength="40" placeholder="Tu nombre o apodo" autocomplete="off" /></label>
-          </div>
-          <label class="chk wide"><input id="set-livePrivate" type="checkbox" /> <span>Zona privada: no mostrar los primeros ni los últimos 400 m de la ruta (por si sale de tu casa)</span></label>
-          <div id="live-share" class="live-share">
-            <span class="mut small">Tu canal:</span>
-            <a id="live-link" href="#" target="_blank" rel="noopener"></a>
-            <div class="rbtns"><button id="live-copy" class="ghost" type="button">Copiar enlace</button><button id="live-sharebtn" class="ghost" type="button">Compartir</button><a class="ghost btnlink" id="live-open" href="#" target="_blank" rel="noopener">Abrir el canal de directos</a></div>
-          </div>
-          <p id="live-state" class="mut small"></p>
-          <h3 class="sub">También en la calle</h3>
-          <p class="mut small">Si sales a rodar fuera o vas a una carrera, te pueden seguir en el mismo canal con el GPS del móvil: verán por dónde vas en el mapa y que es una salida en exterior.</p>
-          <div class="rbtns"><button id="btn-outdoor" class="primary" type="button">📍 Emitir una salida en exterior</button></div>
-          <h3 class="sub">Con tu GPS, reloj o ciclocomputador</h3>
-          <p class="mut small">Sin tener TENAX abierto: un reloj o GPS de bici, o una app de seguimiento del móvil (que sigue funcionando con la pantalla apagada), mandan tu posición a tu canal. Tu enlace personal es el mismo para todos ellos.</p>
-          <div class="rbtns"><button id="gps-make" class="ghost" type="button">Crear mi enlace para GPS y relojes</button></div>
-          <div id="gps-box" class="gps-box" hidden>
-            <label class="fld">Tu enlace para dispositivos (privado: quien lo tenga puede emitir en tu canal)
-              <span class="ion-in"><input id="gps-url" type="text" readonly spellcheck="false" /><button id="gps-copy" type="button" class="go">Copiar</button></span>
-            </label>
-            <details class="howto"><summary>⌚ Garmin (reloj o Edge)</summary>
-              <p class="small">Instala el campo de datos <b>TENAX Live</b> de Connect IQ, añádelo a una pantalla de datos de tu actividad de ciclismo y, en la app Garmin Connect › Connect IQ › TENAX Live › Ajustes, pega tu enlace. Al empezar la actividad, tu posición, pulso, potencia y cadencia salen en directo. En tiempo real (cada 5 s) en equipos con Connect IQ 5 o superior (Edge 540/840/1040/1050, Fenix 7 y 8, Forerunner 265/965…).</p>
-            </details>
-            <details class="howto"><summary>📱 Traccar Client (iPhone y Android, gratis)</summary>
-              <p class="small">Instálala, en <i>Server URL</i> pega tu enlace, pon <i>Frequency</i> a 5 segundos y precisión alta, y activa el seguimiento. Funciona con la pantalla apagada y el móvil en el bolsillo.</p>
-            </details>
-            <details class="howto"><summary>🗺️ OsmAnd (iPhone y Android)</summary>
-              <p class="small">Complemento <i>Grabación de viaje</i> › Seguimiento en línea. En la dirección web pega tu enlace seguido de: <code id="gps-osmand"></code></p>
-            </details>
-            <details class="howto"><summary>🤖 GPSLogger (Android)</summary>
-              <p class="small">Registro en URL personalizada, método GET, con tu enlace seguido de: <code id="gps-gpslogger"></code></p>
-            </details>
-            <p class="mut small">Otros GPS o apps: cualquiera que pueda mandar la posición a una dirección web (parámetros <code>lat</code> y <code>lon</code>, o JSON). Wahoo, Coros, Polar o Suunto no dejan mandar la posición a otras apps: con ellos usa el botón de exterior o Traccar en el móvil.</p>
-            <p id="gps-state" class="mut small"></p>
-          </div>
-          <h3 class="sub">🏁 Carrera o evento</h3>
-          <p class="mut small">¿Vas a una carrera, una marcha o un evento? Prepara aquí tu directo antes de la salida: quien te siga verá el recorrido entero, por qué kilómetro vas, cuánto te queda, la pendiente que tienes delante, lo que te falta por subir y tu hora de llegada estimada. Sirve con el botón de exterior y con tu GPS o reloj.</p>
-          <div class="form race-form">
-            <label class="fld">Nombre con el que te verán<input id="race-name" type="text" maxlength="40" autocomplete="off" /></label>
-            <label class="fld">Evento<input id="race-event" type="text" maxlength="60" placeholder="Ej.: Marcha de Ronda 2027" autocomplete="off" /></label>
-            <label class="fld">Dorsal<input id="race-bib" type="text" maxlength="8" inputmode="numeric" placeholder="Ej.: 127" autocomplete="off" /></label>
-            <label class="fld">Salida (día y hora)<input id="race-start" type="datetime-local" /></label>
-          </div>
-          <div class="rbtns"><label class="ghost filebtn"><span id="race-file-tx">Cargar el track (GPX, FIT o TCX)</span><input id="race-file" type="file" accept=".gpx,.fit,.tcx,application/gpx+xml" hidden /></label><button id="race-clear" class="ghost" type="button" hidden>Quitar carrera</button></div>
-          <div id="race-card" class="race-card" hidden></div>
-          <p id="race-state" class="mut small"></p>
+          <p class="mut small">Todo lo de los directos (autorizar, tu canal, salidas en exterior, carreras y relojes) está ahora en su propio apartado.</p>
+          <div class="rbtns"><button type="button" class="primary" data-go="live">Ir a Live ›</button></div>
         </div>
         <div class="block">
           <h3>Conexiones: Strava y Garmin</h3>
@@ -749,7 +772,7 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=138"></script>
+  <script type="module" src="js/app.js?v=139"></script>
   <script src="js/update.js?v=3" defer></script>
   <script src="js/shell.js?v=1" defer></script>
 </body>

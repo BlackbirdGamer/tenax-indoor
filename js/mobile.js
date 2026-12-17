@@ -30,6 +30,7 @@
     route: '<path d="M6 19a2 2 0 1 0 0-.01M18 5a2 2 0 1 0 0-.01M6 17V9a4 4 0 0 1 8 0v6a4 4 0 0 0 4 4M18 7v2"/>',
     shop: '<path d="M4 8h16l-1.5 12h-13zM8 8V6a4 4 0 0 1 8 0v2"/>',
     profile: '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/>',
+    live: '<circle cx="12" cy="12" r="2.5"/><path d="M8 16a6 6 0 0 1 0-8M16 8a6 6 0 0 1 0 8M5 19a10 10 0 0 1 0-14M19 5a10 10 0 0 1 0 14"/>',
     config: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M2 12h3m14 0h3M4.9 19.1 7 17m10-10 2.1-2.1"/>',
     pc: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
     phone: '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>',
@@ -81,7 +82,7 @@
   }
 
   // ---------- Pestañas abajo (navegación móvil) ----------
-  const TABS = [['home', 'Inicio'], ['workouts', 'Entrenos'], ['route', 'Rutas'], ['shop', 'Tienda'], ['profile', 'Perfil'], ['config', 'Ajustes']];
+  const TABS = [['home', 'Inicio'], ['workouts', 'Entrenos'], ['route', 'Rutas'], ['live', 'Live'], ['shop', 'Tienda'], ['profile', 'Perfil'], ['config', 'Ajustes']];
   let tabbar = null;
   function goPage(page) {
     // Usa los propios botones de la app (que ya saben cargar cada pantalla).
