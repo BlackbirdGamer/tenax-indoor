@@ -5,9 +5,9 @@
 // espalda del maillot (máscara models/kit_back.png: posición en la espalda de cada píxel) y en calcomanías planas
 // pegadas al tubo diagonal y a las llantas.
 import * as THREE from 'three';
-import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=176';
-import { buildGear, paintGear } from './gear.js?v=176';
-import { BRANDS } from './shop-brands.js?v=176';
+import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=177';
+import { buildGear, paintGear } from './gear.js?v=177';
+import { BRANDS } from './shop-brands.js?v=177';
 
 const BRAND = Object.fromEntries(BRANDS.map((b) => [b.id, b]));
 // rótulos TENAX en 3D del modelo, y casco y gafas de Blender (se cambian por los de gear.js, hechos a la medida de la cabeza)
@@ -42,10 +42,10 @@ function loadImgData(url) {
   }
   return imgData[url];
 }
-const loadMask = () => loadImgData('models/kit_mask.png?v=176');
-const loadBack = () => loadImgData('models/kit_back.png?v=176');
-const loadLimb = () => loadImgData('models/kit_limb.png?v=176');
-const loadPos = () => loadImgData('models/kit_pos.png?v=176');
+const loadMask = () => loadImgData('models/kit_mask.png?v=177');
+const loadBack = () => loadImgData('models/kit_back.png?v=177');
+const loadLimb = () => loadImgData('models/kit_limb.png?v=177');
+const loadPos = () => loadImgData('models/kit_pos.png?v=177');
 
 // Dibujos del maillot (sobre el color principal): p = { type, c, ... }. x = lado (+ izquierda), h = altura de pie (m).
 // Devuelve la mezcla 0..1 del color del dibujo, con borde suavizado (E m) para que no salga dentado.
@@ -78,6 +78,7 @@ function patternMix(p, x, h, front, sock) {
   }
 }
 
+const EYE_PUPIL = 0.16, EYE_IRIS = 0.36;
 const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
 // Colores elegidos para cada hueco: { maillot: {m:'#..',...}, ... } a partir de { hueco: idProducto }
@@ -725,6 +726,19 @@ async function paintSkin(mat, look) {
     if (!col) continue;
     const s = mk[i + 1] / 127.5; // sombreado (pliegues y volumen) guardado en el canal verde
     px[i] = Math.min(255, col[0] * s); px[i + 1] = Math.min(255, col[1] * s); px[i + 2] = Math.min(255, col[2] * s);
+  }
+  // ojos: en la textura los globos oculares venían rojizos (dos discos a la izquierda). Se pintan blanco, iris y pupila.
+  for (const [u0, u1] of [[0.012, 0.077], [0.086, 0.151]]) {
+    const cx = ((u0 + u1) / 2) * W, cy = (1 - 0.59) * H, rx = ((u1 - u0) / 2) * W, ry = 0.043 * H;
+    for (let y = Math.floor(cy - ry); y <= cy + ry; y++) {
+      for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
+        const r = Math.hypot((x - cx) / rx, (y - cy) / ry);
+        if (r > 1) continue;
+        const c = r < EYE_PUPIL ? [18, 14, 12] : r < EYE_IRIS ? [92, 62, 38] : [236, 232, 226];
+        const i = (y * W + x) * 4;
+        px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2];
+      }
+    }
   }
   // dibujos: el del maillot sobre el tronco (cuerpo, costados, canesú y franja; no en las mangas) y el de los calcetines.
   // kit_pos.png (tools/shop/mask.py): h de 0 a 2 m en 15 bits (R, G), bit alto de R = delante, x en B (-0,32..0,32 m)

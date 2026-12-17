@@ -31,7 +31,7 @@ BODY_RAW = BVHTree.FromBMesh(_bm)
 for _ in range(8):  # cuerpo suavizado: la tela pasa por encima de pezones y músculos sin marcarlos
     bmesh.ops.smooth_vert(_bm, verts=_bm.verts[:], factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
 BODY_BVH = BVHTree.FromBMesh(_bm); _bm.free()
-SMOOTH = {'street_hoodie': 14, 'street_jacket': 12, 'street_pants': 5}
+SMOOTH = {'street_hoodie': 6, 'street_jacket': 6, 'street_pants': 4}
 def mat(name, rgb):
     m = bpy.data.materials.new(name); m.use_nodes = True
     m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*rgb, 1)
@@ -83,7 +83,7 @@ def garment(name, keep, offset, mats, assign, extra=None, min_off=lambda p: 0.01
     for it in range(3):
         for v in bm.verts:
             p = W @ v.co
-            for bvh, m in ((BODY_BVH, min_off(p)), (BODY_RAW, 0.01)):  # suavizado con holgura, y nunca dentro de la piel real
+            for bvh, m in ((BODY_BVH, min_off(p)), (BODY_RAW, 0.006)):  # suavizado con holgura, y nunca dentro de la piel real
                 loc, nrm, _, _ = bvh.find_nearest(p)
                 if loc is not None and ((p - loc).dot(nrm) < m): p = loc + nrm * m
             v.co = W.inverted() @ p
@@ -117,23 +117,24 @@ def top_keep(p, w):
 def is_cuff(p, w): return wrist_d(p) < 0.085          # puño de canalé (unos 5 cm)
 def is_hem(p): return p.z < z_hem + 0.06             # bajo de canalé
 def top_off(p, w):
-    if is_cuff(p, w): return 0.016                     # el puño ciñe la muñeca
+    # misma silueta que el ciclista: 1-1,5 cm de holgura como mucho (pedido del CEO)
+    if is_cuff(p, w): return 0.007                     # el puño ciñe la muñeca
     t = min(1, dom(w, ('spine', 'pelvis', 'clavicle')))
-    a = 0.034 + 0.028 * t                              # holgada: manga ancha y tronco suelto
-    if wrist_d(p) < 0.15: a += 0.008                   # la manga «cae» sobre el puño
+    a = 0.010 + 0.005 * t
+    if wrist_d(p) < 0.15: a += 0.003                   # la manga «cae» sobre el puño
     return a
 def top_min(p):  # en la cadera, por encima del pantalón; en el pecho, holgada (que no marque nada)
-    if p.z < z_hip + 0.10: return 0.05
-    if p.z < z_neck - 0.06 and abs(p.x) < 0.2: return 0.045
-    return 0.026
+    if p.z < z_hip + 0.10: return 0.019
+    if p.z < z_neck - 0.06 and abs(p.x) < 0.2: return 0.014
+    return 0.009
 def top_assign(c, n, w): return 1 if (is_cuff(c, w) or is_hem(c)) else 0
 
 hoodie_m = [mat('street_top', (0.6, 0.6, 0.6)), mat('street_rib', (0.5, 0.5, 0.5)), mat('street_cord', (0.95, 0.95, 0.95))]
 hoodie = garment('street_hoodie', top_keep, top_off, hoodie_m, top_assign, min_off=top_min)
 jacket_m = [mat('street_jacket', (0.06, 0.09, 0.2)), mat('street_jrib', (0.05, 0.07, 0.16)), mat('street_zip', (0.75, 0.76, 0.78)),
             mat('street_jstripe', (0.95, 0.95, 0.95)), mat('street_jstripe2', (0.95, 0.95, 0.95))]
-jacket = garment('street_jacket', top_keep, lambda p, w: top_off(p, w) + 0.003, jacket_m, top_assign,
-                 min_off=lambda p: top_min(p) + 0.003)
+jacket = garment('street_jacket', top_keep, lambda p, w: top_off(p, w) + 0.002, jacket_m, top_assign,
+                 min_off=lambda p: top_min(p) + 0.002)
 
 # ---- pantalón jogger: pierna suelta, puño en el tobillo, cintura de canalé
 def pants_keep(p, w):
@@ -142,15 +143,15 @@ def pants_keep(p, w):
     if dom(w, ('spine_02', 'spine_03', 'clavicle', 'upperarm', 'lowerarm') + HANDS) > 0.2: return False
     return True
 def pants_off(p, w):
-    if p.z < 0.225: return 0.014                       # puño del tobillo
-    a = 0.03 + 0.016 * min(1, dom(w, ('thigh', 'pelvis')))
-    if p.z < 0.34: a += 0.012 * (0.34 - p.z) / 0.115   # la pernera cae sobre el puño
+    if p.z < 0.225: return 0.012                       # puño del tobillo (tapa el calcetín al doblar)
+    a = 0.010 + 0.004 * min(1, dom(w, ('thigh', 'pelvis')))
+    if p.z < 0.34: a += 0.004 * (0.34 - p.z) / 0.115   # la pernera cae sobre el puño
     w_ = max(0, min(1, (p.z - (z_hip - 0.13)) / 0.07))  # cintura: se ciñe (queda bajo la sudadera)
-    return a * (1 - w_) + 0.026 * w_
+    return a * (1 - w_) + 0.007 * w_
 def pants_assign(c, n, w): return 1 if (c.z < 0.225 or c.z > z_hip - 0.03) else 0
 pants_m = [mat('street_pants', (0.06, 0.09, 0.2)), mat('street_prib', (0.05, 0.07, 0.16)),
            mat('street_stripe', (0.95, 0.95, 0.95)), mat('street_stripe2', (0.95, 0.95, 0.95))]
-pants = garment('street_pants', pants_keep, pants_off, pants_m, pants_assign, min_off=lambda p: 0.014 if p.z < 0.225 else 0.022)
+pants = garment('street_pants', pants_keep, pants_off, pants_m, pants_assign, min_off=lambda p: 0.011 if p.z < 0.30 else 0.009)
 
 
 def ribbon(o, rays, width, side_dir, mat_index=1, lift=0.0025):
@@ -282,7 +283,7 @@ collar(hoodie, [
     lambda p, r, b: p + r * (0.044 + 0.05 * b) + UP * (-0.03 * b),
     lambda p, r, b: p + r * (0.04 + 0.045 * b ** 1.5) + UP * (-0.10 * b ** 2),
     lambda p, r, b: p + r * (0.034 + 0.03 * b ** 1.5) + UP * (-0.17 * b ** 2),
-], push=0.014)
+], push=0.008)
 # cordones de la capucha: dos cintas finas que cuelgan delante
 for sx in (-1, 1):
     ribbon(hoodie, [(Vector((sx * (0.038 + 0.004 * t / 18), -1.0, z_neck - 0.035 - t * 0.01)), Vector((0, 1, 0))) for t in range(18)],
@@ -339,7 +340,7 @@ def leg_center(s, z):
 for s_, sx in (('l', 1), ('r', -1)):
     for m_i, off in ((2, -0.0105), (3, 0.0105)):
         rays = []
-        for z in range(23, int((z_hip - 0.09) * 100)):
+        for z in range(26, int((z_hip - 0.09) * 100)):
             cpt = leg_center(s_, z / 100)
             rays.append((Vector((cpt.x + sx * 0.6, cpt.y + off, z / 100)), Vector((-sx, 0, 0))))
         ribbon(pants, rays, 0.0085, lambda p: Vector((0, 1, 0)), mat_index=m_i)
