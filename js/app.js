@@ -48,7 +48,6 @@ const APP_VERSION = 'v0.9.55';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
-  { file: 'samples/alpe-dhuez.gpx', label: "Alpe d'Huez", meta: '15 km · Alpes franceses · puerto mítico de carretera' },
 ];
 
 // ---------- Ajustes y datos personales (se guardan en este navegador) ----------
