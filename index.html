@@ -13,7 +13,7 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=102" rel="stylesheet" />
+  <link href="css/style.css?v=103" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -515,18 +515,31 @@
     <div class="card">
       <h1 id="summary-title">Sesión terminada</h1>
       <table id="summary-table"></table>
-      <p id="strava-up" class="small"></p>
-      <div class="row">
-        <button id="btn-upload-strava" class="primary" hidden>Subir a Strava</button>
-        <button id="btn-garmin-up" class="primary">Subir a Garmin Connect</button>
-        <button id="btn-export">Descargar (FIT)</button>
-        <button id="btn-again">Volver al inicio</button>
+      <div class="saveto">
+        <h3>Guarda tu entrenamiento</h3>
+        <div class="saveto-grid">
+          <div class="svc svc-strava">
+            <b>Strava</b>
+            <button id="btn-upload-strava" class="svc-btn" hidden>Subir a Strava</button>
+            <button id="btn-strava-manual" class="svc-btn">Descargar y subir a Strava</button>
+            <small id="strava-up">Se descarga el archivo y se abre Strava: pulsa <i>Elegir archivo</i> y elige el .fit descargado.</small>
+          </div>
+          <div class="svc svc-garmin">
+            <b>Garmin Connect</b>
+            <button id="btn-garmin-up" class="svc-btn">Descargar y subir a Garmin</button>
+            <small>Se descarga el archivo y se abre Garmin Connect: arrastra el .fit descargado a la página.</small>
+          </div>
+        </div>
+        <div class="row">
+          <button id="btn-export" class="ghost">Solo descargar el archivo (.fit)</button>
+          <button id="btn-again">Volver al inicio</button>
+        </div>
+        <p class="muted small">El archivo lleva potencia, cadencia, pulso y la ruta, y se guarda como ciclismo virtual. Si ahora no puedes (en el móvil, Strava no deja subir archivos), lo tienes guardado en <b>Datos personales › Últimas sesiones</b> para subirlo cuando quieras desde el ordenador.</p>
       </div>
-      <p class="muted small"><b>Garmin Connect</b>: el botón descarga la sesión en FIT y abre la página de importar de Garmin; arrastra ahí el archivo. Garmin no deja que otras apps suban actividades por ti. <b>Strava</b> sin conexión: descarga el FIT y súbelo en <a href="https://www.strava.com/upload/select" target="_blank" rel="noopener">strava.com/upload</a>. Va con potencia, cadencia, pulso y la ruta, como ciclismo virtual.</p>
     </div>
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=104"></script>
+  <script type="module" src="js/app.js?v=105"></script>
 </body>
 </html>

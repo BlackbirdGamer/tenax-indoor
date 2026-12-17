@@ -3,7 +3,7 @@ import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v
 import { BikePhysics } from './physics.js?v=102';
 import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=102';
 import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=102';
-import { myRoutes, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=102';
+import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, exportAll, importAll, persist, WINDOWS } from './store.js?v=103';
 import { readActivityFiles } from './activity.js?v=102';
 import { Scene3D } from './scene.js?v=102';
 import { Hud, toast } from './hud.js?v=102';
@@ -38,7 +38,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.26';
+const APP_VERSION = 'v0.9.27';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -211,8 +211,9 @@ function renderProfile() {
   const h = history().slice(0, 10);
   $('prof-hist').innerHTML = h.length ? h.map((x) =>
     `<div class="hrow"><span><b>${x.kind === 'outdoor' ? '<em class="xtag">Exterior</em> ' : ''}${esc(x.route)}</b><br><small>${new Date(x.date).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}</small></span>` +
-    `<span>${fmtN(x.km, 1)} km · ${fmtTime(x.time)}<br><small>${histDetail(x)}</small></span></div>`).join('')
+    `<span>${fmtN(x.km, 1)} km · ${fmtTime(x.time)}<br><small>${histDetail(x)}</small><span class="hfit" data-date="${x.date}"></span></span></div>`).join('')
     : '<p class="mut">Aún no hay sesiones. Cuando termines una, aparecerá aquí.</p>';
+  fillHistoryFiles();
 }
 
 // ---------- Rutas ----------
@@ -1157,6 +1158,7 @@ function finish(completed) {
     if (sm.n) rows.splice(1, 0, ['Cumplimiento', `${'★'.repeat(Math.round((sm.stars / sm.max) * 5))}${'☆'.repeat(5 - Math.round((sm.stars / sm.max) * 5))} · ${sm.perfect} de ${sm.n} bloques clavados (±10 %)`]);
   }
   if (mode === 'ride' && stats.elapsed >= 60) {
+    if (stats.sec.length) sessionFiles.save(startTime || Date.now(), fitName(startTime || Date.now()), sessionFit()).catch((e) => console.warn('FIT', e));
     const beaten = saveSession({
       date: startTime || Date.now(), route: player ? `${player.w.name} · ${route.name}` : route.name, km: stats.distance / 1000, time: stats.elapsed,
       ascent: stats.ascent, avgP: stats.avgPower, np: stats.np, tss: stats.tss(ftp), kcal: stats.kcal,
@@ -1177,25 +1179,56 @@ function finish(completed) {
   }
   $('summary-title').textContent = completed ? '¡Ruta completada!' : 'Sesión terminada';
   $('summary-table').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
-  $('strava-up').textContent = '';
+  $('strava-up').textContent = bridge.strava ? 'Tu Strava está conectado: se sube con un toque.' : 'Se descarga el archivo y se abre Strava: pulsa «Elegir archivo» y elige el .fit descargado.';
+  $('btn-strava-manual').hidden = !!bridge.strava;
   $('btn-upload-strava').disabled = false;
   $('summary').hidden = false;
   if (settings.autoStrava && bridge.strava && mode === 'ride' && stats.elapsed >= 60) $('btn-upload-strava').click();
   scene.flyOverview(route);
 }
 const sessionFit = () => buildFit(stats.sec, { startTime, kcal: stats.kcal, ascent: stats.ascent });
-const fitName = () => `tenax-indoor-${new Date(startTime).toISOString().slice(0, 16).replace(/[:T]/g, '-')}.fit`;
+const fitName = (t = startTime) => `tenax-indoor-${new Date(t).toISOString().slice(0, 16).replace(/[:T]/g, '-')}.fit`;
+const STRAVA_UPLOAD = 'https://www.strava.com/upload/select';
+const GARMIN_IMPORT = 'https://connect.garmin.com/modern/import-data';
+// Descarga el FIT y abre la página de subir del servicio (Strava y Garmin no dejan a las apps subirlo sin conexión)
+function fitTo(bytes, name, url, msg) {
+  download(name, bytes, 'application/octet-stream');
+  if (url) window.open(url, '_blank', 'noopener');
+  if (msg) toast(msg, 8000);
+}
+const MSG_STRAVA = 'Archivo descargado. En Strava pulsa «Elegir archivo» y elige el .fit';
+const MSG_GARMIN = 'Archivo descargado. Arrástralo a la página de Garmin Connect (o pulsa «Examinar»)';
 $('btn-export').onclick = () => {
   if (!stats.sec.length) return toast('No hay datos que exportar todavía');
-  download(fitName(), sessionFit(), 'application/octet-stream');
+  fitTo(sessionFit(), fitName(), null, 'Archivo .fit descargado');
 };
-// Garmin no permite a otras apps subir actividades: se descarga el FIT y se abre su página de importar
+$('btn-strava-manual').onclick = () => {
+  if (!stats.sec.length) return toast('No hay datos que subir todavía');
+  fitTo(sessionFit(), fitName(), STRAVA_UPLOAD, MSG_STRAVA);
+};
 $('btn-garmin-up').onclick = () => {
   if (!stats.sec.length) return toast('No hay datos que subir todavía');
-  download(fitName(), sessionFit(), 'application/octet-stream');
-  window.open('https://connect.garmin.com/modern/import-data', '_blank', 'noopener');
-  toast('Arrastra el archivo .fit descargado a la página de Garmin Connect', 7000);
+  fitTo(sessionFit(), fitName(), GARMIN_IMPORT, MSG_GARMIN);
 };
+// Botones de cada sesión guardada en «Últimas sesiones»
+async function fillHistoryFiles() {
+  let have;
+  try { have = await sessionFiles.dates(); } catch { return; }
+  for (const el of document.querySelectorAll('#prof-hist .hfit')) {
+    if (!have.has(Number(el.dataset.date))) continue;
+    el.innerHTML = '<button class="hs" data-to="strava">Strava</button><button class="hg" data-to="garmin">Garmin</button><button class="hf" data-to="file">.fit</button>';
+  }
+}
+$('prof-hist').addEventListener('click', async (e) => {
+  const b = e.target.closest('.hfit button');
+  if (!b) return;
+  const to = b.dataset.to;
+  // la página se abre ya, dentro del toque, para que el navegador no la bloquee
+  if (to !== 'file') window.open(to === 'strava' ? STRAVA_UPLOAD : GARMIN_IMPORT, '_blank', 'noopener');
+  const f = await sessionFiles.get(Number(b.parentElement.dataset.date));
+  if (!f) return toast('Ese archivo ya no está guardado');
+  fitTo(f.bytes, f.name, null, to === 'strava' ? MSG_STRAVA : to === 'garmin' ? MSG_GARMIN : 'Archivo .fit descargado');
+});
 $('btn-again').onclick = () => {
   running = false;
   player = null; $('wk-box').hidden = true;

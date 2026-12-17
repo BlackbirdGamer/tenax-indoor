@@ -6,19 +6,23 @@ let dbp = null;
 function db() {
   if (!dbp) {
     dbp = new Promise((res, rej) => {
-      const r = indexedDB.open(DB_NAME, 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('routes', { keyPath: 'id' });
+      const r = indexedDB.open(DB_NAME, 2);
+      r.onupgradeneeded = () => {
+        const d = r.result;
+        if (!d.objectStoreNames.contains('routes')) d.createObjectStore('routes', { keyPath: 'id' });
+        if (!d.objectStoreNames.contains('fits')) d.createObjectStore('fits', { keyPath: 'date' });
+      };
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
     });
   }
   return dbp;
 }
-async function tx(mode, fn) {
+async function tx(mode, fn, store = 'routes') {
   const d = await db();
   return new Promise((res, rej) => {
-    const t = d.transaction('routes', mode);
-    const out = fn(t.objectStore('routes'));
+    const t = d.transaction(store, mode);
+    const out = fn(t.objectStore(store));
     t.oncomplete = () => res(out?.result ?? out);
     t.onerror = () => rej(t.error);
   });
@@ -36,6 +40,19 @@ export const myRoutes = {
     return rec;
   },
   async remove(id) { await tx('readwrite', (s) => s.delete(id)); },
+};
+
+// Archivos FIT de las últimas sesiones, para descargarlos o subirlos a Strava / Garmin cuando se quiera
+const FIT_KEEP = 60;
+export const sessionFiles = {
+  async save(date, name, bytes) {
+    await tx('readwrite', (s) => s.put({ date, name, bytes }), 'fits');
+    const keys = await tx('readonly', (s) => s.getAllKeys(), 'fits');
+    const old = (keys || []).sort((a, b) => b - a).slice(FIT_KEEP);
+    if (old.length) await tx('readwrite', (s) => { for (const k of old) s.delete(k); }, 'fits');
+  },
+  async get(date) { return tx('readonly', (s) => s.get(date), 'fits'); },
+  async dates() { return new Set((await tx('readonly', (s) => s.getAllKeys(), 'fits')) || []); },
 };
 
 // ---------- historial y récords ----------
