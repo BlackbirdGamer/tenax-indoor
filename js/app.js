@@ -20,7 +20,8 @@ import { MiniEarth } from './minimap3d.js?v=119';
 import { Weather, PRESETS } from './weather.js?v=119';
 import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState, equipped } from './shop.js?v=119';
 import { showHome3D } from './home3d.js?v=119';
-import { LiveCast, liveIdentity, liveLink } from './live.js?v=119';
+import { LiveCast, liveIdentity, liveLink } from './live.js?v=120';
+import { OutdoorRide } from './outdoor.js?v=120';
 const mini = new MiniEarth('minimap3d');
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
 async function setupMini(toon) {
@@ -40,7 +41,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.40';
+const APP_VERSION = 'v0.9.41';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -1422,6 +1423,7 @@ liveCast.onstatus = (st) => {
   b.hidden = st === 'off' || st === 'nobridge';
   b.classList.toggle('wait', st === 'connecting');
   $('live-viewers').textContent = st === 'connecting' ? 'conectando…' : liveCast.viewers ? `👁 ${liveCast.viewers}` : '';
+  if (outdoor?.running) renderOutdoor();
   if (st === 'nobridge') toast('El directo aún no está disponible: falta montar el puente de TENAX', 5000);
 };
 function renderLive() {
@@ -1437,6 +1439,44 @@ for (const k of ['liveOn', 'livePrivate', 'workerUrl']) $('set-' + k).addEventLi
 $('live-copy').onclick = async () => {
   try { await navigator.clipboard.writeText($('live-link').href); toast('Enlace copiado. Envíaselo a quien quieras que te vea.', 2500); } catch { toast('No se pudo copiar: mantén pulsado el enlace', 2500); }
 };
+// ---------- Directo en exterior (GPS del móvil) ----------
+const outdoor = new OutdoorRide({
+  cast: liveCast,
+  hr: () => (performance.now() - live.tHr < 5000 ? live.hr : 0),
+  onUpdate: (o) => renderOutdoor(o),
+});
+function renderOutdoor(o = outdoor) {
+  const f1 = (n) => n.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  $('od-d').textContent = f1((o.d || 0) / 1000);
+  $('od-v').textContent = f1(o.running ? (o.v || 0) * 3.6 : 0);
+  $('od-t').textContent = o.running ? fmtTime(o.elapsed) : '0:00';
+  const hr = o.hr();
+  $('od-hr').textContent = hr || '–';
+  $('od-hrbtn').hidden = !bleSupported();
+  $('od-hrbtn').textContent = hrm.connected ? `Pulso: ${hrm.name}` : 'Conectar pulso / reloj (Bluetooth)';
+  const b = $('od-badge');
+  const ok = o.running && liveCast.ws?.readyState === 1 && o.fix;
+  b.className = 'od-badge' + (ok ? ' on' : o.running ? ' wait' : '');
+  b.textContent = ok ? 'EN DIRECTO' : o.running ? 'CONECTANDO' : 'LISTO';
+  $('od-go').textContent = o.running ? 'Terminar el directo' : 'Empezar el directo';
+  $('od-go').classList.toggle('stop', o.running);
+  $('od-close').hidden = o.running;
+  $('od-state').textContent = !o.running ? (settings.liveOn ? '' : 'Antes, marca «Autorizo emitir mis entrenamientos» en Configuración.')
+    : o.err || (!o.fix ? 'Buscando señal GPS…' : o.hidden ? 'Zona privada: aún no se muestra tu posición (400 m alrededor de la salida).'
+      : `Te están viendo ${liveCast.viewers || 0} ${liveCast.viewers === 1 ? 'persona' : 'personas'}.`);
+}
+$('btn-outdoor').onclick = () => { $('outdoor').hidden = false; renderOutdoor(); };
+$('od-close').onclick = () => { $('outdoor').hidden = true; };
+$('od-hrbtn').onclick = async () => { if (!hrm.connected) await connectHr(false); renderOutdoor(); };
+$('od-go').onclick = () => {
+  if (outdoor.running) { outdoor.stop(); toast('Directo terminado', 2500); return; }
+  if (!settings.liveOn) { toast('Primero autoriza el directo en Configuración › Directo para tu familia', 4000); return renderOutdoor(); }
+  if (!bridge.configured) { toast('El directo aún no está disponible: falta montar el puente de TENAX', 5000); return; }
+  if (!outdoor.supported) { toast('Este navegador no da la ubicación GPS', 4000); return; }
+  outdoor.start({ name: settings.liveName || settings.name, equip: equipped(), bikeKind: settings.bikeType === 'montana' ? 'montana' : 'carretera', priv: settings.livePrivate });
+};
+addEventListener('pagehide', () => outdoor.stop());
+
 $('live-sharebtn').onclick = () => {
   const url = $('live-link').href;
   if (navigator.share) navigator.share({ title: 'Mi directo en TENAX Live', text: 'Mírame entrenar en directo en el rodillo', url }).catch(() => {});

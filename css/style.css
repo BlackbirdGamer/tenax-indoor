@@ -763,3 +763,21 @@ html.touch .box > .label, html.touch #grade-tile, html.touch .vw-info, html.touc
 .live-badge.wait i { background: #ffb020; animation: none; }
 .live-badge span { font-weight: 600; letter-spacing: 0; opacity: .9; }
 @keyframes livepulse { 0% { box-shadow: 0 0 0 0 rgba(255,59,48,.7); } 70% { box-shadow: 0 0 0 8px rgba(255,59,48,0); } 100% { box-shadow: 0 0 0 0 rgba(255,59,48,0); } }
+/* Directo en exterior */
+.modal.outdoor { background: rgba(20, 24, 12, .94); z-index: 45; }
+.od-card { width: min(520px, 100%); background: #f6f4ec; color: #1b1f12; border-radius: 18px; padding: 20px; }
+.od-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.od-head h1 { margin: 0; font: 800 28px/1.1 'Barlow Condensed', system-ui, sans-serif; color: #2f3a14; }
+.od-badge { font: 800 13px/1 'Barlow Condensed', system-ui, sans-serif; letter-spacing: .1em; padding: 6px 9px; border-radius: 6px; background: #6b705a; color: #fff; }
+.od-badge.on { background: #ff3b30; } .od-badge.wait { background: #c48f00; }
+.od-help { font-size: 14px; color: #4a4a3e; }
+.od-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.od-grid div { background: #fff; border: 1px solid #dcd9c9; border-radius: 12px; padding: 8px 12px; }
+.od-grid small { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #77766a; }
+.od-grid b { font: 800 34px/1.05 'Barlow Condensed', system-ui, sans-serif; color: #2f3a14; }
+.od-grid em { font-style: normal; font-size: 13px; color: #77766a; margin-left: 4px; }
+.od-state { min-height: 1.3em; font-size: 14px; color: #4a4a3e; }
+.od-btns { display: grid; gap: 8px; }
+.od-btns button { padding: 13px; font-size: 16px; }
+.od-btns .ghost-d { background: #fff; color: #2f3a14; border: 1.5px solid #2f3a14; font-weight: 700; }
+.od-btns button.stop { background: #7a2430; border-color: #7a2430; }

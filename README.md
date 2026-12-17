@@ -24,6 +24,7 @@ App web para pedalear rutas GPX reales en un rodillo inteligente viendo el terre
 - Al terminar: resumen y descarga en TCX (Strava, Garmin Connect).
 - TENAX Live: directo opcional (desactivado por defecto) para que otros vean el entrenamiento desde el móvil en `directo/`.
   Solo se envían datos (posición en la ruta, vatios, pulso, cadencia, velocidad) por el puente `worker/` (Durable Object, plan gratuito).
+  También en exterior con el GPS del móvil (`js/outdoor.js`); el canal distingue TENAX Indoor y Exterior.
 
 ## Atajos
 

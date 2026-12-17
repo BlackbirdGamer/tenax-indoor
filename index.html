@@ -13,7 +13,7 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=121" rel="stylesheet" />
+  <link href="css/style.css?v=122" rel="stylesheet" />
   <link href="css/mobile.css?v=2" rel="stylesheet" />
   <script src="js/mobile.js?v=1"></script>
 </head>
@@ -393,6 +393,9 @@
             <div class="rbtns"><button id="live-copy" class="ghost" type="button">Copiar enlace</button><button id="live-sharebtn" class="ghost" type="button">Compartir</button><a class="ghost btnlink" id="live-open" href="#" target="_blank" rel="noopener">Abrir el canal de directos</a></div>
           </div>
           <p id="live-state" class="mut small"></p>
+          <h3 class="sub">También en la calle</h3>
+          <p class="mut small">Si sales a rodar fuera, tu familia puede seguirte en el mismo canal con el GPS del móvil: verán por dónde vas en el mapa y que es una salida en exterior.</p>
+          <div class="rbtns"><button id="btn-outdoor" class="primary" type="button">📍 Emitir una salida en exterior</button></div>
         </div>
         <div class="block">
           <h3>Conexiones: Strava y Garmin</h3>
@@ -588,6 +591,26 @@
   </section>
 
   <!-- Resumen -->
+  <!-- Directo en exterior (GPS del móvil) -->
+  <section id="outdoor" class="modal outdoor" hidden>
+    <div class="card od-card">
+      <div class="od-head"><h1>Directo en exterior</h1><span id="od-badge" class="od-badge">LISTO</span></div>
+      <p id="od-help" class="od-help">Lleva el móvil en el manillar o en el bolsillo con <b>la pantalla encendida</b> y esta página abierta: si se bloquea, el navegador deja de dar tu ubicación. Tu familia te verá en el mapa en tu canal de TENAX Live.</p>
+      <div class="od-grid">
+        <div><small>Distancia</small><b id="od-d">0,0</b><em>km</em></div>
+        <div><small>Velocidad</small><b id="od-v">0,0</b><em>km/h</em></div>
+        <div><small>Tiempo</small><b id="od-t">0:00</b></div>
+        <div><small>Pulso</small><b id="od-hr">–</b><em>ppm</em></div>
+      </div>
+      <p id="od-state" class="od-state"></p>
+      <div class="od-btns">
+        <button id="od-go" class="primary">Empezar el directo</button>
+        <button id="od-hrbtn" class="ghost-d">Conectar pulso / reloj</button>
+        <button id="od-close" class="ghost-d">Cerrar</button>
+      </div>
+    </div>
+  </section>
+
   <section id="summary" class="modal" hidden>
     <div class="card">
       <h1 id="summary-title">Sesión terminada</h1>
@@ -617,6 +640,6 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=121"></script>
+  <script type="module" src="js/app.js?v=122"></script>
 </body>
 </html>

@@ -143,8 +143,10 @@ async function garminAccess(env) {
 // ======================= TENAX Live =======================
 // Una sola sala para todos: los ciclistas que emiten (role=rider) y los espectadores (role=viewer).
 // Usa la API de WebSockets con hibernación: si nadie emite, la sala se duerme y no gasta.
-// Mensajes del ciclista:  {t:'hello', name, kit, route:{name,total,pts:[[lat,lon,ele,d],...]}, start}
+// Mensajes del ciclista:  {t:'hello', mode:'in'|'out', name, kit, route:{name,total,pts:[[lat,lon,ele,d],...]}, start}
 //                         {t:'s', d, p, hr, cad, v, g, el, pause}   (cada segundo)   ·   {t:'bye'}
+//   En exterior (mode 'out', GPS del móvil) no hay ruta previa: cada 's' trae además lat, lon, alt y hdg
+//   (sin lat/lon dentro de la zona privada) y la sala guarda el recorrido para quien entre tarde ({t:'trail', pts}).
 // Mensajes al espectador: {t:'list', riders:[...]} (en la portada) · {t:'hello',...} {t:'s',...} {t:'end'} {t:'off'}
 // Al ciclista:            {t:'viewers', n}
 const MAX_RIDERS = 60, MAX_VIEWERS = 400, MAX_HELLO = 250000;
@@ -155,6 +157,7 @@ export class LiveLobby {
     this.env = env;
     this.last = new Map();   // id -> último estado (en memoria; si la sala se durmió, se rehace con el siguiente)
     this.listAt = 0;
+    this.trail = new Map();  // id -> recorrido en exterior [[lat,lon,alt,d],...]
   }
 
   async fetch(req) {
@@ -184,6 +187,7 @@ export class LiveLobby {
         if (info) {
           this.send(server, { t: 'hello', id: watch, ...info });
           if (this.last.has(watch)) this.send(server, { t: 's', id: watch, ...this.last.get(watch) });
+          if (this.trail.get(watch)?.length) this.send(server, { t: 'trail', id: watch, pts: this.trail.get(watch) });
         } else this.send(server, { t: 'off', id: watch });
         this.tellViewers(watch);
       } else this.send(server, await this.list());
@@ -201,7 +205,7 @@ export class LiveLobby {
       const a = ws.deserializeAttachment();
       if (!a?.hello) continue;
       const l = this.last.get(a.id) || {};
-      riders.push({ id: a.id, name: a.name, route: a.routeName, total: a.total, color: a.color, start: a.start, d: l.d || 0, el: l.el || 0, p: l.p || 0, pause: !!l.pause, viewers: this.ctx.getWebSockets('w:' + a.id).length });
+      riders.push({ id: a.id, mode: a.mode || 'in', name: a.name, route: a.routeName, total: a.total, color: a.color, start: a.start, d: l.d || 0, el: l.el || 0, p: l.p || 0, pause: !!l.pause, viewers: this.ctx.getWebSockets('w:' + a.id).length });
     }
     riders.sort((x, y) => x.start - y.start);
     return { t: 'list', riders };
@@ -225,6 +229,14 @@ export class LiveLobby {
     if (m.t === 's') {
       if (!a.hello) return;
       const st = { d: +m.d || 0, p: +m.p || 0, hr: +m.hr || 0, cad: +m.cad || 0, v: +m.v || 0, g: +m.g || 0, el: +m.el || 0, pause: !!m.pause, wx: typeof m.wx === 'string' ? m.wx.slice(0, 40) : undefined };
+      if (a.mode === 'out') {
+        const lat = +m.lat, lon = +m.lon;
+        if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat || lon)) {
+          Object.assign(st, { lat: Math.round(lat * 1e6) / 1e6, lon: Math.round(lon * 1e6) / 1e6, alt: m.alt == null || !Number.isFinite(+m.alt) ? null : Math.round(+m.alt), hdg: Math.round(+m.hdg || 0) });
+          const tr = this.trail.get(a.id), lp = tr?.[tr.length - 1];
+          if (tr && (!lp || st.d - lp[3] >= 15)) { tr.push([st.lat, st.lon, st.alt, Math.round(st.d)]); if (tr.length > 8000) tr.splice(0, tr.length - 8000); }
+        } else st.hid = true; // zona privada: sin posición
+      }
       this.last.set(a.id, st);
       this.broadcast('w:' + a.id, { t: 's', id: a.id, ...st });
       await this.pushList(false);
@@ -232,19 +244,24 @@ export class LiveLobby {
       const r = m.route || {};
       const pts = Array.isArray(r.pts) ? r.pts.slice(0, 4000).map((q) => (Array.isArray(q) ? q.slice(0, 4).map((x) => Math.round(+x * 1e5) / 1e5) : [0, 0, 0, 0])) : [];
       const info = {
+        mode: m.mode === 'out' ? 'out' : 'in',
         name: String(m.name || 'Ciclista').slice(0, 40),
         kit: m.kit && typeof m.kit === 'object' && JSON.stringify(m.kit).length < 3000 ? m.kit : null,
         route: { name: String(r.name || 'Ruta').slice(0, 80), total: +r.total || 0, pts, hide: Array.isArray(r.hide) ? r.hide.slice(0, 2).map(Number) : null },
         start: +m.start || Date.now(),
       };
       await this.ctx.storage.put('h:' + a.id, info);
-      ws.serializeAttachment({ ...a, hello: true, name: info.name, routeName: info.route.name, total: info.route.total, color: String(m.kit?.m || '').slice(0, 9), start: info.start });
-      this.last.delete(a.id);
+      // Salida nueva: recorrido vacío. Si es la misma salida que vuelve tras un corte de cobertura, se conserva.
+      if (this.trail.get(a.id)?.start !== info.start) { const tr = []; tr.start = info.start; this.trail.set(a.id, tr); }
+      ws.serializeAttachment({ ...a, hello: true, mode: info.mode, name: info.name, routeName: info.route.name, total: info.route.total, color: String(m.kit?.m || '').slice(0, 9), start: info.start });
+      if (info.mode !== 'out') this.last.delete(a.id);
       this.broadcast('w:' + a.id, { t: 'hello', id: a.id, ...info });
+      if (this.trail.get(a.id)?.length) this.broadcast('w:' + a.id, { t: 'trail', id: a.id, pts: this.trail.get(a.id) });
       this.tellViewers(a.id);
       await this.pushList(true);
     } else if (m.t === 'bye') {
       ws.serializeAttachment({ ...a, hello: false });
+      this.trail.delete(a.id);
       await this.gone(a.id);
     }
   }

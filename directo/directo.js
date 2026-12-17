@@ -39,6 +39,7 @@ function onMsg(m) {
   if (m.t === 'list') renderList(m.riders || []);
   else if (m.t === 'hello') startWatch(m);
   else if (m.t === 's') liveState(m);
+  else if (m.t === 'trail') onTrail(m.pts || []);
   else if (m.t === 'off') offline('Ahora no está entrenando', 'Deja esta página abierta: el directo empezará solo cuando se suba al rodillo.');
   else if (m.t === 'end') offline('El entrenamiento ha terminado', 'Si vuelve a entrenar, el directo aparecerá aquí solo.');
 }
@@ -51,9 +52,9 @@ function renderList(riders) {
     const km = (r.d || 0) / 1000;
     return `<button class="rider" data-id="${esc(r.id)}">
       <span class="av" style="background:${esc(r.color || '#4b5320')}22">${jerseySvg({ m: r.color })}</span>
-      <span><h3>${esc(r.name)}</h3><p>${esc(r.route)}</p><p>${fmt1(km)} de ${fmt1((r.total || 0) / 1000)} km · ${fmtT(r.el)} ${r.viewers ? '· 👁 ' + r.viewers : ''}</p>
-      <span class="chip ${r.pause ? 'p' : ''}"><i></i>${r.pause ? 'EN PAUSA' : 'EN DIRECTO'}</span></span>
-      <span class="pw">${Math.round(r.p || 0)}<small>vatios</small></span></button>`;
+      <span><h3>${esc(r.name)}</h3><p>${r.mode === 'out' ? 'Rodando en la calle con GPS' : esc(r.route)}</p><p>${fmt1(km)}${r.mode === 'out' ? '' : ' de ' + fmt1((r.total || 0) / 1000)} km · ${fmtT(r.el)} ${r.viewers ? '· 👁 ' + r.viewers : ''}</p>
+      <span class="chip ${r.pause ? 'p' : ''}"><i></i>${r.pause ? 'EN PAUSA' : 'EN DIRECTO'}</span> <span class="mode ${r.mode === 'out' ? 'out' : 'in'}">${r.mode === 'out' ? '📍 EXTERIOR' : '🏠 TENAX INDOOR'}</span></span>
+      ${r.mode === 'out' ? '' : `<span class="pw">${Math.round(r.p || 0)}<small>vatios</small></span>`}</button>`;
   }).join('');
 }
 $('riders').addEventListener('click', (e) => { const b = e.target.closest('.rider'); if (b) go(b.dataset.id); });
@@ -156,11 +157,18 @@ function offline(title, txt) {
 }
 
 function startWatch(m) {
-  const pts = m.route?.pts || [];
-  cur = { ...m, pts, total: m.route.total };
+  const out = m.mode === 'out';
+  const pts = out ? (cur?.id === m.id && cur.out ? cur.pts : []) : m.route?.pts || [];
+  cur = { ...m, out, pts, total: out ? 0 : m.route.total };
   document.title = `${m.name} en directo · TENAX Live`;
   $('w-name').textContent = m.name;
-  $('w-route').textContent = m.route.name + ' · ' + fmt1(m.route.total / 1000) + ' km';
+  $('w-route').textContent = out ? 'Salida en exterior · posición GPS real' : m.route.name + ' · ' + fmt1(m.route.total / 1000) + ' km';
+  $('w-mode').textContent = out ? '📍 EXTERIOR' : '🏠 TENAX INDOOR';
+  $('w-mode').className = 'wmode ' + (out ? 'out' : 'in');
+  $('watch').classList.toggle('out', out);
+  $('l-g').textContent = out ? 'Altitud' : 'Pendiente';
+  $('u-g').textContent = out ? 'm' : '%';
+  $('tot-wrap').hidden = out;
   $('w-jersey').innerHTML = jerseySvg(m.kit);
   $('t-tot').textContent = fmt1(m.route.total / 1000);
   $('msg').hidden = true;
@@ -168,10 +176,10 @@ function startWatch(m) {
   marker.getElement().querySelector('.rmark').style.background = m.kit?.m || '#4b5320';
   marker.getElement().querySelector('.rmark').innerHTML = jerseySvg({ m: '#ffffff', a: m.kit?.a });
   marker.getElement().querySelector('.rlabel').textContent = m.name;
-  marker.addTo(map);
+  if (!out) marker.addTo(map); else marker.remove();
   lastDone = -1; routeSet = false;
   const b = new maplibregl.LngLatBounds(); for (const p of pts) b.extend([p[1], p[0]]);
-  if (pts.length) map.fitBounds(b, { padding: 60, duration: 0 });
+  if (pts.length && !out) map.fitBounds(b, { padding: 60, duration: 0 });
   drawProfile();
   if (!raf) raf = requestAnimationFrame(loop);
 }
@@ -179,15 +187,41 @@ function startWatch(m) {
 function liveState(s) {
   if (!cur) return;
   const now = performance.now();
+  if (cur.out) {
+    if (s.lat != null) addTrail([s.lat, s.lon, s.alt, s.d], 5);
+    privacy(!!s.hid);
+  }
   if (!last || Math.abs(s.d - shown) > 300) shown = s.d; // primera vez o salto grande
   last = s; lastAt = now;
-  $('t-p').textContent = Math.round(s.p);
+  $('t-p').textContent = cur.out && !s.p ? '–' : Math.round(s.p);
   $('t-hr').textContent = s.hr ? Math.round(s.hr) : '–';
   $('t-v').textContent = fmt1(s.v * 3.6);
   $('t-cad').textContent = s.cad ? Math.round(s.cad) : '–';
-  $('t-g').textContent = fmt1(s.g);
+  $('t-g').textContent = cur.out ? (s.alt != null ? Math.round(s.alt) : '–') : fmt1(s.g);
   $('t-el').textContent = fmtT(s.el);
   setState(s.pause ? 'pause' : 'live', s.pause ? 'EN PAUSA' : 'EN DIRECTO');
+}
+
+// ---------- exterior: el recorrido se va dibujando con las posiciones GPS ----------
+function addTrail(q, minStep) {
+  const p = cur.pts, lp = p[p.length - 1];
+  if (lp && q[3] - lp[3] < minStep) return;
+  if (lp && q[3] < lp[3]) return;
+  p.push(q);
+  routeSet = false; // se redibuja en el siguiente fotograma
+}
+function onTrail(pts) {
+  if (!cur?.out) return;
+  const known = cur.pts.length ? cur.pts[0][3] : Infinity;
+  const older = pts.filter((q) => q[3] < known);
+  cur.pts = older.concat(cur.pts);
+  routeSet = false;
+  if (cur.pts.length && !last) { shown = cur.pts[cur.pts.length - 1][3]; }
+}
+function privacy(on) {
+  cur.hid = on;
+  if (on) { marker.remove(); $('msg').innerHTML = '<b>Zona privada</b>Cerca de su punto de salida no se muestra la posición.'; $('msg').hidden = false; }
+  else if ($('msg').textContent.startsWith('Zona privada')) $('msg').hidden = true;
 }
 
 // La línea se pone en cuanto el estilo del mapa está listo (el evento «load» no llega mientras la cámara se mueve)
@@ -208,7 +242,7 @@ function at(d) {
   let lo = 0, hi = p.length - 1;
   while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (p[mid][3] <= d) lo = mid; else hi = mid; }
   const a = p[lo], b = p[hi], t = (d - a[3]) / (b[3] - a[3] || 1);
-  return { lat: a[0] + (b[0] - a[0]) * t, lon: a[1] + (b[1] - a[1]) * t, ele: a[2] + (b[2] - a[2]) * t, i: lo };
+  return { lat: a[0] + (b[0] - a[0]) * t, lon: a[1] + (b[1] - a[1]) * t, ele: a[2] == null || b[2] == null ? null : a[2] + (b[2] - a[2]) * t, i: lo };
 }
 const heading = (a, b) => (Math.atan2((b.lon - a.lon) * Math.cos((a.lat * Math.PI) / 180), b.lat - a.lat) * 180) / Math.PI;
 
@@ -229,11 +263,14 @@ function loop(now) {
   const target = last.d + (last.pause ? 0 : last.v * Math.min(3, (now - lastAt) / 1000));
   shown += (last.pause ? 0 : last.v * dt);
   shown += (target - shown) * Math.min(1, dt * 1.5);
+  if (cur.out && cur.pts.length) shown = Math.min(shown, cur.pts[cur.pts.length - 1][3]); // fuera no se adivina por dónde irá
   const p = at(shown);
   if (!p) return;
-  if (p.hidden) { marker.remove(); $('msg').innerHTML = '<b>Zona privada</b>El inicio y el final de la ruta no se muestran.'; $('msg').hidden = false; }
+  if (cur.out) p.hidden = cur.hid;
+  if (cur.out && p.hidden) marker.remove();
+  else if (p.hidden) { marker.remove(); $('msg').innerHTML = '<b>Zona privada</b>El inicio y el final de la ruta no se muestran.'; $('msg').hidden = false; }
   else { if (!marker._map) marker.addTo(map); if ($('msg').textContent.startsWith('Zona privada')) $('msg').hidden = true; marker.setLngLat([p.lon, p.lat]); }
-  const ahead = at(shown + 60), back = at(Math.max(0, shown - 20));
+  const ahead = at(shown + (cur.out ? 0 : 60)), back = at(Math.max(0, shown - (cur.out ? 40 : 20)));
   if (ahead && back && !p.hidden) {
     let h = heading(back, ahead), dh = ((h - bearing + 540) % 360) - 180;
     bearing = (bearing + dh * (gap > 1 ? 1 : Math.min(1, dt * 1.2)) + 360) % 360; // tras una pausa larga (pestaña oculta), sin arrastre
@@ -241,9 +278,9 @@ function loop(now) {
     if (cam === 'follow') map.jumpTo({ center: [p.lon, p.lat], bearing, pitch: 62, zoom: 16.2, padding });
     else if (cam === 'side') map.jumpTo({ center: [p.lon, p.lat], bearing: (bearing + 90) % 360, pitch: 70, zoom: 16.6, padding });
   }
-  $('t-d').textContent = fmt1(Math.min(shown, cur.total) / 1000);
-  $('t-ele').textContent = Math.round(p.ele);
-  if (p.i !== lastDone && map.getSource('done')) {
+  $('t-d').textContent = fmt1((cur.out ? last.d : Math.min(shown, cur.total)) / 1000);
+  $('t-ele').textContent = p.ele == null || Number.isNaN(p.ele) ? '–' : Math.round(p.ele);
+  if (!cur.out && p.i !== lastDone && map.getSource('done')) {
     lastDone = p.i;
     map.getSource('done').setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: cur.pts.slice(0, p.i + 1).map((q) => [q[1], q[0]]).concat([[p.lon, p.lat]]) } });
   }
@@ -266,14 +303,15 @@ function drawProfile() {
   const r = devicePixelRatio || 1, w = cv.clientWidth * r, h = cv.clientHeight * r;
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   const g = cv.getContext('2d'), p = cur.pts, tot = cur.total || p[p.length - 1][3] || 1;
-  let lo = Infinity, hi = -Infinity; for (const q of p) { lo = Math.min(lo, q[2]); hi = Math.max(hi, q[2]); }
+  let lo = Infinity, hi = -Infinity; for (const q of p) { if (q[2] == null) continue; lo = Math.min(lo, q[2]); hi = Math.max(hi, q[2]); }
+  if (lo === Infinity) { cv.getContext('2d').clearRect(0, 0, w, h); return; } // sin altitud (GPS sin altura)
   const span = Math.max(40, hi - lo), X = (d) => (d / tot) * w, Y = (e) => h - 3 * r - ((e - lo) / span) * (h - 8 * r);
   g.clearRect(0, 0, w, h);
-  const path = (upTo) => { g.beginPath(); g.moveTo(X(p[0][3]), h); for (const q of p) { if (q[3] > upTo) break; g.lineTo(X(q[3]), Y(q[2])); } };
+  const path = (upTo) => { g.beginPath(); g.moveTo(X(p[0][3]), h); for (const q of p) { if (q[3] > upTo) break; if (q[2] != null) g.lineTo(X(q[3]), Y(q[2])); } };
   path(Infinity); g.lineTo(X(p[p.length - 1][3]), h); g.closePath(); g.fillStyle = 'rgba(255,255,255,.22)'; g.fill();
-  const d = Math.min(shown, tot), here = at(d);
-  path(d); if (here) g.lineTo(X(d), Y(here.ele)); g.lineTo(X(d), h); g.closePath(); g.fillStyle = 'rgba(255,106,19,.85)'; g.fill();
-  if (here) { g.fillStyle = '#fff'; g.beginPath(); g.arc(X(d), Y(here.ele), 4 * r, 0, 7); g.fill(); }
+  const d = cur.out ? tot : Math.min(shown, tot), here = at(d);
+  path(d); if (here?.ele != null) g.lineTo(X(d), Y(here.ele)); g.lineTo(X(d), h); g.closePath(); g.fillStyle = 'rgba(255,106,19,.85)'; g.fill();
+  if (here?.ele != null) { g.fillStyle = '#fff'; g.beginPath(); g.arc(X(d), Y(here.ele), 4 * r, 0, 7); g.fill(); }
 }
 addEventListener('resize', () => drawProfile());
 

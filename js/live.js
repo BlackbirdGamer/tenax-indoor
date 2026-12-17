@@ -49,19 +49,19 @@ export class LiveCast {
 
   get active() { return this.on; }
 
-  // Empieza a emitir. info: { name, route, equip, bikeKind, private }
-  start({ name, route, equip, bikeKind, priv }) {
+  // Empieza a emitir. Rodillo: { name, route, equip, bikeKind, priv }. Exterior: { outdoor: true, name, equip, bikeKind }
+  start({ name, route, equip, bikeKind, priv, outdoor }) {
     this.stop(true);
     if (!this.bridge.configured) { this.onstatus('nobridge'); return false; }
     const col = (slot) => ({ ...DEFAULT_COLORS[slot], ...(ITEM[equip?.[slot]]?.colors || {}) });
     const mai = col('maillot'), bike = col(bikeKind === 'montana' ? 'bici_montana' : 'bici_carretera');
-    const hide = priv && route.total > PRIVATE_M * 3 ? [PRIVATE_M, route.total - PRIVATE_M] : null;
+    const hide = !outdoor && priv && route.total > PRIVATE_M * 3 ? [PRIVATE_M, route.total - PRIVATE_M] : null;
     this.hello = {
-      t: 'hello', name: (name || 'Ciclista TENAX').slice(0, 40), start: Date.now(),
+      t: 'hello', mode: outdoor ? 'out' : 'in', name: (name || 'Ciclista TENAX').slice(0, 40), start: Date.now(),
       kit: {
         m: mai.m, s: mai.s, a: mai.a, b: col('culote').b, h: col('casco').shell, bike: bike.frame,
       },
-      route: { name: route.name, total: Math.round(route.total), pts: routePoints(route, hide), hide },
+      route: outdoor ? { name: 'Salida en exterior', total: 0, pts: [] } : { name: route.name, total: Math.round(route.total), pts: routePoints(route, hide), hide },
     };
     this.on = true; this.retry = 0;
     this.connect();
@@ -93,11 +93,12 @@ export class LiveCast {
 
   // Estado actual (se llama en cada fotograma; se envía como mucho una vez por segundo)
   tick(st, now = performance.now()) {
-    if (!this.on || !this.ws || this.ws.readyState !== 1 || now - this.lastSend < 1000) return;
+    if (!this.on || !this.ws || this.ws.readyState !== 1 || now - this.lastSend < 900) return;
     this.lastSend = now;
     this.ws.send(JSON.stringify({
       t: 's', d: Math.round(st.d * 10) / 10, p: Math.round(st.p || 0), hr: Math.round(st.hr || 0), cad: Math.round(st.cad || 0),
       v: Math.round((st.v || 0) * 100) / 100, g: Math.round((st.g || 0) * 10) / 10, el: Math.round(st.el || 0), pause: !!st.pause, wx: st.wx,
+      ...(st.lat != null ? { lat: Math.round(st.lat * 1e6) / 1e6, lon: Math.round(st.lon * 1e6) / 1e6, alt: st.alt == null ? null : Math.round(st.alt), hdg: Math.round(st.hdg || 0) } : {}),
     }));
   }
 

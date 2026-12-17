@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.js"></script>
-  <link href="directo.css?v=2" rel="stylesheet" />
+  <link href="directo.css?v=3" rel="stylesheet" />
 </head>
 <body>
   <!-- Portada: quién está entrenando ahora -->
@@ -42,7 +42,7 @@
         <div class="who-name"><span id="w-jersey" class="jersey"></span><b id="w-name">—</b></div>
         <div class="who-route" id="w-route"></div>
       </div>
-      <div id="w-state" class="wstate"><i></i><span>EN DIRECTO</span></div>
+      <div class="wright"><div id="w-state" class="wstate"><i></i><span>EN DIRECTO</span></div><span id="w-mode" class="wmode"></span></div>
     </header>
     <div class="camsw">
       <button data-cam="follow" class="on">Seguir</button><button data-cam="side">Lateral</button><button data-cam="all">Ruta</button>
@@ -54,15 +54,15 @@
         <div class="tile big hr"><small>Pulso</small><b id="t-hr">–</b><em>ppm</em></div>
         <div class="tile big"><small>Velocidad</small><b id="t-v">–</b><em>km/h</em></div>
         <div class="tile"><small>Cadencia</small><b id="t-cad">–</b><em>rpm</em></div>
-        <div class="tile"><small>Pendiente</small><b id="t-g">–</b><em>%</em></div>
+        <div class="tile"><small id="l-g">Pendiente</small><b id="t-g">–</b><em id="u-g">%</em></div>
         <div class="tile"><small>Tiempo</small><b id="t-el">–</b></div>
       </div>
       <div class="prog">
-        <div class="prog-txt"><b id="t-d">0,0</b> de <span id="t-tot">–</span> km · <span id="t-ele">–</span> m</div>
+        <div class="prog-txt"><b id="t-d">0,0</b><span id="tot-wrap"> de <span id="t-tot">–</span></span> km · <span id="t-ele">–</span> m</div>
         <canvas id="profile"></canvas>
       </div>
     </footer>
   </section>
-  <script type="module" src="directo.js?v=6"></script>
+  <script type="module" src="directo.js?v=7"></script>
 </body>
 </html>
