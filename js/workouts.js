@@ -22,7 +22,14 @@ export const LIBRARY = [
     blocks: [...WARM, ...rep(5, S(3, 118, 'VO2'), S(3, 50, 'Recupera')), ...COOL()] },
   { id: 'micro-30-30', name: 'Micro 30/30 · 2 × 8', desc: 'Dos series de 8 × (30 s al 130 % / 30 s al 50 %).',
     blocks: [...WARM, ...rep(8, S(0.5, 130, 'Fuerte'), S(0.5, 50, 'Suave')), S(6, 55, 'Recupera'), ...rep(8, S(0.5, 130, 'Fuerte'), S(0.5, 50, 'Suave')), ...COOL()] },
-  { id: 'rampa', name: 'Test de rampa (FTP)', desc: 'Sube 20 W cada minuto hasta que no puedas más; pulsa «Terminar» al rendirte. FTP ≈ 75 % del mejor minuto.',
+  { id: 'test-20', name: 'Test FTP de 20 min', test: 'ftp20', desc: 'Calentamiento con un bloque fuerte para vaciar la chispa y luego 20 min al máximo que puedas sostener, sin ERG: tú marcas el ritmo con los cambios. FTP ≈ 95 % de la media de esos 20 min. Elige una ruta llana.',
+    blocks: [R(10, 45, 70, 'Calentamiento'), ...rep(3, S(1, 110, 'Activación'), S(1, 55, 'Recupera')), S(3, 60, 'Recupera'), S(5, 110, 'Bloque fuerte'), S(10, 55, 'Recupera'),
+      { dur: 1200, from: 0, to: 0, free: true, testPart: true, label: 'TEST · 20 min al máximo sostenido' }, ...COOL(10)] },
+  { id: 'test-8', name: 'Test FTP 2 × 8 min', test: 'ftp8', desc: 'Dos esfuerzos de 8 min al máximo, sin ERG, con 10 min suaves entre ellos. Más llevadero que el de 20 min. FTP ≈ 90 % de la media de los dos. Elige una ruta llana.',
+    blocks: [R(10, 45, 70, 'Calentamiento'), ...rep(3, S(1, 110, 'Activación'), S(1, 55, 'Recupera')), S(5, 55, 'Recupera'),
+      { dur: 480, from: 0, to: 0, free: true, testPart: true, label: 'TEST 1/2 · 8 min al máximo' }, S(10, 55, 'Recupera'),
+      { dur: 480, from: 0, to: 0, free: true, testPart: true, label: 'TEST 2/2 · 8 min al máximo' }, ...COOL(10)] },
+  { id: 'rampa', test: 'ramp', name: 'Test de rampa (FTP)', desc: 'Sube 20 W cada minuto hasta que no puedas más; pulsa «Terminar» al rendirte. FTP ≈ 75 % del mejor minuto.',
     ramp: true, blocks: [S(5, 50, 'Calentamiento'), ...Array.from({ length: 30 }, (_, i) => ({ dur: 60, from: 0, to: 0, watts: 100 + i * 20, label: `Rampa ${100 + i * 20} W` }))] },
 ];
 
@@ -200,10 +207,29 @@ export async function libraryCategory(id, ver) {
   const cat = idx.categories.find((c) => c.id === id);
   const raw = await (await fetch(`${LIB_BASE}${id}.json?v=${ver}`)).json();
   libCache[id] = raw.map((w) => ({
-    id: 'd-' + w.i, name: `${cat.name} · ${w.n}`, desc: cat.desc, lib: true, tss: w.s,
+    id: 'd-' + w.i, name: `${cat.name} · ${w.n}`, short: w.n, cat: id, desc: cat.desc, lib: true, tss: w.s,
     blocks: w.b.map((b, i) => ({ dur: b[0], from: b[1] / 100, to: b[2] / 100, label: blockLabel(b, i, w.b.length) })),
   }));
   return libCache[id];
+}
+
+// Toda la biblioteca libre de una vez (para las vistas por objetivo y el buscador)
+export async function libraryAll(ver) {
+  const idx = await libraryIndex(ver);
+  return (await Promise.all(idx.categories.map((c) => libraryCategory(c.id, ver)))).flat();
+}
+
+// Intensidad media (IF) y dureza de 1 a 5, para ordenar y para la vista «Para empezar»
+export function workoutIF(w) {
+  const t = totalTime(w);
+  const tss = w.tss ?? estimateTss(w);
+  return t && tss ? Math.sqrt((tss * 36) / t) : 0;
+}
+export function difficulty(w) {
+  if (w.test) return 5;
+  const IF = workoutIF(w), tph = (w.tss ?? estimateTss(w)) / Math.max(0.25, totalTime(w) / 3600);
+  const score = IF * 6 + tph / 25;
+  return score < 5.2 ? 1 : score < 6.3 ? 2 : score < 7.4 ? 3 : score < 8.6 ? 4 : 5;
 }
 
 // ---- Cumplimiento por bloque (estrellas, como en otras apps) ----
@@ -221,6 +247,21 @@ WorkoutPlayer.prototype.record = function (power, dt) {
   const c = (this.comp[i] ||= { inT: 0, tot: 0 });
   c.tot += dt;
   if (Math.abs(power - tgt) <= tgt * 0.1) c.inT += dt;
+};
+// Bloques libres de un test: se guarda la potencia media de cada uno
+WorkoutPlayer.prototype.recordFree = function (power, dt) {
+  const b = this.block;
+  if (!b?.testPart || this.done) return;
+  this.testP ||= {};
+  const c = (this.testP[this.index] ||= { sum: 0, t: 0 });
+  c.sum += power * dt; c.t += dt;
+};
+// Resultado del test: FTP estimado, o null si no se ha hecho la parte del test entera
+WorkoutPlayer.prototype.testResult = function () {
+  const parts = this.w.blocks.map((b, i) => (b.testPart ? { b, c: this.testP?.[i] } : null)).filter(Boolean);
+  if (!parts.length || parts.some((p) => !p.c || p.c.t < p.b.dur * 0.9)) return null;
+  const avg = parts.reduce((s, p) => s + p.c.sum, 0) / parts.reduce((s, p) => s + p.c.t, 0);
+  return { avg: Math.round(avg), ftp: Math.round(avg * (this.w.test === 'ftp8' ? 0.9 : 0.95)) };
 };
 WorkoutPlayer.prototype.summary = function () {
   let stars = 0, max = 0, perfect = 0, n = 0;

@@ -51,6 +51,9 @@ def parse(path):
 def mmss(s):
     s = int(round(s))
     if s < 60: return f'{s} s'
+    if s >= 5400:
+        m = round(s / 300) * 5
+        return f'{m // 60} h' + (f' {m % 60} min' if m % 60 else '')
     if s % 60 == 0: return f'{s // 60} min'
     return f'{s // 60} min {s % 60:02d} s' if s < 600 else f'{round(s / 60)} min'
 
@@ -100,8 +103,22 @@ def describe(cat, main, blocks, total):
         seq = '-'.join(str(int(b[0])) if secs else f'{b[0] / 60:g}' for b in hard[:9])
         return f'escalera {seq} {"s" if secs else "min"} al {round(statistics.median([b[1] for b in hard]) * 100)} %'
     if not main:
+        # Rodajes (Z1/Z2): se nombran por lo que tienen dentro, no por la media, para que se distingan entre sí
         mean = sum(b[0] * (b[1] + b[2]) / 2 for b in blocks) / total
-        return f'{mmss(total)} al {round(mean * 100)} % de media'
+        flat = [[b[0], (b[1] + b[2]) / 2] for b in blocks if abs(b[1] - b[2]) <= .15]
+        extra = [b for b in flat if b[1] >= .76]
+        z2 = [b for b in flat if .56 <= b[1] < .76]
+        base = round(sum(b[0] * b[1] for b in z2) / sum(b[0] for b in z2) * 100) if z2 else round(mean * 100)
+        if not extra:
+            ups = sum(1 for a, b in zip(flat, flat[1:]) if b[1] - a[1] >= .05 and b[1] > .6)
+            kind = 'continuo' if ups <= 1 else f'con {ups} cambios de ritmo'
+            return f'{mmss(total)} {kind} al {base} %'
+        n = len(extra)
+        d = statistics.median([b[0] for b in extra])
+        p = round(statistics.median([b[1] for b in extra]) * 100)
+        what = 'aceleraciones' if d <= 60 else 'bloques'
+        inner = f'{n} {what} de {mmss(d)} al {p} %' if n > 1 else f'un bloque de {mmss(d)} al {p} %'
+        return f'{mmss(total)} al {base} % con {inner}'
     n = len(main)
     d = statistics.median([b[0] for b in main])
     p = round(statistics.median([b[1] for b in main]) * 100)

@@ -653,7 +653,7 @@ html.touch .box > .label, html.touch #grade-tile, html.touch .vw-info, html.touc
 #setup .wk-acts { display: flex; gap: 6px; align-items: center; }
 #setup .wk-acts .star { min-height: 36px; padding: 0 10px; font-size: 20px; line-height: 1; background: transparent; border-color: transparent; color: var(--g-mut); }
 #setup .wk-acts .star.on { color: #e0a020; }
-#setup #wk-detail { position: static; }
+
 #setup .wr-go { align-self: flex-end; min-width: 140px; min-height: 46px; }
 
 /* Clima */
@@ -815,3 +815,33 @@ a.hero.live-hero { text-decoration: none; color: inherit; margin-top: 10px; }
 #setup .gps-box { display: grid; gap: 8px; padding: 12px 14px; border: 1px dashed var(--g-line); border-radius: 12px; margin-top: 8px; }
 #setup .gps-box #gps-url { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
 #setup .gps-box code { font-size: 12px; word-break: break-all; background: #eef0e4; padding: 1px 4px; border-radius: 4px; }
+
+/* ---- Entrenamientos: mosaico de categorías y tarjetas con perfil ---- */
+#setup .wk-search input { width: 100%; font-size: 17px; padding: 12px 16px; border-radius: 999px; border: 1.5px solid var(--g-line); background: #fff; }
+#setup .wk-h { margin: 18px 0 8px; font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: var(--g-mut); }
+#setup .wk-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+#setup .wk-tile { position: relative; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto 1fr; gap: 4px 8px; min-height: 118px; padding: 12px 14px; text-align: left; border: 0; border-radius: 16px; color: #fff; background: linear-gradient(160deg, color-mix(in srgb, var(--c) 88%, #fff) 0%, var(--c) 55%, color-mix(in srgb, var(--c) 80%, #000) 100%); box-shadow: 0 2px 8px rgba(30,36,10,.12); cursor: pointer; transition: transform .12s; }
+#setup .wk-tile:hover { transform: translateY(-2px); }
+#setup .wk-tile.lt { color: #23280e; }
+#setup .wk-tn { grid-column: 1 / -1; font: 800 21px/1.05 'Barlow Condensed', sans-serif; text-transform: uppercase; min-width: 0; hyphens: auto; -webkit-hyphens: auto; }
+#setup .wk-tc { grid-column: 2; grid-row: 2; align-self: end; font: 800 26px/1 'Barlow Condensed', sans-serif; opacity: .55; font-variant-numeric: tabular-nums; }
+#setup .wk-td { grid-column: 1; grid-row: 2; align-self: end; font-size: 12.5px; line-height: 1.3; opacity: .92; }
+#setup .wk-vhead { display: flex; gap: 12px; align-items: flex-start; margin: 12px 0 4px; }
+#setup .wk-vhead h3 { margin: 4px 0 0; font-size: 24px; }
+#setup .wk-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+#setup .wk-card { display: flex; flex-direction: column; gap: 6px; background: #fff; border: 1.5px solid var(--g-line); border-radius: 14px; padding: 10px 12px 8px; cursor: pointer; }
+#setup .wk-card.on { border-color: var(--g-deep); box-shadow: 0 0 0 2px var(--g-deep); }
+#setup .wk-ttl b { display: block; font-size: 16px; line-height: 1.2; }
+#setup .wk-tag { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--c); margin-bottom: 2px; }
+#setup .wk-tag::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); margin-right: 5px; }
+#setup .wk-prof { height: 54px; background: #f4f5ee; border-radius: 8px; overflow: hidden; }
+#setup .wk-prof svg { width: 100%; height: 100%; display: block; }
+#setup .wk-foot { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--g-mut); font-variant-numeric: tabular-nums; }
+#setup .wk-lvl { letter-spacing: 1px; color: var(--g-deep); font-size: 11px; }
+#setup .wk-done { margin-left: auto; }
+#setup .wk-done.on { color: #2f8f4e; font-weight: 700; }
+#setup .wk-foot .star { min-height: 32px; padding: 0 6px; font-size: 20px; line-height: 1; background: transparent; border: 0; color: var(--g-mut); }
+#setup .wk-foot .star.on { color: #e0a020; }
+#setup .wk-foot .del { min-height: 30px; padding: 0 8px; background: transparent; border: 1.5px solid #e2a48c; color: #b6461f; font-size: 13px; }
+#setup #wk-detail { z-index: 5; }
+#setup .wk-close { position: absolute; top: 10px; right: 10px; min-height: 36px; width: 36px; padding: 0; border-radius: 50%; background: #f0f1e8; border: 0; font-size: 16px; }

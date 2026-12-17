@@ -1,27 +1,27 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=128';
-import { BikePhysics } from './physics.js?v=128';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=128';
-import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=128';
-import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=128';
-import { readActivityFiles } from './activity.js?v=128';
-import { Scene3D } from './scene.js?v=128';
-import { Hud, toast } from './hud.js?v=128';
-import { download } from './tcx.js?v=128';
-import { buildFit } from './fit.js?v=128';
-import { Bridge } from './connect.js?v=128';
-import { PlaceNamer } from './places.js?v=128';
-import { ViewerSim } from './viewsim.js?v=128';
-import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, blockStars } from './workouts.js?v=128';
-import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=128';
-import { TrainerDiag } from './diag.js?v=128';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=129';
+import { BikePhysics } from './physics.js?v=129';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=129';
+import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=129';
+import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=129';
+import { readActivityFiles } from './activity.js?v=129';
+import { Scene3D } from './scene.js?v=129';
+import { Hud, toast } from './hud.js?v=129';
+import { download } from './tcx.js?v=129';
+import { buildFit } from './fit.js?v=129';
+import { Bridge } from './connect.js?v=129';
+import { PlaceNamer } from './places.js?v=129';
+import { ViewerSim } from './viewsim.js?v=129';
+import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=129';
+import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=129';
+import { TrainerDiag } from './diag.js?v=129';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=128';
-import { Weather, PRESETS } from './weather.js?v=128';
-import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState, equipped } from './shop.js?v=128';
-import { showHome3D } from './home3d.js?v=128';
-import { LiveCast, liveIdentity, liveLink } from './live.js?v=128';
-import { OutdoorRide } from './outdoor.js?v=128';
+import { MiniEarth } from './minimap3d.js?v=129';
+import { Weather, PRESETS } from './weather.js?v=129';
+import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState, equipped } from './shop.js?v=129';
+import { showHome3D } from './home3d.js?v=129';
+import { LiveCast, liveIdentity, liveLink } from './live.js?v=129';
+import { OutdoorRide } from './outdoor.js?v=129';
 const mini = new MiniEarth('minimap3d');
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
 async function setupMini(toon) {
@@ -41,7 +41,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.48';
+const APP_VERSION = 'v0.9.49';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -391,7 +391,7 @@ for (const list of ['tab-app', 'mine-list']) {
     const card = e.target.closest('.rcard');
     if (card) pickRoute(card.dataset.key);
   });
-  $(list).addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.closest('.rcard')?.click(); });
+  $(list).addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.closest('.wk-card')?.click(); });
 }
 
 
@@ -671,68 +671,155 @@ const myWorkouts = () => JSON.parse(localStorage.getItem(WK_KEY) || '[]');
 const FAV_KEY = 'rodillo3d.wkfav';
 const favWorkouts = () => JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
 const zoneColor = (w) => powerZone(w, settings.ftp).color;
-const LIB_VER = '1';
-let wkPick = null, wkCat = 'tenax', wkShown = 30, wkItems = [];
+const LIB_VER = '2';
+let wkPick = null, wkCat = null, wkShown = 30, wkItems = [], wkQuery = '';
+const DONE_KEY = 'rodillo3d.wkdone';
+const doneWorkouts = () => JSON.parse(localStorage.getItem(DONE_KEY) || '{}');
+function markWorkoutDone(w) {
+  const d = doneWorkouts();
+  d[w.id] = { n: (d[w.id]?.n || 0) + 1, last: Date.now(), w: w.lib ? undefined : w };
+  localStorage.setItem(DONE_KEY, JSON.stringify(d));
+}
+// Colores de las categorías: los de su zona de potencia, para leerlas de un vistazo
+const WK_COLORS = { recuperacion: '#8d97a3', resistencia: '#3d8bfd', tempo: '#2fbf71', sweetspot: '#93b51c', umbral: '#e2b100', overunder: '#e0862a', vo2: '#f2652a', anaerobico: '#d9362b', sprint: '#9b4dff', piramide: '#23a39a' };
+const WK_LIGHT = new Set(['umbral', 'sweetspot']);
+const mins = (w) => totalTime(w) / 60;
+// Vistas por objetivo: mezclan todas las categorías
+const WK_GOALS = [
+  { id: 'start', name: 'Para empezar', desc: 'Suaves (dureza 1 o 2) y de 60 min como mucho. Para coger el hábito o volver tras un parón.', color: '#5d6b22', all: true, f: (w) => !w.test && difficulty(w) <= 2 && mins(w) <= 60 },
+  { id: 'short', name: 'Poco tiempo', desc: 'Hasta 35 minutos, de todos los tipos.', color: '#46551a', all: true, f: (w) => !w.test && mins(w) <= 35 },
+  { id: 'tests', name: 'Tests de FTP', desc: 'Para saber tu FTP y que los vatios del ERG sean los tuyos. Repítelo cada 4 a 6 semanas.', color: '#c4561c', src: () => LIBRARY.filter((w) => w.test) },
+  { id: 'long', name: 'Fondo largo', desc: 'Más de 2 horas para la base aeróbica.', color: '#34401a', all: true, f: (w) => !w.test && mins(w) > 120 },
+  { id: 'tenax', name: 'Sesiones TENAX', desc: 'Las clásicas de la casa, una de cada tipo.', color: '#6f7d2e', src: () => LIBRARY.filter((w) => !w.test) },
+  { id: 'fav', name: '★ Favoritos', desc: 'Los que has marcado con la estrella.', color: '#b8860b', src: () => favWorkouts() },
+  { id: 'done', name: '✓ Ya hechos', desc: 'Los que has terminado alguna vez, con cuántas veces.', color: '#4b6b5a', all: true, f: (w) => doneWorkouts()[w.id] },
+  { id: 'mine', name: 'Importados', desc: 'Los que has importado desde archivos.', color: '#55606b', src: () => myWorkouts() },
+  { id: 'all', name: 'Todos', desc: 'La biblioteca completa.', color: '#2b3312', all: true, f: () => true },
+];
+let wkAll = null, wkIdx = null;
+async function allWorkouts() {
+  if (!wkAll) wkAll = [...LIBRARY, ...(await libraryAll(LIB_VER))];
+  return [...wkAll, ...myWorkouts()];
+}
+const norm = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/(\d)\s*[x×]\s*(\d)/g, '$1×$2');
+const catName = (w) => wkIdx?.categories.find((c) => c.id === w.cat)?.name || (w.test ? 'Test' : w.custom ? 'Importado' : 'TENAX');
+const dots = (n) => '●'.repeat(n) + '○'.repeat(5 - n);
+const LVL = ['', 'Muy suave', 'Suave', 'Media', 'Dura', 'Muy dura'];
+
+// Perfil en miniatura con los colores de zona (SVG: ligero aunque haya muchas tarjetas)
+function profileSvg(w) {
+  const T = totalTime(w) || 1, ftp = settings.ftp;
+  let x = 0, out = '';
+  for (const b of w.blocks) {
+    const f0 = b.free ? 0.55 : b.watts ? b.watts / ftp : b.from, f1 = b.free ? 0.55 : b.watts ? b.watts / ftp : b.to;
+    const h0 = Math.min(1.6, f0) / 1.6 * 56, h1 = Math.min(1.6, f1) / 1.6 * 56, w2 = (b.dur / T) * 300;
+    const col = b.free ? '#b9bcae' : powerZone(((f0 + f1) / 2) * 100, 100).color;
+    out += `<path d="M${x.toFixed(1)} 60V${(60 - h0).toFixed(1)}L${(x + w2).toFixed(1)} ${(60 - h1).toFixed(1)}V60z" fill="${col}"/>`;
+    x += w2;
+  }
+  return `<svg viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">${out}</svg>`;
+}
 function wkMeta(w) {
   const tss = w.ramp ? null : w.tss ?? estimateTss(w);
   return `${fmtTime(totalTime(w))}${tss ? ` · TSS ≈ ${tss}` : ''}${w.custom ? ' · importado' : ''}`;
 }
-// Pestañas: los de TENAX, favoritos, importados y las categorías de la biblioteca libre
-async function renderWorkoutCats() {
-  let idx = null;
-  try { idx = await libraryIndex(LIB_VER); } catch (e) { console.warn(e); }
-  const chips = [['tenax', 'TENAX', LIBRARY.length], ['fav', '★ Favoritos', favWorkouts().length]];
-  if (myWorkouts().length) chips.push(['mine', 'Importados', myWorkouts().length]);
-  for (const c of idx?.categories || []) chips.push([c.id, c.name, c.count]);
-  $('wk-cats').innerHTML = chips.map(([id, name, n]) => `<button data-cat="${id}" aria-pressed="${id === wkCat}">${esc(name)} <small>${n}</small></button>`).join('');
-  const cur = idx?.categories.find((c) => c.id === wkCat);
-  $('wk-cat-desc').textContent = cur ? cur.desc : wkCat === 'tenax' ? 'Sesiones básicas de TENAX, incluido el test de rampa.' : wkCat === 'fav' ? 'Los que has marcado con la estrella.' : wkCat === 'mine' ? 'Los que has importado desde archivos.' : '';
+function wkCard(w, favs, done, mixed) {
+  const d = difficulty(w), n = done[w.id]?.n || 0, tss = w.ramp ? null : w.tss ?? estimateTss(w);
+  const tag = mixed && w.cat ? `<span class="wk-tag" style="--c:${WK_COLORS[w.cat]}">${esc(catName(w))}</span>` : '';
+  return `<div class="wk-card${wkPick?.id === w.id ? ' on' : ''}" role="button" tabindex="0" data-wk="${esc(w.id)}">` +
+    `<div class="wk-ttl">${tag}<b>${esc(w.short || w.name)}</b></div>` +
+    `<div class="wk-prof">${profileSvg(w)}</div>` +
+    `<div class="wk-foot"><span>⏱ ${fmtTime(totalTime(w))}</span>${tss ? `<span>${tss} TSS</span>` : ''}<span class="wk-lvl" title="Dureza: ${LVL[d]}">${dots(d)}</span>` +
+    `<span class="wk-done${n ? ' on' : ''}" title="Veces terminado">✓ ${n}</span>` +
+    `<button class="star${favs.has(w.id) ? ' on' : ''}" data-wkfav="${esc(w.id)}" title="Favorito">${favs.has(w.id) ? '★' : '☆'}</button>` +
+    (w.custom ? `<button class="del" data-wkdel="${esc(w.id)}" title="Borrar">✕</button>` : '') + '</div></div>';
+}
+function tile(id, name, n, desc, color, light) {
+  return `<button class="wk-tile${light ? ' lt' : ''}" data-cat="${id}" style="--c:${color}"><span class="wk-tn">${esc(name)}</span><span class="wk-tc">${n ?? '…'}</span><span class="wk-td">${esc(desc)}</span></button>`;
+}
+async function renderWorkoutHome() {
+  try { wkIdx ||= await libraryIndex(LIB_VER); } catch (e) { console.warn(e); }
+  const counts = {};
+  const fill = () => {
+    $('wk-goals').innerHTML = WK_GOALS.filter((g) => g.id !== 'mine' || myWorkouts().length)
+      .map((g) => tile(g.id, g.name, counts[g.id], g.desc, g.color)).join('');
+  };
+  for (const g of WK_GOALS) if (g.src) counts[g.id] = g.src().length;
+  fill();
+  $('wk-types').innerHTML = (wkIdx?.categories || []).map((c) => tile(c.id, c.name, c.count, c.desc, WK_COLORS[c.id], WK_LIGHT.has(c.id))).join('') ||
+    '<p class="mut">No se pudo cargar la biblioteca. ¿Hay conexión?</p>';
+  try {
+    const all = await allWorkouts();
+    for (const g of WK_GOALS) if (g.all) counts[g.id] = all.filter(g.f).length;
+    if (!wkCat && !wkQuery) fill();
+  } catch (e) { console.warn(e); }
 }
 async function renderWorkouts() {
   $('wk-ftp').textContent = settings.ftp;
-  await renderWorkoutCats();
-  let items;
-  if (wkCat === 'tenax') items = LIBRARY;
-  else if (wkCat === 'fav') items = favWorkouts();
-  else if (wkCat === 'mine') items = myWorkouts();
-  else {
-    $('wk-list').innerHTML = '<p class="mut">Cargando…</p>';
-    try { items = await libraryCategory(wkCat, LIB_VER); } catch (e) { $('wk-list').innerHTML = '<p class="mut">No se pudo cargar la categoría. ¿Hay conexión?</p>'; return; }
-  }
+  const inView = !!(wkCat || wkQuery);
+  $('wk-home').hidden = inView; $('wk-view').hidden = !inView;
+  if (!inView) { $('wk-detail').hidden = true; return renderWorkoutHome(); }
+  try { wkIdx ||= await libraryIndex(LIB_VER); } catch (e) { console.warn(e); }
+  const goal = WK_GOALS.find((g) => g.id === wkCat), cat = wkIdx?.categories.find((c) => c.id === wkCat);
+  let items, mixed = true;
+  $('wk-list').innerHTML = '<p class="mut">Cargando…</p>';
+  try {
+    if (wkQuery) {
+      const toks = norm(wkQuery).split(/\s+/).filter(Boolean);
+      items = (await allWorkouts()).filter((w) => { const t = norm(`${w.name} ${catName(w)} ${Math.round(mins(w))} min`); return toks.every((k) => t.includes(k)); });
+      $('wk-vtitle').textContent = `Resultados de «${wkQuery}»`;
+      $('wk-cat-desc').textContent = 'En todos los entrenamientos: nombre, tipo y duración.';
+    } else if (goal) {
+      items = goal.src ? goal.src() : (await allWorkouts()).filter(goal.f);
+      $('wk-vtitle').textContent = goal.name; $('wk-cat-desc').textContent = goal.desc;
+    } else {
+      items = await libraryCategory(wkCat, LIB_VER); mixed = false;
+      $('wk-vtitle').textContent = cat?.name || ''; $('wk-cat-desc').textContent = cat?.desc || '';
+    }
+  } catch (e) { $('wk-list').innerHTML = '<p class="mut">No se pudo cargar. ¿Hay conexión?</p>'; return; }
   const [lo, hi] = ($('wk-dur').value || '0-99999').split('-').map(Number);
-  items = items.filter((w) => { const m = totalTime(w) / 60; return m >= lo && m <= hi; });
-  if (wkCat !== 'tenax' && wkCat !== 'fav') {
-    const key = $('wk-sort').value === 's' ? (w) => w.tss ?? estimateTss(w) : (w) => totalTime(w);
-    items = [...items].sort((p, q) => key(p) - key(q));
+  const [l0, l1] = ($('wk-lvl').value || '1-5').split('-').map(Number);
+  items = items.filter((w) => { const m = mins(w), d = difficulty(w); return m >= lo && m <= hi && d >= l0 && d <= l1; });
+  const done = doneWorkouts(), sort = $('wk-sort').value;
+  if (!(goal?.src && wkCat !== 'mine') || sort !== 't') {
+    const key = { t: (w) => totalTime(w), s: (w) => w.tss ?? estimateTss(w), d: (w) => difficulty(w) * 1e5 + totalTime(w), h: (w) => -(done[w.id]?.n || 0), n: null }[sort];
+    items = [...items].sort(key ? (p, q) => key(p) - key(q) : (p, q) => (p.short || p.name).localeCompare(q.short || q.name, 'es', { numeric: true }));
   }
   wkItems = items;
   const favs = new Set(favWorkouts().map((w) => w.id));
-  $('wk-list').innerHTML = items.length ? items.slice(0, wkShown).map((w) =>
-    `<div class="rcard${wkPick?.id === w.id ? ' on' : ''}" role="button" tabindex="0" data-wk="${esc(w.id)}"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 20V10m6 10V4m6 16v-8m6 8V7" /></svg></span>` +
-    `<span><b>${esc(w.name)}</b><small>${esc(wkMeta(w))}</small></span>` +
-    `<span class="wk-acts"><button class="star${favs.has(w.id) ? ' on' : ''}" data-wkfav="${esc(w.id)}" title="Favorito">${favs.has(w.id) ? '★' : '☆'}</button>` +
-    (w.custom ? `<button class="del" data-wkdel="${esc(w.id)}">Borrar</button>` : '') + '</span></div>').join('')
-    : `<p class="mut">${wkCat === 'fav' ? 'Aún no tienes favoritos: toca ☆ en cualquier entrenamiento.' : 'Ninguno con esa duración.'}</p>`;
+  $('wk-count').textContent = `${items.length} entrenamiento${items.length === 1 ? '' : 's'}`;
+  $('wk-list').innerHTML = items.length ? items.slice(0, wkShown).map((w) => wkCard(w, favs, done, mixed)).join('')
+    : `<p class="mut">${wkCat === 'fav' ? 'Aún no tienes favoritos: toca ☆ en cualquier entrenamiento.' : wkCat === 'done' ? 'Aún no has terminado ninguno.' : 'Ninguno con esos filtros.'}</p>`;
   $('wk-more').hidden = items.length <= wkShown;
-  $('wk-more').textContent = `Ver más (${items.length - wkShown} restantes)`;
+  $('wk-more').textContent = `Ver más (quedan ${items.length - wkShown})`;
 }
-$('wk-cats').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-cat]');
-  if (!b) return;
-  wkCat = b.dataset.cat; wkShown = 30;
+function openWkCat(id) {
+  wkCat = id; wkQuery = ''; $('wk-q').value = ''; wkShown = 30;
+  $('wk-dur').value = ''; $('wk-lvl').value = ''; $('wk-sort').value = 't';
   renderWorkouts();
+  $('wk-view').scrollIntoView({ block: 'start' });
+}
+for (const id of ['wk-goals', 'wk-types']) $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (b) openWkCat(b.dataset.cat); });
+$('wk-back').onclick = () => { wkCat = null; wkQuery = ''; $('wk-q').value = ''; renderWorkouts(); };
+let wkQT = 0;
+$('wk-q').addEventListener('input', () => {
+  clearTimeout(wkQT);
+  wkQT = setTimeout(() => { wkQuery = $('wk-q').value.trim(); if (wkQuery.length === 1) return; wkShown = 30; if (!wkQuery) wkCat = null; renderWorkouts(); }, 250);
 });
 $('wk-dur').onchange = () => { wkShown = 30; renderWorkouts(); };
+$('wk-lvl').onchange = () => { wkShown = 30; renderWorkouts(); };
 $('wk-sort').onchange = () => { wkShown = 30; renderWorkouts(); };
 $('wk-more').onclick = () => { wkShown += 30; renderWorkouts(); };
+$('wk-close').onclick = () => { $('wk-detail').hidden = true; wkPick = null; for (const c of document.querySelectorAll('#wk-list .wk-card')) c.classList.remove('on'); };
 function showWorkout(w) {
   wkPick = w;
-  for (const c of document.querySelectorAll('#wk-list .rcard')) c.classList.toggle('on', c.dataset.wk === w.id);
+  for (const c of document.querySelectorAll('#wk-list .wk-card')) c.classList.toggle('on', c.dataset.wk === w.id);
   $('wk-detail').hidden = false;
   $('wk-name').textContent = w.name;
-  $('wk-meta').textContent = wkMeta(w) + ` · con tu FTP de ${settings.ftp} W`;
+  const d = difficulty(w), n = doneWorkouts()[w.id]?.n || 0;
+  $('wk-meta').textContent = wkMeta(w) + ` · dureza ${LVL[d].toLowerCase()} · con tu FTP de ${settings.ftp} W` + (n ? ` · hecho ${n} ${n === 1 ? 'vez' : 'veces'}` : '');
   $('wk-desc').textContent = w.desc || '';
-  requestAnimationFrame(() => { drawWorkout($('wk-chart'), w, settings.ftp, zoneColor); $('wk-detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+  requestAnimationFrame(() => drawWorkout($('wk-chart'), w, settings.ftp, zoneColor));
 }
 $('wk-list').addEventListener('click', (e) => {
   const fav = e.target.closest('[data-wkfav]');
@@ -904,7 +991,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=128');
+      const { SceneCartoon } = await import('./cartoon.js?v=129');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
@@ -1029,7 +1116,7 @@ function frame(now) {
         power, cadence, hr, v, dEle: after.ele - prevEle,
         sample: { lat: after.lat, lon: after.lon, ele: after.ele, distance: stats.distance + v * dt, speed: v, hr, cadence },
       });
-      if (player) { if (ergOn && !player.free) player.record(power, dt); player.tick(dt); } // el entrenamiento avanza mientras pedaleas
+      if (player) { if (player.free) player.recordFree(power, dt); else if (ergOn) player.record(power, dt); player.tick(dt); } // el entrenamiento avanza mientras pedaleas
     }
     if (player?.done && !workoutDoneShown) { workoutDoneShown = true; toast('¡Entrenamiento completado! Sigues con la pendiente de la ruta', 6000); }
     // Con entrenamiento en marcha, la ruta vuelve a empezar si se acaba antes
@@ -1300,6 +1387,9 @@ function finish(completed) {
   if (player) {
     const sm = player.summary();
     rows.unshift(['Entrenamiento', `${player.w.name} · ${player.done ? 'completado' : `${Math.round((player.t / player.total) * 100)} % hecho`}`]);
+    const tr = player.testResult?.();
+    if (tr) rows.splice(1, 0, ['Resultado del test', `FTP ≈ ${tr.ftp} W (media de ${tr.avg} W en el test). Tienes puesto ${ftp} W: cámbialo en Ajustes si quieres usarlo.`]);
+    if (mode === 'ride' && (player.done || player.t >= player.total * 0.9) && !player.counted) { player.counted = true; markWorkoutDone(player.w); }
     if (sm.n) rows.splice(1, 0, ['Cumplimiento', `${'★'.repeat(Math.round((sm.stars / sm.max) * 5))}${'☆'.repeat(5 - Math.round((sm.stars / sm.max) * 5))} · ${sm.perfect} de ${sm.n} bloques clavados (±10 %)`]);
   }
   if (mode === 'ride' && stats.elapsed >= 60) {

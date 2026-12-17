@@ -325,3 +325,10 @@ html.m #setup .ion-why, html.m #setup .ion-steps { font-size: 14.5px; }
 html.m #setup .ion-card .rbtns { display: grid; grid-template-columns: 1fr; gap: 8px; }
 html.m #setup .ion-card a.ion-go, html.m #setup .ion-card a.ion-link { justify-content: center; }
 html.m #setup .ion-nudge { font-size: 10.5px; }
+html.m #setup .wk-tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
+html.m #setup .wk-tile { min-height: 104px; padding: 10px 12px; }
+html.m #setup .wk-tn { font-size: 19px; }
+html.m #setup .wk-tc { font-size: 24px; }
+html.m #setup .wk-td { font-size: 11.5px; }
+html.m #setup .wk-cards { grid-template-columns: 1fr; }
+html.m #setup .wk-filters:has(#wk-lvl) { grid-template-columns: 1fr 1fr 1fr; }
