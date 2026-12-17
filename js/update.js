@@ -96,6 +96,12 @@
           ? `Tienes la <b>${cur}</b> y ya está publicada la <b>${last}</b>. Pulsa el botón para pasarte a ella.`
           : `Tienes la <b>${cur || last}</b>, que es la última publicada. Si algo se ve raro, puedes forzar la actualización igualmente.`;
         btn.classList.toggle('primary', !!newer);
+        // Cartel naranja en Inicio mientras haya una versión nueva sin instalar.
+        const home = $('upd-home');
+        if (home) {
+          home.hidden = !newer;
+          if (newer) $('upd-home-tx').textContent = `Tienes la ${cur} y ya está la ${last}. Toca para ir a Configuración y actualizar.`;
+        }
       } catch (e) {
         badge.textContent = 'Sin conexión';
         badge.className = 'upd-badge off';
@@ -110,6 +116,11 @@
     if (!box) return;
     info = $('upd-info'); badge = $('upd-badge'); btn = $('upd-btn'); status = $('upd-status');
     btn.addEventListener('click', () => update(btn, status));
+    const home = $('upd-home');
+    if (home) home.addEventListener('click', () => setTimeout(() => box.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80));
+    // Volver a mirar cada 30 min y al volver a la app (instalada, se queda abierta días).
+    setInterval(check, 30 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
     // Comprobar al abrir la app (cuando app.js ya ha puesto la versión) y cada vez que se abre Configuración.
     setTimeout(check, 2500);
     const pg = $('pg-config');
