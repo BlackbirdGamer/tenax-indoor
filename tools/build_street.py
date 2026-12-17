@@ -81,11 +81,20 @@ def garment(name, keep, offset, mats, assign, extra=None, min_off=lambda p: 0.01
     inner = [v for v in bm.verts if not v.is_boundary]
     for _ in range(SMOOTH.get(name, 6)):
         bmesh.ops.smooth_vert(bm, verts=inner, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    if name != 'street_pants':
+        # parte alta de la espalda: la piel trae un relieve en «^» (entre los omóplatos) que la tela copiaba. Se alisa fuerte.
+        def in_up_back(p): return p.y > 0.05 and abs(p.x) < 0.17 and z_neck - 0.30 < p.z < z_neck - 0.03
+        ub = [v for v in inner if in_up_back(W @ v.co)]
+        for _ in range(40):
+            bmesh.ops.smooth_vert(bm, verts=ub, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     # el suavizado encoge la tela: nada de la piel (ni las letras del maillot) puede asomar por encima
     for it in range(3):
         for v in bm.verts:
             p = W @ v.co
-            for bvh, m in ((BODY_BVH, min_off(p)), (BODY_RAW, 0.012 if (name != 'street_pants' and p.y > 0.2 and p.z > z_hip) else 0.006)) + (((SHOE_BVH, 0.012),) if name == 'street_pants' and p.z < 0.3 else ()):  # suavizado con holgura, y nunca dentro de la piel real
+            # en la espalda la piel tiene un relieve donde iban las letras TENAX: si se empuja contra ella, la tela hace un
+            # pliegue en «^». Allí solo cuenta el cuerpo suavizado (el de debajo no se dibuja de calle: no puede asomar)
+            back_logo = name != 'street_pants' and p.y > 0.05 and z_hip + 0.1 < p.z < z_neck and abs(p.x) < 0.2
+            for bvh, m in ((BODY_BVH, min_off(p)),) + (() if back_logo else ((BODY_RAW, 0.006),)) + (((SHOE_BVH, 0.012),) if name == 'street_pants' and p.z < 0.3 else ()):  # suavizado con holgura, y nunca dentro de la piel real
                 loc, nrm, _, _ = bvh.find_nearest(p)
                 if loc is not None and ((p - loc).dot(nrm) < m): p = loc + nrm * m
             v.co = W.inverted() @ p
@@ -108,10 +117,28 @@ def garment(name, keep, offset, mats, assign, extra=None, min_off=lambda p: 0.01
         for f in bm.faces:
             c = W @ f.calc_center_median()
             if f.material_index in (0, 1) and wrist_d(c) > 0.12: f.material_index = 1 if c.z < zc else 0
+    if name != 'street_pants':
+        # espalda entre los omóplatos: pesos suavizados. Con los de la piel, al echar los hombros atrás la tela se
+        # pliega sobre sí misma y sale un hueco oscuro en forma de «^»
+        zone = [v for v in bm.verts if (W @ v.co).y > 0.10 and z_hip + 0.08 < (W @ v.co).z < z_neck + 0.02 and abs((W @ v.co).x) < 0.2]
+        for _ in range(12):
+            new = {}
+            for v in zone:
+                acc = {}
+                nb = [e.other_vert(v) for e in v.link_edges] + [v, v]
+                for u in nb:
+                    for k, x in u[dl].items(): acc[k] = acc.get(k, 0) + x / len(nb)
+                new[v] = acc
+            for v, acc in new.items():
+                tot = sum(acc.values()) or 1
+                v[dl].clear()
+                for k, x in acc.items():
+                    if x / tot > 0.01: v[dl][k] = x / tot
     bm.to_mesh(o.data); bm.free()
     for p in o.data.polygons: p.use_smooth = True
     return o
 
+def ramp(x, a, b): return max(0.0, min(1.0, (x - a) / (b - a)))
 def dom(w, names):
     return sum(x for k, x in w.items() if any(k.startswith(n) for n in names))
 z_neck = BH['neck_01'].z; z_hip = BH['pelvis'].z
@@ -138,10 +165,11 @@ def top_off(p, w):
     a = 0.010 + 0.005 * t
     if wrist_d(p) < 0.15: a += 0.003                   # la manga «cae» sobre el puño
     return a
-def top_min(p):  # en la cadera, por encima del pantalón; en el pecho, holgada (que no marque nada)
-    if p.z < z_hip + 0.10: return 0.024
-    if p.z < z_neck - 0.06 and abs(p.x) < 0.2: return 0.02 if p.y > 0.16 else 0.014  # espalda: los omóplatos se mueven
-    return 0.011
+def top_min(p):  # holgura mínima, siempre en rampa (un escalón deja un pliegue oscuro al moverse)
+    hip = 1 - ramp(p.z, z_hip + 0.06, z_hip + 0.14)                 # cadera: por encima del pantalón
+    torso = ramp(z_neck - p.z, 0.02, 0.10) * (1 - ramp(abs(p.x), 0.16, 0.24))
+    m = 0.011 + torso * (0.003 + 0.006 * ramp(p.y, 0.10, 0.24))     # espalda: los omóplatos se mueven
+    return m * (1 - hip) + 0.024 * hip
 def top_assign(c, n, w): return 1 if (is_cuff(c, w) or is_hem(c)) else 0
 
 hoodie_m = [mat('street_top', (0.6, 0.6, 0.6)), mat('street_rib', (0.5, 0.5, 0.5)), mat('street_cord', (0.95, 0.95, 0.95))]

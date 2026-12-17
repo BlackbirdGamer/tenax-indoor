@@ -1,6 +1,9 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.107", "fecha": "2026-12-17", "novedades": [
+      "La espalda de la sudadera y la chaqueta de calle queda lisa: ya no sale el pliegue oscuro entre los omóplatos."
+    ] },
     { "version": "v0.9.106", "fecha": "2026-12-18", "novedades": [
       "Las marcas de la tienda estrenan nombre: Vantia, Brisca, Hielum, Kraneo, Lentik, Pedalto, Montak, Loopa, Sokkit, Rayuela, Kuppo y Aerok.",
       "Lo que ya habías comprado sigue siendo tuyo: solo cambia el nombre."
