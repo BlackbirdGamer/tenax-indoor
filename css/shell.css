@@ -91,11 +91,12 @@ html.m.sh #setup .sh-bar .sh-ic { display: none; }
 /* ---------- Inicio en pantallas anchas y horizontales: panel sin desplazarse ---------- */
 @media (min-width: 1100px) and (orientation: landscape) {
   html.sh:not(.m) #setup:not(.sh-sub) main.wrap { max-width: 1280px; }
-  html.sh:not(.m) #pg-home:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr); column-gap: 22px; align-items: start; }
-  html.sh:not(.m) #pg-home > * { grid-column: 1; }
+  /* el ciclista va dentro de la tarjeta de los anillos (a todo lo ancho); debajo, accesos en dos columnas */
+  html.sh:not(.m) #pg-home:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; align-items: start; }
+  html.sh:not(.m) #pg-home > * { grid-column: 1 / -1; }
+  html.sh:not(.m) #pg-home > .hero { grid-column: auto; }
   html.sh:not(.m) #pg-home > .hello { text-align: left; margin: 0 0 10px; }
-  html.sh:not(.m) #pg-home > .home-3d { grid-column: 2; grid-row: 1 / span 12; position: sticky; top: 84px; height: calc(100vh - 110px); max-height: 760px; margin: 0; }
-  html.sh:not(.m) #pg-home .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.sh:not(.m) #pg-home .tiles { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
   html.sh:not(.m) #pg-home .hero { min-height: 104px; }
 }
 
@@ -125,13 +126,13 @@ html.sh #setup.sh-sub main { padding-top: 16px; }
   html.m.sh #setup .sh-bar .sh-dev { display: inline-flex; }
   html.m.sh #setup main { padding-bottom: calc(env(safe-area-inset-bottom) + 20px); }
   html.m.sh #setup .wrap { max-width: none; }
-  html.m.sh #pg-home:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 14px; align-items: start; }
-  html.m.sh #pg-home > * { grid-column: 1; }
+  html.m.sh #pg-home:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; align-items: start; }
+  html.m.sh #pg-home > * { grid-column: 1 / -1; }
+  html.m.sh #pg-home > .hero { grid-column: auto; }
   html.m.sh #pg-home > .hello { text-align: left; }
   html.m.sh #setup #pg-home .hero { min-height: 0; padding: 12px 14px; grid-template-columns: auto minmax(0,1fr) auto; margin-bottom: 10px; }
   html.m.sh #setup #pg-home .hero b { font-size: 23px; }
   html.m.sh #setup #pg-home .hero .ico { width: 44px; height: 44px; }
   html.m.sh #setup #pg-home .hero .soon { grid-column: 3; justify-self: end; }
   html.m.sh #setup #pg-home .tile { min-height: 0; }
-  html.m.sh #pg-home > .home-3d { grid-column: 2; grid-row: 1 / span 12; position: sticky; top: 64px; height: calc(100vh - 80px); height: calc(100dvh - 80px); margin: 0; }
 }

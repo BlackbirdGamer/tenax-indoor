@@ -1,6 +1,9 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.86", "fecha": "2026-12-17", "novedades": [
+      "Inicio renovado: tu ciclista con su bici y tus anillos de la semana, juntos en una sola tarjeta. Nada más entrar ves a tu personaje y tus datos."
+    ] },
     { "version": "v0.9.85", "fecha": "2026-12-17", "novedades": [
       "Bicis de contrarreloj y triatlón en la tienda (Ferrovento y Windkant): cuadro de carbono enorme, acoples, reposabrazos y manillar de cabra.",
       "Con ellas tu ciclista va acoplado: espalda casi plana, antebrazos en los reposabrazos y manos en los acoples. También en la vista de la tienda."

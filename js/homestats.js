@@ -128,8 +128,10 @@ export function ringsHtml({ h, strava, syncing }) {
   const rango = `${d0.getDate()}${d0.getMonth() !== d1.getMonth() ? ' ' + d0.toLocaleDateString('es-ES', { month: 'short' }) : ''} – ${d1.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`;
   return `<div class="rg-top"><div><span class="rg-tag">Esta semana · ${rango}</span><h2>${head}</h2></div>` +
     `<button type="button" class="rg-edit" data-rg="goals" title="Cambiar objetivos">Objetivos</button></div>` +
-    `<div class="rg-main"><div class="rg-ring">${ringsSvg(vals)}</div><div class="rg-legend">${legend}` +
+    // anillos y datos a la izquierda; a la derecha el escenario del ciclista con su bici (app.js mete ahí #home-3d)
+    `<div class="rg-main"><div class="rg-left"><div class="rg-ring">${ringsSvg(vals)}</div><div class="rg-legend">${legend}` +
     `<p class="rg-extra"><span><b>${wk.days.size}</b> ${wk.days.size === 1 ? 'día activo' : 'días activos'}</span><span><b>${wk.n}</b> ${wk.n === 1 ? 'sesión' : 'sesiones'}</span>${wk.tss ? `<span>Carga <b>${fmtN(wk.tss)}</b> TSS</span>` : ''}</p></div></div>` +
+    `<div class="rg-stage"></div></div>` +
     `<div class="rg-week">${days}</div>` + cta +
     `<p class="rg-src">${src} · objetivos ${g.mode === 'manual' ? 'puestos por ti' : 'automáticos (tu media reciente +10 %)'}</p>` +
     goalsForm(g);

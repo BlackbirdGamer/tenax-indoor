@@ -25,8 +25,8 @@ export function stopHome3D() { stage?.stop(); }
 async function makeStage(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=160');
-  const { applyKit } = await import('./kit.js?v=160');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=161');
+  const { applyKit } = await import('./kit.js?v=161');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -48,7 +48,7 @@ async function makeStage(box) {
   pivot.add(shadow);
   const loader = new GLTFLoader();
   const models = {};
-  let cur = null, raf = 0, last = 0, ang = 0, drag = null, vel = 0;
+  let cur = null, raf = 0, last = 0, ang = 0, drag = null, vel = 0, narrow = false;
   async function get(kind) {
     if (!models[kind]) {
       const p = RIDER_PARAMS[kind];
@@ -80,7 +80,11 @@ async function makeStage(box) {
     if (!w || !h) return;
     renderer.setSize(w, h, false); cam.aspect = w / h;
     // encuadre: ciclista entero (1,85 m) y la bici, también en pantallas estrechas
-    const dist = Math.max(4.2, 4.2 * 1.25 / Math.max(0.6, cam.aspect));
+    // en un hueco estrecho (móvil, dentro de la tarjeta de los anillos) la bici se gira hacia la cámara para que
+    // ciclista y bici quepan grandes
+    narrow = cam.aspect < 0.8;
+    const W = narrow ? 1.25 : 2.3, tanH = Math.tan((cam.fov * Math.PI) / 360);
+    const dist = Math.max(4.2, W / (2 * tanH * cam.aspect));
     cam.position.set(0, 1.05, dist); cam.lookAt(0, 0.86, 0);
     cam.updateProjectionMatrix();
   }
@@ -90,13 +94,13 @@ async function makeStage(box) {
   const up = () => { drag = null; box.classList.remove('drag'); };
   box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const BASE = 1.35; // de tres cuartos: la bici de lado y el ciclista mirando a cámara
+  const BASE = 1.35, BASE_NARROW = 0.75; // de tres cuartos: la bici de lado y el ciclista mirando a cámara
   function frame(t) {
     raf = requestAnimationFrame(frame);
     if (!box.isConnected || box.offsetParent === null || document.hidden) { stop(); return; }
     const dt = last ? Math.min(0.1, (t - last) / 1000) : 0; last = t;
     if (drag == null) { ang += vel; vel *= 0.9; }
-    turn.rotation.y = BASE + ang;
+    turn.rotation.y = (narrow ? BASE_NARROW : BASE) + ang;
     if (cur && !reduce) cur.mixer.update(dt);
     renderer.render(scene, cam);
   }
