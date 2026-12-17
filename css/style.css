@@ -959,3 +959,4 @@ html.m #setup .trc-g { width: 62vw; max-width: 240px; }
 #setup .rdetail .rd-sub { margin: 4px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--g-deep); }
 #setup .trc-manual .gps-box .fld { color: #e9ecdc; }
 #setup .sh-more { grid-column: 1 / -1; min-height: 44px; font-weight: 700; }
+#setup .sh-legal { margin: 28px 4px 8px; font-size: 11px; line-height: 1.4; color: #9a9c92; text-align: center; }
