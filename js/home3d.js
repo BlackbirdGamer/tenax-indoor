@@ -6,7 +6,7 @@
 // tiene el esqueleto: se aplica al modelo del ciclista por nombre de hueso, así no se descarga dos veces la malla.
 let stage = null;
 // Inicio «de calle» o «de ciclista» (botón bajo el muñeco). En ruta siempre va de ciclista.
-const LOOK_KEY = 'rodillo3d.homeLook', GLASSES_KEY = 'rodillo3d.homeGlasses', STREET_V = 1; // gafas de calle: las elige el usuario
+const LOOK_KEY = 'rodillo3d.homeLook', GLASSES_KEY = 'rodillo3d.homeGlasses', STREET_V = 2; // gafas de calle: las elige el usuario
 export const homeLook = () => (localStorage.getItem(LOOK_KEY) === 'calle' ? 'calle' : 'ciclista');
 let pending = null;
 
@@ -31,10 +31,10 @@ export function releaseHome3D() { try { stage?.release(); } catch (e) { /* nada 
 async function makeStage(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=173');
-  const { applyKit } = await import('./kit.js?v=173');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=174');
+  const { applyKit } = await import('./kit.js?v=174');
   const ac = new AbortController(); // para quitar sus escuchas al liberarlo
-  const { ITEM } = await import('./shop-data.js?v=173');
+  const { ITEM } = await import('./shop-data.js?v=174');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -183,8 +183,8 @@ async function makeStage(box) {
       const it = await get(kind);
       if (cur?.m !== it.m) { if (cur) pivot.remove(cur.m); pivot.add(it.m); }
       cur = it;
-      await applyKit(it.m, look, kind);
       const street = homeLook() === 'calle';
+      await applyKit(it.m, street ? { ...look, __bareHands: true } : look, kind);
       if (street) await streetFor(it, kind).catch((e) => console.warn('Ropa de calle', e));
       dressStreet(it, look, street);
       box.classList.remove('wait');

@@ -5,9 +5,9 @@
 // espalda del maillot (máscara models/kit_back.png: posición en la espalda de cada píxel) y en calcomanías planas
 // pegadas al tubo diagonal y a las llantas.
 import * as THREE from 'three';
-import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=173';
-import { buildGear, paintGear } from './gear.js?v=173';
-import { BRANDS } from './shop-brands.js?v=173';
+import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=174';
+import { buildGear, paintGear } from './gear.js?v=174';
+import { BRANDS } from './shop-brands.js?v=174';
 
 const BRAND = Object.fromEntries(BRANDS.map((b) => [b.id, b]));
 // rótulos TENAX en 3D del modelo, y casco y gafas de Blender (se cambian por los de gear.js, hechos a la medida de la cabeza)
@@ -42,10 +42,10 @@ function loadImgData(url) {
   }
   return imgData[url];
 }
-const loadMask = () => loadImgData('models/kit_mask.png?v=173');
-const loadBack = () => loadImgData('models/kit_back.png?v=173');
-const loadLimb = () => loadImgData('models/kit_limb.png?v=173');
-const loadPos = () => loadImgData('models/kit_pos.png?v=173');
+const loadMask = () => loadImgData('models/kit_mask.png?v=174');
+const loadBack = () => loadImgData('models/kit_back.png?v=174');
+const loadLimb = () => loadImgData('models/kit_limb.png?v=174');
+const loadPos = () => loadImgData('models/kit_pos.png?v=174');
 
 // Dibujos del maillot (sobre el color principal): p = { type, c, ... }. x = lado (+ izquierda), h = altura de pie (m).
 // Devuelve la mezcla 0..1 del color del dibujo, con borde suavizado (E m) para que no salga dentado.
@@ -87,6 +87,8 @@ export function lookColors(equip, bikeKind) {
     const it = ITEM[id];
     if (it?.colors) out[slot] = it.colors;
   }
+  // Inicio «de calle»: manos sin guantes (se pintan del color de la piel)
+  if (equip?.__bareHands) { out.guantes = { g: '#d89a7a', ga: '#d89a7a' }; out.bareHands = true; }
   const bk = bikeKind === 'montana' ? 'bici_montana' : 'bici_carretera';
   out.bici = out[bk] || null;
   // marcas y color de los rótulos
@@ -698,7 +700,7 @@ async function paintSkin(mat, look) {
   const map0 = mat.userData.map0;
   const pat = look.maillot?.p || null, spat = look.calcetines?.p || null;
   const evM = look.maillot?.ev || null, evC = look.culote?.ev || null;
-  const key = JSON.stringify([REGIONS.map((r) => r && look[r[0]]?.[r[1]]), look.jerseyBrand, look.jerseyLogo, pat, spat, evM, evC]);
+  const key = JSON.stringify([REGIONS.map((r) => r && look[r[0]]?.[r[1]]), look.jerseyBrand, look.jerseyLogo, pat, spat, evM, evC, !!look.bareHands]);
   if (mat.userData.key === key) return;
   const art = evM || evC;
   const [mask, back, pos, limb] = await Promise.all([loadMask(), loadBack(), pat || spat || art ? loadPos() : null, art ? loadLimb() : null]);
@@ -714,8 +716,12 @@ async function paintSkin(mat, look) {
   const cols = REGIONS.map((r) => { const h = r && (look[r[0]]?.[r[1]] || DEFAULT_COLORS[r[0]]?.[r[1]]); return h ? hexRgb(h) : null; });
   cols[12] ||= hexRgb('#e9e9e4'); cols[13] ||= hexRgb('#f5f5f3'); // colores de serie
   cols[14] = hexRgb('#d89a7a'); // 14: piel del cuello por encima del escote (el pintado original iba a escalones)
+  // en las manos la máscara marca algunos bordes como maillot (puntas del pulgar en blanco): son guante
+  const hy0 = Math.floor(H * 0.76), hx0 = Math.floor(W * 0.34), hx1 = Math.floor(W * 0.78);
   for (let i = 0; i < px.length; i += 4) {
-    const col = cols[(mk[i] + 8) >> 4];
+    let r = (mk[i] + 8) >> 4;
+    if ((r === 2 || r === 3) && i >= hy0 * W * 4) { const x = (i >> 2) % W; if (x >= hx0 && x < hx1) r = 8; }
+    const col = cols[r];
     if (!col) continue;
     const s = mk[i + 1] / 127.5; // sombreado (pliegues y volumen) guardado en el canal verde
     px[i] = Math.min(255, col[0] * s); px[i + 1] = Math.min(255, col[1] * s); px[i + 2] = Math.min(255, col[2] * s);

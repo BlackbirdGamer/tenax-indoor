@@ -1,6 +1,6 @@
 // Dibujos planos de cada producto de la tienda (SVG), pintados con sus colores: maillot con su dibujo,
 // culote, casco (normal o de contrarreloj), gafas, zapatillas, guantes, calcetines y bicis de carretera y montaña.
-import { DEFAULT_COLORS } from './shop-data.js?v=173';
+import { DEFAULT_COLORS } from './shop-data.js?v=174';
 
 let uid = 0;
 const sh = (hex, f) => { // aclara (f > 0) u oscurece (f < 0) un color

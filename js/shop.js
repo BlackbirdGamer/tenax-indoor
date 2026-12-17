@@ -1,10 +1,10 @@
 // Tienda: puntos TENAX, compras y lo equipado (todo en este dispositivo), y su pantalla con vista previa 3D.
-import { history } from './store.js?v=173';
-import { achvPoints } from './achievements.js?v=173';
-import { BRANDS } from './shop-brands.js?v=173';
-import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS, GROUPS, BRAND_INFO, PATTERN_NAME } from './shop-data.js?v=173';
-import { itemIcon } from './shop-icons.js?v=173';
-import { streetOn, dressStreet } from './street.js?v=173';
+import { history } from './store.js?v=174';
+import { achvPoints } from './achievements.js?v=174';
+import { BRANDS } from './shop-brands.js?v=174';
+import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS, GROUPS, BRAND_INFO, PATTERN_NAME } from './shop-data.js?v=174';
+import { itemIcon } from './shop-icons.js?v=174';
+import { streetOn, dressStreet } from './street.js?v=174';
 
 const KEY = 'rodillo3d.shop';
 export const WELCOME_POINTS = 300;
@@ -233,8 +233,8 @@ export function releaseShopPreview() { try { preview?.release(); } catch (e) { /
 async function makePreview(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=173');
-  const { applyKit } = await import('./kit.js?v=173');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=174');
+  const { applyKit } = await import('./kit.js?v=174');
   const ac = new AbortController(); // para quitar sus escuchas al liberarlo
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
@@ -327,7 +327,7 @@ async function makePreview(box) {
       const tt = kind === 'carretera' && ITEM[look.bici_carretera]?.colors?.tt === true;
       await setPose(m, kind, street ? 'menu' : tt ? 'tt' : null);
       m.position.set(street ? 0.12 : 0, 0, street ? 0.1 : 0); // de pie, el centro queda entre ciclista y bici (como en Inicio)
-      await applyKit(m, look, kind);
+      await applyKit(m, street ? { ...look, __bareHands: true } : look, kind); // de calle, sin guantes
       // ropa de calle: se ve puesta mientras se mira el apartado Calle (como en Inicio con «De calle»)
       if (street) await streetOn(m, kind, loader).catch((e) => console.warn('Ropa de calle', e));
       dressStreet(m, look, street);

@@ -1,6 +1,11 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.99", "fecha": "2026-12-17", "novedades": [
+      "Ropa de calle más cuidada: la franja del pantalón es una raya limpia y la cremallera de la chaqueta también.",
+      "La sudadera ya no tiene trozos de capucha flotando ni se transparenta el «TENAX» del maillot en la espalda.",
+      "De calle, el ciclista va con las manos al aire, sin guantes de ciclismo, en Inicio y en la tienda."
+    ] },
     { "version": "v0.9.98", "fecha": "2026-12-17", "novedades": [
       "En la tienda, en el apartado Calle, ves al ciclista de pie junto a la bici con la sudadera o la chaqueta y el pantalón que elijas, sin casco."
     ] },
