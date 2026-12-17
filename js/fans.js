@@ -17,7 +17,7 @@
 // Las personas son InstancedMesh (unas pocas llamadas de dibujo por tramo); solo se animan las que están cerca.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { camo } from './feed.js?v=174';
+import { camo } from './feed.js?v=175';
 
 const BLOCK = 50;
 const SHIRTS = ['#d93a32', '#ffffff', '#2f6fd0', '#f2c230', '#2fa35a', '#ff6a13', '#1d1d1d', '#9b4fd1', '#4b5320', '#e85d9a', '#7fc3e8'];

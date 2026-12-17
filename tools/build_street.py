@@ -57,6 +57,8 @@ def garment(name, keep, offset, mats, assign, extra=None, min_off=lambda p: 0.01
     dead = [f for f in bm.faces if f not in skin or not all(v in okv for v in f.verts)]
     bmesh.ops.delete(bm, geom=dead, context='FACES_ONLY')
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    # el GLB trae los vértices partidos en las costuras de la textura: se unen, si no la tela se abre en rendijas
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
     bm.normal_update()
     for f in bm.faces:
         c = W @ f.calc_center_median(); n = (W.to_3x3() @ f.normal).normalized()
@@ -86,6 +88,11 @@ def garment(name, keep, offset, mats, assign, extra=None, min_off=lambda p: 0.01
                 if loc is not None and ((p - loc).dot(nrm) < m): p = loc + nrm * m
             v.co = W.inverted() @ p
         if it < 2: bmesh.ops.smooth_vert(bm, verts=inner, factor=0.3, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    if name != 'street_pants':  # nada por debajo del bajo (si no, salen picos al doblarse la tela)
+        Wi = W.inverted()
+        for v in bm.verts:
+            p = W @ v.co
+            if p.z < z_hip - 0.075: v.co = Wi @ Vector((p.x, p.y, z_hip - 0.075))
     bm.to_mesh(o.data); bm.free()
     for p in o.data.polygons: p.use_smooth = True
     return o
@@ -98,48 +105,57 @@ FRONT = -1  # en el ciclista, delante es -Y en Blender
 def wrist_d(p):
     return min((p - BH['hand_' + s]).length for s in 'lr')
 
-# ---- parte de arriba (sudadera / chaqueta)
+# ---- parte de arriba (sudadera / chaqueta): corte holgado, canalé en puños y bajo
+z_hem = z_hip - 0.075            # bajo de la sudadera/chaqueta
 def top_keep(p, w):
     if dom(w, HANDS + ('head',)) > 0.35: return False
     if p.z > z_neck + 0.01 and dom(w, ('neck',)) > 0.3: return False  # cuello alto: tapa el del maillot
     if p.z < z_hip - 0.07: return False
-    if wrist_d(p) < 0.035: return False
+    if wrist_d(p) < 0.03: return False
     if dom(w, ('calf', 'foot')) > 0.1: return False
     return True
-top_off = lambda p, w: 0.026 + 0.022 * min(1, dom(w, ('spine', 'pelvis', 'clavicle')))  # holgada en el tronco
-def is_cuff(p, w): return wrist_d(p) < 0.09
-
-
-hoodie_m = [mat('street_top', (0.29, 0.33, 0.13)), mat('street_rib', (0.2, 0.22, 0.09))]
+def is_cuff(p, w): return wrist_d(p) < 0.085          # puño de canalé (unos 5 cm)
+def is_hem(p): return p.z < z_hem + 0.06             # bajo de canalé
+def top_off(p, w):
+    if is_cuff(p, w): return 0.016                     # el puño ciñe la muñeca
+    t = min(1, dom(w, ('spine', 'pelvis', 'clavicle')))
+    a = 0.034 + 0.028 * t                              # holgada: manga ancha y tronco suelto
+    if wrist_d(p) < 0.15: a += 0.008                   # la manga «cae» sobre el puño
+    return a
 def top_min(p):  # en la cadera, por encima del pantalón; en el pecho, holgada (que no marque nada)
-    if p.z < z_hip + 0.10: return 0.047
-    if p.z < z_neck - 0.06 and abs(p.x) < 0.2: return 0.036
-    return 0.02
-hoodie = garment('street_hoodie', top_keep, top_off, hoodie_m,
-                 lambda c, n, w: 1 if is_cuff(c, w) else 0, min_off=top_min)
-jacket_m = [mat('street_jacket', (0.1, 0.12, 0.14)), mat('street_zip', (0.9, 0.42, 0.07))]
-def jacket_assign(c, n, w): return 0  # la cremallera es una cinta aparte (ribbon)
-jacket = garment('street_jacket', top_keep, lambda p, w: top_off(p, w) + 0.003, jacket_m, jacket_assign, min_off=lambda p: top_min(p) + 0.003)
+    if p.z < z_hip + 0.10: return 0.05
+    if p.z < z_neck - 0.06 and abs(p.x) < 0.2: return 0.045
+    return 0.026
+def top_assign(c, n, w): return 1 if (is_cuff(c, w) or is_hem(c)) else 0
 
-# ---- pantalón de chándal
+hoodie_m = [mat('street_top', (0.6, 0.6, 0.6)), mat('street_rib', (0.5, 0.5, 0.5)), mat('street_cord', (0.95, 0.95, 0.95))]
+hoodie = garment('street_hoodie', top_keep, top_off, hoodie_m, top_assign, min_off=top_min)
+jacket_m = [mat('street_jacket', (0.06, 0.09, 0.2)), mat('street_jrib', (0.05, 0.07, 0.16)), mat('street_zip', (0.75, 0.76, 0.78)),
+            mat('street_jstripe', (0.95, 0.95, 0.95)), mat('street_jstripe2', (0.95, 0.95, 0.95))]
+jacket = garment('street_jacket', top_keep, lambda p, w: top_off(p, w) + 0.003, jacket_m, top_assign,
+                 min_off=lambda p: top_min(p) + 0.003)
+
+# ---- pantalón jogger: pierna suelta, puño en el tobillo, cintura de canalé
 def pants_keep(p, w):
     if dom(w, ('foot', 'ball')) > 0.2 or p.z < 0.16: return False
     if p.z > z_hip + 0.02: return False  # la cintura queda bajo la sudadera
     if dom(w, ('spine_02', 'spine_03', 'clavicle', 'upperarm', 'lowerarm') + HANDS) > 0.2: return False
     return True
 def pants_off(p, w):
-    a = 0.021 + 0.014 * min(1, dom(w, ('thigh', 'pelvis')))
-    if p.z < 0.30: a += 0.008 * (0.30 - p.z) / 0.14   # tobillo con puño
-    return a
-pants_m = [mat('street_pants', (0.13, 0.14, 0.15)), mat('street_stripe', (0.9, 0.9, 0.88))]
-def pants_assign(c, n, w): return 0  # las franjas son cintas aparte (ribbon)
-pants = garment('street_pants', pants_keep, pants_off, pants_m, pants_assign)
-
+    if p.z < 0.225: return 0.014                       # puño del tobillo
+    a = 0.03 + 0.016 * min(1, dom(w, ('thigh', 'pelvis')))
+    if p.z < 0.34: a += 0.012 * (0.34 - p.z) / 0.115   # la pernera cae sobre el puño
+    w_ = max(0, min(1, (p.z - (z_hip - 0.13)) / 0.07))  # cintura: se ciñe (queda bajo la sudadera)
+    return a * (1 - w_) + 0.026 * w_
+def pants_assign(c, n, w): return 1 if (c.z < 0.225 or c.z > z_hip - 0.03) else 0
+pants_m = [mat('street_pants', (0.06, 0.09, 0.2)), mat('street_prib', (0.05, 0.07, 0.16)),
+           mat('street_stripe', (0.95, 0.95, 0.95)), mat('street_stripe2', (0.95, 0.95, 0.95))]
+pants = garment('street_pants', pants_keep, pants_off, pants_m, pants_assign, min_off=lambda p: 0.014 if p.z < 0.225 else 0.022)
 
 
 def ribbon(o, rays, width, side_dir, mat_index=1, lift=0.0025):
-    """Cinta limpia (cremallera, franja) pegada a la prenda: rays = [(origen, dirección)] en orden; side_dir(p) = hacia
-    dónde se abre la cinta. Cada vértice copia los pesos del vértice de la prenda más cercano."""
+    """Cinta limpia (cremallera, franja, cordón) pegada a la prenda: rays = [(origen, dirección)] en orden;
+    side_dir(p) = hacia dónde se abre la cinta. Cada vértice copia los pesos del vértice de la prenda más cercano."""
     W = o.matrix_world; Wi = W.inverted()
     bm = bmesh.new(); bm.from_mesh(o.data); bm.verts.ensure_lookup_table()
     dl = bm.verts.layers.deform.active
@@ -153,6 +169,7 @@ def ribbon(o, rays, width, side_dir, mat_index=1, lift=0.0025):
         hit = bvh.ray_cast(Wi @ org, (Wi.to_3x3() @ d).normalized(), 2.0)
         if hit[0] is None: rows.append(None); continue
         p, n = hit[0], hit[1].normalized()
+        if n.dot(Wi.to_3x3() @ d) > 0: n = -n
         sd = (Wi.to_3x3() @ side_dir(W @ p)).normalized()
         sd = (sd - n * sd.dot(n)).normalized()
         a = p + n * lift + sd * width / 2; b = p + n * lift - sd * width / 2
@@ -172,23 +189,182 @@ def ribbon(o, rays, width, side_dir, mat_index=1, lift=0.0025):
     bm.to_mesh(o.data); bm.free()
 
 
-# cremallera delante, del bajo al cuello
-ribbon(jacket, [(Vector((0, -1.0, z / 100)), Vector((0, 1, 0))) for z in range(int((z_hip - 0.07) * 100) + 1, int((z_neck - 0.02) * 100))], 0.014, lambda p: Vector((1, 0, 0)))
-# franjas laterales del pantalón: por fuera de cada pierna, siguiendo el eje de la pierna
+def panel(o, xs, zs, inside, lift=0.006, mat_index=0):
+    """Pieza cosida encima (bolsillo canguro): rejilla que sigue la prenda por delante, un poco por fuera."""
+    W = o.matrix_world; Wi = W.inverted()
+    bm = bmesh.new(); bm.from_mesh(o.data); bm.verts.ensure_lookup_table()
+    dl = bm.verts.layers.deform.active
+    bvh = BVHTree.FromBMesh(bm); orig = list(bm.verts)
+    kd = KDTree(len(orig))
+    for k, v in enumerate(orig): kd.insert(W @ v.co, k)
+    kd.balance()
+    V = {}
+    for i, x in enumerate(xs):
+        for j, z in enumerate(zs):
+            if not inside(x, z): continue
+            h = bvh.ray_cast(Wi @ Vector((x, -1.0, z)), (Wi.to_3x3() @ Vector((0, 1, 0))).normalized(), 2.0)
+            if h[0] is None: continue
+            p = W @ h[0]
+            src = orig[kd.find(p)[1]]
+            v = bm.verts.new(Wi @ (p + Vector((0, -lift, 0)))); v[dl].clear()
+            for k, x_ in src[dl].items(): v[dl][k] = x_
+            V[i, j] = v
+    for i in range(len(xs) - 1):
+        for j in range(len(zs) - 1):
+            q = [V.get(k) for k in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]
+            if all(q):
+                f = bm.faces.new(q); f.material_index = mat_index; f.smooth = True
+    bm.normal_update()
+    bm.to_mesh(o.data); bm.free()
+
+
+def neck_loop(bm, W):
+    """Vértices del borde del escote, ordenados alrededor del cuello."""
+    C = BH['neck_01']
+    vs = [v for v in bm.verts if v.is_boundary and (W @ v.co).z > z_neck - 0.12
+          and ((W @ v.co) - C).xy.length < 0.15 and wrist_d(W @ v.co) > 0.2]
+    import math
+    vs.sort(key=lambda v: math.atan2((W @ v.co).x - C.x, (W @ v.co).y - C.y))
+    return vs, C
+
+
+def collar(o, rings, mat_of_ring=lambda k: 0, push=0.0):
+    """Cuello / capucha que sale del escote: rings = [f(p, r, b) -> punto], r = hacia fuera del cuello (horizontal),
+    b = 0 delante .. 1 detrás. El primer anillo es el propio borde del escote, así queda cosido a la prenda."""
+    W = o.matrix_world; Wi = W.inverted()
+    bm = bmesh.new(); bm.from_mesh(o.data); bm.verts.ensure_lookup_table()
+    dl = bm.verts.layers.deform.active
+    orig = list(bm.verts)
+    kd = KDTree(len(orig))
+    for k, v in enumerate(orig): kd.insert(W @ v.co, k)
+    kd.balance()
+    loop, C = neck_loop(bm, W)
+    gbvh = BVHTree.FromBMesh(bm)   # la prenda tal cual: la capucha no se puede meter dentro
+    grid = []
+    P = [W @ v.co for v in loop]; N = len(P)
+    S = [sum((P[(i + d) % N] for d in range(-4, 5)), Vector()) / 9 for i in range(N)]  # escote suavizado (sin muescas)
+    for i, v in enumerate(loop):
+        p = S[i]
+        r = Vector((p.x - C.x, p.y - C.y, 0)).normalized()
+        b = (1 + r.y) / 2
+        col = [v]
+        for f in rings:
+            q = f(p, r, b)
+            if push and len(col) >= 3:
+                loc, nrm, _, _ = gbvh.find_nearest(Wi @ q)
+                if loc is not None:
+                    lw, nw = W @ loc, (W.to_3x3() @ nrm).normalized()
+                    if nw.dot(Vector((p.x - C.x, p.y - C.y, 0.3))) < 0: nw = -nw
+                    if (q - lw).dot(nw) < push: q = lw + nw * push
+            nv = bm.verts.new(Wi @ q); nv[dl].clear()
+            for k, x in v[dl].items(): nv[dl][k] = x    # se mueve como el escote (cuello y tronco)
+            col.append(nv)
+        grid.append(col)
+    n = len(grid)
+    for i in range(n):
+        a, c = grid[i], grid[(i + 1) % n]
+        for k in range(len(a) - 1):
+            try:
+                f = bm.faces.new((a[k], c[k], c[k + 1], a[k + 1])); f.material_index = mat_of_ring(k); f.smooth = True
+            except ValueError: pass
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.normal_update()
+    bm.to_mesh(o.data); bm.free()
+    return C
+
+
+UP = Vector((0, 0, 1)); BACK = Vector((0, 1, 0))
+# capucha caída sobre la espalda: delante es solo un cuello vuelto; detrás sube y cae sobre los hombros/espalda
+collar(hoodie, [
+    lambda p, r, b: p + r * 0.010 + UP * (0.018 + 0.02 * b),
+    lambda p, r, b: p + r * (0.024 + 0.02 * b) + UP * (0.026 + 0.035 * b),
+    lambda p, r, b: p + r * (0.038 + 0.04 * b) + UP * (0.014 + 0.03 * b),
+    lambda p, r, b: p + r * (0.044 + 0.05 * b) + UP * (-0.03 * b),
+    lambda p, r, b: p + r * (0.04 + 0.045 * b ** 1.5) + UP * (-0.10 * b ** 2),
+    lambda p, r, b: p + r * (0.034 + 0.03 * b ** 1.5) + UP * (-0.17 * b ** 2),
+], push=0.014)
+# cordones de la capucha: dos cintas finas que cuelgan delante
+for sx in (-1, 1):
+    ribbon(hoodie, [(Vector((sx * (0.038 + 0.004 * t / 18), -1.0, z_neck - 0.035 - t * 0.01)), Vector((0, 1, 0))) for t in range(18)],
+           0.007, lambda p: Vector((1, 0, 0)), mat_index=2, lift=0.006)
+# bolsillo canguro: trapecio en la tripa, encima del canalé del bajo
+panel(hoodie, [i / 100 for i in range(-14, 15)], [z_hem + 0.065 + j / 100 for j in range(0, 17)],
+      lambda x, z: abs(x) < 0.135 - 0.25 * max(0, z - (z_hem + 0.13)))
+
+# chaqueta: cuello alto (subido, con la cremallera hasta arriba)
+collar(jacket, [
+    lambda p, r, b: p + r * 0.006 + UP * 0.03,
+    lambda p, r, b: p + r * 0.010 + UP * 0.058,
+    lambda p, r, b: p + r * 0.004 + UP * 0.062,
+])
+# cremallera delante, del bajo a lo alto del cuello
+ribbon(jacket, [(Vector((0, -1.0, z / 200)), Vector((0, 1, 0))) for z in range(int((z_hem + 0.005) * 200) + 1, int((z_neck + 0.06) * 200))],
+       0.012, lambda p: Vector((1, 0, 0)), mat_index=2, lift=0.003)
+# bolsillos: vivo de canalé inclinado a cada lado
+for sx in (-1, 1):
+    ribbon(jacket, [(Vector((sx * (0.10 + 0.035 * t / 14), -1.0, z_hem + 0.07 + 0.012 * t)), Vector((0, 1, 0))) for t in range(15)],
+           0.009, lambda p: Vector((1, 0, 0)), mat_index=1, lift=0.003)
+
+# dos franjas por la manga (de hombro a puño) y por el lateral de la pierna (de la cintura al puño)
+def arm_pts(s):
+    a, b, c = BH['upperarm_' + s], BH['lowerarm_' + s], BH['hand_' + s]
+    pts = []
+    for k in range(26): pts.append(a.lerp(b, k / 25))
+    for k in range(1, 26): pts.append(b.lerp(c, k / 25))
+    return [p for p in pts if wrist_d(p) > 0.085]
+def stripes_arm(o, s, mats, gap=0.0105, width=0.0085):
+    pts = arm_pts(s)
+    for m_i, off in zip(mats, (-gap, gap)):
+        rays = []
+        for i, p in enumerate(pts):
+            ax = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+            out = UP - ax * UP.dot(ax)                 # por arriba/fuera de la manga
+            out.normalize()
+            side = ax.cross(out).normalized()
+            org = p + out * 0.4 + side * off
+            rays.append((org, -out))
+        def side_at(q, pts=pts):
+            i = min(range(len(pts)), key=lambda k: (pts[k] - q).length)
+            ax = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+            out = (UP - ax * UP.dot(ax)).normalized()
+            return ax.cross(out)
+        ribbon(o, rays, width, side_at, mat_index=m_i, lift=0.0025)
+for s_ in 'lr':
+    stripes_arm(jacket, s_, (3, 4))
+
 def leg_center(s, z):
     a, b, c = BH['thigh_' + s], BH['calf_' + s], BH['foot_' + s]
     if z >= b.z: t = (z - b.z) / (a.z - b.z); return b.lerp(a, t)
     t = (z - c.z) / (b.z - c.z); return c.lerp(b, max(0, t))
 for s_, sx in (('l', 1), ('r', -1)):
-    rays = []
-    for z in range(20, int((z_hip - 0.07) * 100)):
-        cpt = leg_center(s_, z / 100)
-        rays.append((Vector((cpt.x + sx * 0.6, cpt.y, z / 100)), Vector((-sx, 0, 0))))
-    ribbon(pants, rays, 0.026, lambda p: Vector((0, 1, 0)))
+    for m_i, off in ((2, -0.0105), (3, 0.0105)):
+        rays = []
+        for z in range(23, int((z_hip - 0.09) * 100)):
+            cpt = leg_center(s_, z / 100)
+            rays.append((Vector((cpt.x + sx * 0.6, cpt.y + off, z / 100)), Vector((-sx, 0, 0))))
+        ribbon(pants, rays, 0.0085, lambda p: Vector((0, 1, 0)), mat_index=m_i)
+
+# ---- zapatillas blancas de calle: la forma de la zapatilla del ciclista, un poco más gruesa y con suela de goma
+shoe_src = bpy.data.objects['Human.shoes06']
+shoes = shoe_src.copy(); shoes.data = shoe_src.data.copy(); shoes.name = shoes.data.name = 'street_shoes'
+bpy.context.collection.objects.link(shoes)
+shoes.data.materials.clear()
+for m in (mat('street_shoes', (0.95, 0.95, 0.94)), mat('street_sole', (0.88, 0.88, 0.86))): shoes.data.materials.append(m)
+bm = bmesh.new(); bm.from_mesh(shoes.data); bm.normal_update()
+Ws = shoes.matrix_world; Wsi = Ws.inverted()
+zmin = min((Ws @ v.co).z for v in bm.verts)
+for v in bm.verts:
+    p = Ws @ v.co
+    d = 0.004 + (0.004 if p.z < zmin + 0.025 else 0)    # suela más ancha
+    v.co += v.normal * d
+for f in bm.faces:
+    f.material_index = 1 if (Ws @ f.calc_center_median()).z < zmin + 0.028 else 0
+    f.smooth = True
+bm.to_mesh(shoes.data); bm.free()
 
 for o in list(bpy.data.objects):
-    if o not in (rig, hoodie, jacket, pants): bpy.data.objects.remove(o, do_unlink=True)
-for o in (hoodie, jacket, pants): print('MALLA', o.name, len(o.data.vertices), [m.name for m in o.data.materials])
+    if o not in (rig, hoodie, jacket, pants, shoes): bpy.data.objects.remove(o, do_unlink=True)
+for o in (hoodie, jacket, pants, shoes): print('MALLA', o.name, len(o.data.vertices), [m.name for m in o.data.materials])
 rig.data.pose_position = 'POSE'
 bpy.ops.export_scene.gltf(filepath=DST, export_format='GLB', export_animations=False, export_skins=True, export_apply=False,
                           export_yup=True, export_def_bones=False, export_materials='EXPORT')
