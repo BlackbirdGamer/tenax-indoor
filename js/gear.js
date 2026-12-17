@@ -276,7 +276,7 @@ export function buildGear(root) {
   hb.bone.add(grp);
 
   // ---- pelo corto (asoma bajo el casco: nuca, sienes, patillas)
-  try { const hair = hairMesh(hb.skinned, hb.dy); if (hair) grp.add(hair); } catch (e) { console.warn('Pelo', e); }
+  try { const hair = hairMesh(hb.skinned, hb.dy); if (hair) { hair.userData.part = 'pelo'; grp.add(hair); } } catch (e) { console.warn('Pelo', e); }
 
   // ---- casco (se construye con la forma de serie; paintGear la cambia si el casco elegido tiene otra)
   G = { ...SHAPES.carretera, s: 1 };
@@ -366,7 +366,9 @@ export function buildGear(root) {
     grp.add(tube([[e[0], e[1], e[2]], [s * 0.089, EYE.y + 0.016, -0.075], [s * 0.094, EYE.y + 0.019, -0.112], [s * 0.091, EYE.y + 0.012, -0.142], [s * 0.08, EYE.y - 0.012, -0.165]], 0.003, frameMat));
   }
   grp.traverse((o) => { o.frustumCulled = false; });
-  return (root.userData.gear = { sc, stex, mc, mtex, lensMat, frameMat, tail, tailMat, shellM, linerM, rimM, visor, visorMat, shapeKey: 'carretera|1', key: '' });
+  // qué es cada pieza (Inicio «de calle»: sin casco y con gafas opcionales, ver home3d.js)
+  for (const c of grp.children) if (!c.userData.part) c.userData.part = c.material === lensMat || c.material === frameMat ? 'gafas' : 'casco';
+  return (root.userData.gear = { grp, sc, stex, mc, mtex, lensMat, frameMat, tail, tailMat, shellM, linerM, rimM, visor, visorMat, shapeKey: 'carretera|1', key: '' });
 }
 
 // Cambia la forma y la talla de la carcasa (rehace sus mallas; las correas y las gafas no cambian)

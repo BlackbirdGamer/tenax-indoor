@@ -5,6 +5,9 @@
 // La animación «menu» va en un GLB pequeño (models/ciclista_menu_<tipo>.glb, tools/build_menu_pose.py) que solo
 // tiene el esqueleto: se aplica al modelo del ciclista por nombre de hueso, así no se descarga dos veces la malla.
 let stage = null;
+// Inicio «de calle» o «de ciclista» (botón bajo el muñeco). En ruta siempre va de ciclista.
+const LOOK_KEY = 'rodillo3d.homeLook', STREET_V = 1;
+export const homeLook = () => (localStorage.getItem(LOOK_KEY) === 'calle' ? 'calle' : 'ciclista');
 let pending = null;
 
 export function showHome3D(box, kind, look) {
@@ -28,9 +31,10 @@ export function releaseHome3D() { try { stage?.release(); } catch (e) { /* nada 
 async function makeStage(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=169');
-  const { applyKit } = await import('./kit.js?v=169');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=170');
+  const { applyKit } = await import('./kit.js?v=170');
   const ac = new AbortController(); // para quitar sus escuchas al liberarlo
+  const { ITEM } = await import('./shop-data.js?v=170');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -110,12 +114,69 @@ async function makeStage(box) {
   }
   function stop() { cancelAnimationFrame(raf); raf = 0; last = 0; }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && cur && !raf && box.offsetParent) raf = requestAnimationFrame(frame); }, { signal: ac.signal });
-  return {
+  // ---- Ropa de calle (solo en Inicio): sudadera o chaqueta y pantalón de chándal, sin casco; gafas opcionales
+  const streets = {};
+  async function streetFor(it, kind) {
+    if (it.street) return it.street;
+    streets[kind] ||= loader.loadAsync(`models/calle_${kind}.glb?v=${STREET_V}`);
+    const gl = await streets[kind];
+    let body = null;
+    it.m.traverse((o) => { if (!body && o.isSkinnedMesh && [].concat(o.material).some((mm) => mm.name === 'rider_skin')) body = o; });
+    if (!body) return null;
+    const out = { hoodie: [], jacket: [], pants: [] }, list = [];
+    gl.scene.traverse((o) => { if (o.isSkinnedMesh) list.push(o); });
+    for (const sm of list) {
+      const bones = sm.skeleton.bones.map((b) => it.m.getObjectByName(b.name));
+      if (bones.some((b) => !b)) continue;
+      const mesh = sm.clone();
+      mesh.frustumCulled = false;
+      mesh.material = sm.material.clone();
+      body.parent.add(mesh);
+      mesh.position.copy(body.position); mesh.quaternion.copy(body.quaternion); mesh.scale.copy(body.scale);
+      mesh.bind(new THREE.Skeleton(bones, sm.skeleton.boneInverses), body.bindMatrix);
+      const n = mesh.material.name;
+      (n === 'street_top' || n === 'street_rib' ? out.hoodie : n === 'street_jacket' || n === 'street_zip' ? out.jacket : out.pants).push(mesh);
+    }
+    return (it.street = out);
+  }
+  function dressStreet(it, look, on) {
+    const st = it.street;
+    const top = ITEM[look?.calle_arriba]?.colors || {}, bot = ITEM[look?.calle_abajo]?.colors || {};
+    const jacket = top.tipo === 'chaqueta';
+    if (st) {
+      for (const m of st.hoodie) m.visible = on && !jacket;
+      for (const m of st.jacket) m.visible = on && jacket;
+      for (const m of st.pants) m.visible = on;
+      const paint = (list, main, other, d1, d2) => { for (const m of list) m.material.color.set(/rib|zip|stripe/.test(m.material.name) ? (other || d2) : (main || d1)); };
+      paint(st.hoodie, top.c1, top.c2, '#cfc9b8', '#4b5320');
+      paint(st.jacket, top.c1, top.c2, '#1d2126', '#ff6a13');
+      paint(st.pants, bot.c1, bot.c2, '#2a2c30', '#f2f2ee');
+    }
+    for (const c of it.m.userData.gear?.grp?.children || []) {
+      if (c.userData.part === 'casco') c.visible = !on;
+      if (c.userData.part === 'gafas') c.visible = !on || !!top.gafasCalle || !!look?.gafasCalle;
+    }
+  }
+  const lookBtn = box.querySelector('.h3d-look');
+  const paintBtn = () => { if (lookBtn) lookBtn.textContent = homeLook() === 'calle' ? '🚴 De ciclista' : '👕 De calle'; };
+  paintBtn();
+  lookBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    localStorage.setItem(LOOK_KEY, homeLook() === 'calle' ? 'ciclista' : 'calle');
+    paintBtn();
+    if (cur && lastShow) api.show(lastShow.kind, lastShow.look);
+  }, { signal: ac.signal });
+  let lastShow = null;
+  const api = {
     async show(kind, look) {
+      lastShow = { kind, look };
       const it = await get(kind);
       if (cur?.m !== it.m) { if (cur) pivot.remove(cur.m); pivot.add(it.m); }
       cur = it;
       await applyKit(it.m, look, kind);
+      const street = homeLook() === 'calle';
+      if (street) await streetFor(it, kind).catch((e) => console.warn('Ropa de calle', e));
+      dressStreet(it, look, street);
       box.classList.remove('wait');
       size();
       if (!raf) raf = requestAnimationFrame(frame);
@@ -123,4 +184,5 @@ async function makeStage(box) {
     stop,
     release() { stop(); cur = null; ac.abort(); ro.disconnect(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); },
   };
+  return api;
 }

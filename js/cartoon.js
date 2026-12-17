@@ -7,22 +7,22 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=169';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=170';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS, coastCrank } from './rider-params.js?v=169';
+import { RIDER_PARAMS, coastCrank } from './rider-params.js?v=170';
 const STAND_ROCK = 6 * Math.PI / 180; // vaivén de la bici de pie (el mismo que tools/build_stand_pose.py)
-import { applyKit } from './kit.js?v=169';
-import { ITEM } from './shop-data.js?v=169';
-import { equipped } from './shop.js?v=169';
-import { decodeMvt } from './mvt.js?v=169';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=169';
-import { Ortho, orthoCovers } from './ortho.js?v=169';
-import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=169';
-import { Facades } from './facades.js?v=169';
-import { ToonWeather } from './weather-toon.js?v=169';
-import { TenaxBrand } from './tenax-brand.js?v=169';
-import { Peloton3D } from './peloton3d.js?v=169';
+import { applyKit } from './kit.js?v=170';
+import { ITEM } from './shop-data.js?v=170';
+import { equipped } from './shop.js?v=170';
+import { decodeMvt } from './mvt.js?v=170';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=170';
+import { Ortho, orthoCovers } from './ortho.js?v=170';
+import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=170';
+import { Facades } from './facades.js?v=170';
+import { ToonWeather } from './weather-toon.js?v=170';
+import { TenaxBrand } from './tenax-brand.js?v=170';
+import { Peloton3D } from './peloton3d.js?v=170';
 // Suelo del campo según la ortofoto (ver soilClass): verde, verde amarillento, rastrojo, arado, descampado, monte, roca
 const SOIL = ['#9cc56b', '#b2c274', '#d6c57c', '#c9a77c', '#d9cba6', '#8fae60', '#c6bfae'].map((h) => new THREE.Color(h));
 
@@ -132,7 +132,7 @@ function loadTex(url) {
 }
 
 function facadeMaterial(grad) {
-  const tex = loadTex('textures/facades.png?v=169');
+  const tex = loadTex('textures/facades.png?v=170');
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   const m = new THREE.MeshToonMaterial({ vertexColors: true, map: tex, gradientMap: grad });
@@ -162,7 +162,7 @@ function facadeMaterial(grad) {
 // Tejados: textura de teja árabe hecha en Blender (tools/build_roof_tiles.py), repetida cada 2 m.
 // v < -500: azotea lisa (sin teja).
 function roofMaterial(grad) {
-  const tex = loadTex('textures/roof_tiles.png?v=169');
+  const tex = loadTex('textures/roof_tiles.png?v=170');
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 8;
@@ -355,7 +355,7 @@ export class SceneCartoon {
     // Farolas, bancos y árboles modelados en Blender (tools/build_props.py)
     this.props = {};
     try {
-      const gl = await new GLTFLoader().loadAsync('models/props.glb?v=169');
+      const gl = await new GLTFLoader().loadAsync('models/props.glb?v=170');
       gl.scene.traverse((o) => { if (o.isMesh) this.props[o.name] = o.geometry; });
       if (this.props.crown) this.treeGeo.crown = this.props.crown;
       if (this.props.trunk) this.treeGeo.trunk = this.props.trunk;
