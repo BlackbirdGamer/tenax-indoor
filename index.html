@@ -13,7 +13,7 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=144" rel="stylesheet" />
+  <link href="css/style.css?v=145" rel="stylesheet" />
   <link href="css/mobile.css?v=5" rel="stylesheet" />
   <link href="css/update.css?v=3" rel="stylesheet" />
   <link href="css/achv.css?v=1" rel="stylesheet" />
@@ -582,11 +582,20 @@
         </div>
         <div class="block">
           <h3>Conexiones: Strava y Garmin</h3>
-          <h3 class="sub">Strava</h3>
-          <p class="mut small">Pulsa el botón, entra con tu cuenta de Strava y acepta. No hace falta crear nada ni pagar: al terminar cada sesión se sube a tu Strava con un botón, o sola si lo marcas.</p>
-          <div class="rbtns"><button id="btn-strava" class="primary">Conectar con Strava</button></div>
-          <p id="strava-state" class="mut small"></p>
-          <label class="chk wide"><input id="set-autoStrava" type="checkbox" /> <span>Subir a Strava automáticamente al terminar cada sesión</span></label>
+          <section id="strava-card" class="strava-card">
+            <div class="sc-head">
+              <span class="sc-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h7l2.5 7.5M12 16.5 9 9M16 9l-1-3h-2.5M8 6.5h3"/></svg></span>
+              <div><b class="sc-title">Strava</b><small>Tus sesiones de rodillo, directas a tu Strava</small></div>
+              <span id="strava-state" class="sc-state">Sin conectar</span>
+            </div>
+            <ul class="sc-list">
+              <li>Sube cada sesión con un solo toque al terminar.</li>
+              <li>O marca la subida automática y olvídate.</li>
+              <li>Gratis: solo entras con tu cuenta de Strava y aceptas.</li>
+            </ul>
+            <button id="btn-strava" class="sc-btn">Conectar con Strava</button>
+            <label class="sc-auto"><input id="set-autoStrava" type="checkbox" /> <span>Subir a Strava automáticamente al terminar cada sesión</span></label>
+          </section>
           <h3 class="sub">Garmin Connect</h3>
           <p class="mut small">Al terminar cada sesión pulsa <b>Subir a Garmin Connect</b>: se descarga la sesión en FIT y se abre la página de importar de Garmin, donde arrastras el archivo. Garmin no deja que las apps suban actividades por ti. Para traer tus salidas de Garmin, en <i>Datos personales</i> puedes importar sus archivos FIT o el ZIP de exportación.</p>
           <details class="howto">
@@ -824,7 +833,7 @@
 
   <div id="toast"></div>
   <script type="module" src="js/account.js?v=1"></script>
-  <script type="module" src="js/app.js?v=144"></script>
+  <script type="module" src="js/app.js?v=145"></script>
   <script src="js/update.js?v=3" defer></script>
   <script src="js/shell.js?v=1" defer></script>
 </body>

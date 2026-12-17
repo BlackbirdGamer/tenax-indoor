@@ -920,3 +920,26 @@ html.m #setup .trc-g { width: 72%; }
 #setup .trc-card { grid-template-columns: minmax(0, 1fr); min-width: 0; }
 #setup .trc-guide, #setup .trc-strip { min-width: 0; max-width: 100%; }
 html.m #setup .trc-g { width: 62vw; max-width: 240px; }
+
+/* Recuadro de conexión con Strava (Configuración › Conexiones) */
+#setup .strava-card { margin: 12px 0 18px; border-radius: 20px; padding: 18px; color: #fff; background: linear-gradient(135deg, #ff7a2e 0%, #fc4c02 55%, #d63f00 100%); box-shadow: 0 10px 26px rgba(252, 76, 2, 0.32); position: relative; overflow: hidden; }
+#setup .strava-card::after { content: ''; position: absolute; right: -70px; bottom: -90px; width: 240px; height: 240px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.22), rgba(255,255,255,0) 70%); pointer-events: none; }
+#setup .sc-head { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 12px; align-items: center; position: relative; z-index: 1; }
+#setup .sc-ico { width: 48px; height: 48px; border-radius: 14px; background: #fff; display: grid; place-items: center; }
+#setup .sc-ico svg { width: 30px; height: 30px; fill: none; stroke: #fc4c02; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#setup .sc-title { display: block; font-family: 'Barlow Condensed', sans-serif; font-size: 28px; line-height: 1; letter-spacing: .02em; }
+#setup .strava-card small { color: rgba(255,255,255,.92); font-size: 13.5px; }
+#setup .sc-state { font-size: 12.5px; font-weight: 800; padding: 5px 11px; border-radius: 999px; background: rgba(0,0,0,.22); white-space: nowrap; }
+#setup .sc-state::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ffd9c2; margin-right: 6px; vertical-align: 1px; }
+#setup .strava-card.on .sc-state { background: #fff; color: #1f7a3a; }
+#setup .strava-card.on .sc-state::before { background: #2fbf71; }
+#setup .sc-list { list-style: none; margin: 14px 0 16px; padding: 0; display: grid; gap: 6px; position: relative; z-index: 1; font-size: 15px; }
+#setup .sc-list li { padding-left: 26px; position: relative; }
+#setup .sc-list li::before { content: '✓'; position: absolute; left: 0; top: 0; width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,.25); font-size: 12px; font-weight: 900; display: grid; place-items: center; }
+#setup .strava-card.on .sc-list { display: none; }
+#setup .sc-btn { width: 100%; min-height: 52px; border: 0; border-radius: 14px; background: #fff; color: #fc4c02; font-weight: 800; font-size: 17px; box-shadow: 0 4px 14px rgba(0,0,0,.18); position: relative; z-index: 1; }
+#setup .sc-btn:disabled { opacity: .7; cursor: default; }
+#setup .strava-card.on .sc-btn { background: transparent; color: #fff; border: 2px solid rgba(255,255,255,.7); box-shadow: none; min-height: 44px; font-size: 15px; margin-top: 12px; }
+#setup .sc-auto { display: flex; gap: 10px; align-items: center; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,.16); font-size: 14.5px; font-weight: 600; cursor: pointer; position: relative; z-index: 1; }
+#setup .sc-auto input { width: 20px; height: 20px; accent-color: #fff; flex: none; }
+@media (max-width: 480px) { #setup .sc-head { grid-template-columns: auto minmax(0,1fr); } #setup .sc-state { grid-column: 1 / -1; justify-self: start; } }

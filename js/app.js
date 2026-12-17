@@ -44,7 +44,7 @@ function miniTick(now) {
 const namer = new PlaceNamer();
 
 // Al subir la versión, añade arriba en novedades.json lo que trae (se enseña antes de actualizar).
-const APP_VERSION = 'v0.9.69';
+const APP_VERSION = 'v0.9.70';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -1697,7 +1697,8 @@ function renderConnections() {
   const ok = bridge.configured;
   $('btn-garmin').hidden = !(ok && bridge.owner);
   const sv = bridge.strava;
-  $('strava-state').textContent = sv ? `Conectado${sv.name ? ' como ' + sv.name : ''}` : (ok ? 'Sin conectar' : 'Muy pronto: la conexión con Strava se está activando');
+  $('strava-state').textContent = sv ? `Conectado${sv.name ? ' · ' + sv.name : ''}` : (ok ? 'Sin conectar' : 'Muy pronto');
+  $('strava-card').classList.toggle('on', !!sv);
   $('btn-strava').textContent = sv ? 'Desconectar Strava' : 'Conectar con Strava';
   $('btn-strava').disabled = !ok && !sv;
   $('btn-upload-strava').hidden = !sv;
