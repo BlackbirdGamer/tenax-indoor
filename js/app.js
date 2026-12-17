@@ -1,27 +1,28 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=129';
-import { BikePhysics } from './physics.js?v=129';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=129';
-import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=129';
-import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=129';
-import { readActivityFiles } from './activity.js?v=129';
-import { Scene3D } from './scene.js?v=129';
-import { Hud, toast } from './hud.js?v=129';
-import { download } from './tcx.js?v=129';
-import { buildFit } from './fit.js?v=129';
-import { Bridge } from './connect.js?v=129';
-import { PlaceNamer } from './places.js?v=129';
-import { ViewerSim } from './viewsim.js?v=129';
-import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=129';
-import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=129';
-import { TrainerDiag } from './diag.js?v=129';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=130';
+import { BikePhysics } from './physics.js?v=130';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=130';
+import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=130';
+import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=130';
+import { readActivityFiles } from './activity.js?v=130';
+import { Scene3D } from './scene.js?v=130';
+import { Hud, toast } from './hud.js?v=130';
+import { download } from './tcx.js?v=130';
+import { buildFit } from './fit.js?v=130';
+import { Bridge } from './connect.js?v=130';
+import { PlaceNamer } from './places.js?v=130';
+import { ViewerSim } from './viewsim.js?v=130';
+import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=130';
+import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=130';
+import { TrainerDiag } from './diag.js?v=130';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=129';
-import { Weather, PRESETS } from './weather.js?v=129';
-import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState, equipped } from './shop.js?v=129';
-import { showHome3D } from './home3d.js?v=129';
-import { LiveCast, liveIdentity, liveLink } from './live.js?v=129';
-import { OutdoorRide } from './outdoor.js?v=129';
+import { MiniEarth } from './minimap3d.js?v=130';
+import { Weather, PRESETS } from './weather.js?v=130';
+import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState, equipped } from './shop.js?v=130';
+import { initAchv, renderAchv, achvCheck, achvOverview, achvSummaryText } from './achievements.js?v=130';
+import { showHome3D } from './home3d.js?v=130';
+import { LiveCast, liveIdentity, liveLink } from './live.js?v=130';
+import { OutdoorRide } from './outdoor.js?v=130';
 const mini = new MiniEarth('minimap3d');
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
 async function setupMini(toon) {
@@ -41,7 +42,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.49';
+const APP_VERSION = 'v0.9.50';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -160,6 +161,7 @@ function go(page) {
   if (page === 'workouts') renderWorkouts();
   if (page === 'diag') diag.show(); else diag.hide();
   if (page === 'shop') renderShop(); else stopShopPreview();
+  if (page === 'achv') renderAchv();
   $('setup').scrollTop = 0;
 }
 for (const b of document.querySelectorAll('#setup [data-go]')) b.addEventListener('click', () => go(b.dataset.go));
@@ -180,6 +182,11 @@ function renderHome() {
     kpi('FTP', fmtN(settings.ftp), 'W') + kpi('W/kg', fmtN(settings.ftp / settings.riderKg, 2)) +
     kpi('Sesiones', fmtN(t.n)) + kpi('Distancia total', fmtN(t.km, t.km < 10 ? 1 : 0), 'km');
   $('home-points').textContent = `${fmtN(points())} pts`;
+  const ao = achvOverview();
+  $('home-achv').textContent = `${ao.lv} de ${ao.lvTot} niveles · ${ao.tr} de ${ao.trTot} trofeos`;
+  $('home-achv-bar').style.width = `${Math.round(((ao.lv + ao.tr) / (ao.lvTot + ao.trTot)) * 100)}%`;
+  $('home-achv-pend').hidden = !ao.pending;
+  $('home-achv-pend').textContent = `${ao.pending} por recoger · +${fmtN(ao.pendingPts)} pts`;
   updateIonUi();
   const bt = settings.bikeType === 'montana' ? 'montana' : 'carretera';
   showHome3D($('home-3d'), bt, equipped());
@@ -991,7 +998,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=129');
+      const { SceneCartoon } = await import('./cartoon.js?v=130');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
@@ -1398,6 +1405,7 @@ function finish(completed) {
       date: startTime || Date.now(), route: player ? `${player.w.name} · ${route.name}` : route.name, km: stats.distance / 1000, time: stats.elapsed,
       ascent: stats.ascent, avgP: stats.avgPower, np: stats.np, tss: stats.tss(ftp), kcal: stats.kcal,
       hrAvg: stats.avgHr, hrMax: stats.hrMax, best: { ...stats.best },
+      ...(player ? { wk: true, wkDone: !!player.done, wkPerfect: player.summary().perfect, wkBlocks: player.summary().n } : {}),
     });
     const ch = syncAutoFtp();
     if (ch) rows.push(['Nuevo FTP', `${ch.to} W (antes ${ch.from} W)`]);
@@ -1406,6 +1414,8 @@ function finish(completed) {
       const N = { 5: '5 s', 60: '1 min', 300: '5 min', 1200: '20 min', 3600: '60 min' };
       rows.push(['Nuevas mejores marcas', beaten.map((w) => `${N[w]}: ${Math.round(stats.best[w])} W`).join(' · ')]);
     }
+    const fresh = achvCheck();
+    if (fresh.length) rows.push(['Logros y trofeos nuevos', esc(achvSummaryText(fresh))]);
   }
   $('summary-title').textContent = completed ? '¡Ruta completada!' : 'Sesión terminada';
   $('summary-table').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
@@ -1480,6 +1490,8 @@ function applyImport(r, st, extra = '') {
     (r.failed ? ` · ${r.failed} no se pudieron leer` : '') + '.' + extra;
   const ch = syncAutoFtp();
   if (ch) st.textContent += ` Tu FTP sube de ${ch.from} a ${ch.to} W.`;
+  const fresh = achvCheck();
+  if (fresh.length) st.textContent += ` Has desbloqueado ${fresh.length} ${fresh.length === 1 ? 'logro o trofeo' : 'logros y trofeos'}: recógelos en Logros y trofeos.`;
   renderProfile();
   renderHome();
 }
@@ -1706,6 +1718,7 @@ $('bk-import').addEventListener('change', async (e) => {
 
 $('app-version').textContent = APP_VERSION;
 initShop();
+initAchv({ points, onChange: () => { $('home-points').textContent = `${fmtN(points())} pts`; } });
 go('home');
 
 devStatus();

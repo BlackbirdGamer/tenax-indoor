@@ -13,9 +13,10 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=129" rel="stylesheet" />
+  <link href="css/style.css?v=130" rel="stylesheet" />
   <link href="css/mobile.css?v=2" rel="stylesheet" />
   <link href="css/update.css?v=2" rel="stylesheet" />
+  <link href="css/achv.css?v=1" rel="stylesheet" />
   <script src="js/mobile.js?v=1"></script>
 </head>
 <body>
@@ -68,6 +69,14 @@
             <span class="tx"><b>Configuración</b><small>Terreno 3D, rodillo y copia de seguridad</small><em id="home-ion" class="ion-nudge" hidden>Pon tu clave 3D gratis</em></span>
           </button>
         </div>
+
+        <button type="button" class="achv-home" data-go="achv">
+          <span class="ah-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6"/></svg></span>
+          <span class="ah-tx"><b>Logros y trofeos</b><small id="home-achv">Retos con niveles y trofeos que dan puntos TENAX</small></span>
+          <span class="ah-bar"><span id="home-achv-bar"></span></span>
+          <em id="home-achv-pend" class="ah-pend" hidden></em>
+          <span class="ah-go">›</span>
+        </button>
 
         <div class="kpis" id="home-kpis"></div>
 
@@ -340,7 +349,7 @@
         <h2 class="ptitle">Tienda</h2>
         <div class="sh-head">
           <div class="sh-pts"><span>Tus puntos</span><b id="shop-points">0</b></div>
-          <p class="mut small">Ganas <b>1 punto por km</b> y <b>1 por cada 10 m de desnivel</b> en cada sesión, también en las salidas importadas. Empiezas con 300 de regalo. Pronto sumarán también los logros. Todo es estético: no cambia la potencia ni la velocidad.</p>
+          <p class="mut small">Ganas <b>1 punto por km</b> y <b>1 por cada 10 m de desnivel</b> en cada sesión, también en las salidas importadas. Empiezas con 300 de regalo. También suman los <a href="#" data-go="achv">logros y trofeos</a>. Todo es estético: no cambia la potencia ni la velocidad.</p>
         </div>
         <div id="shop-groups" class="sh-groups" role="tablist"></div>
         <div class="sh-main">
@@ -362,6 +371,36 @@
             <div id="shop-grid" class="sh-grid"></div>
             <p id="shop-empty" class="mut" hidden></p>
           </div>
+        </div>
+      </div>
+
+      <!-- Logros y trofeos -->
+      <div id="pg-achv" class="page" hidden>
+        <button class="back" data-go="home">‹ Inicio</button>
+        <h2 class="ptitle">Logros y trofeos</h2>
+        <div class="achv-head">
+          <div id="achv-ring" class="achv-ring"><b id="achv-pct">0 %</b></div>
+          <div class="achv-sum">
+            <p id="achv-count"></p>
+            <p class="mut small">Ganado con logros: <b id="achv-earned">0 pts</b> · Tus puntos: <b id="achv-points"></b></p>
+            <p class="mut small">Todo se calcula con tu historial, también con las salidas importadas. Cada nivel y cada trofeo dan puntos TENAX para la tienda: pulsa <b>Recoger</b> para sumarlos.</p>
+          </div>
+          <button type="button" id="achv-all" class="achv-all" hidden></button>
+        </div>
+        <div class="seg achv-tabs">
+          <button type="button" data-atab="ach">Logros <em hidden></em></button>
+          <button type="button" data-atab="tro">Trofeos <em hidden></em></button>
+        </div>
+        <div id="achv-ach">
+          <div class="achv-bar">
+            <div id="achv-cats" class="achv-cats"></div>
+            <label class="achv-sort">Ordenar<select id="achv-sort"><option value="cat">Por categoría</option><option value="prog">Más cerca del siguiente nivel</option><option value="done">Más niveles primero</option></select></label>
+          </div>
+          <div id="achv-grid" class="achv-grid"></div>
+          <p class="mut small">Niveles: <span class="achv-legend"></span> Toca un logro para ver todos sus niveles.</p>
+        </div>
+        <div id="achv-tro" hidden>
+          <div id="achv-shelf" class="achv-shelf"></div>
         </div>
       </div>
 
@@ -695,7 +734,7 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=129"></script>
+  <script type="module" src="js/app.js?v=130"></script>
   <script src="js/update.js?v=2" defer></script>
 </body>
 </html>
