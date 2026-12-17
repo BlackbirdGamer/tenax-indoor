@@ -11,7 +11,7 @@ const SYNC_KEY = 'tenax.sync';     // { uid, since, h: {clave: huella}, t: {clav
 const SKIP_KEY = 'tenax.account.skip';
 const DB_NAME = 'rodillo3d';
 // Claves del navegador que viajan con la cuenta (gana el cambio más reciente)
-const LS_SYNC = ['settings', 'ext', 'ftpSrc', 'shop', 'achv', 'wkdone', 'wkfav', 'workouts', 'live', 'liveRace'];
+const LS_SYNC = ['settings', 'ext', 'ftpSrc', 'shop', 'achv', 'wkdone', 'wkfav', 'workouts', 'live', 'liveRace', 'goals'];
 const LOCAL_ONLY_SETTINGS = ['workerKey', 'workerUrl']; // clave de dueño y puente propio: solo en este aparato
 const H_KEY = 'rodillo3d.history', R_KEY = 'rodillo3d.records';
 

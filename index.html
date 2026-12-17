@@ -19,6 +19,7 @@
   <link href="css/achv.css?v=1" rel="stylesheet" />
   <link href="css/shell.css?v=1" rel="stylesheet" />
   <link href="css/account.css?v=1" rel="stylesheet" />
+  <link href="css/rings.css?v=1" rel="stylesheet" />
   <script src="js/mobile.js?v=3"></script>
 </head>
 <body>
@@ -42,6 +43,7 @@
       <div id="pg-home" class="page">
         <p class="hello">Hola, <b id="hello-name">ciclista</b></p>
         <button type="button" id="upd-home" class="upd-home" data-go="config" hidden><span class="uh-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg></span><span class="uh-tx"><b>Actualización pendiente</b><small id="upd-home-tx">Hay una versión nueva sin instalar. Toca para ver las novedades y actualizar.</small><ul id="upd-home-news" class="uh-news" hidden></ul></span><span class="uh-go">›</span></button>
+        <section id="home-rings" class="rings" aria-label="Tus anillos de la semana"></section>
         <div id="home-3d" class="home-3d wait" role="img" aria-label="Tu ciclista con su bici"><button class="h3d-go" data-go="shop">Equipar ›</button></div>
         <button class="hero" data-go="workouts">
           <span class="ico"><svg viewBox="0 0 24 24"><path d="M3 20V10m6 10V4m6 16v-8m6 8V7" /></svg></span>
@@ -80,7 +82,7 @@
           <span class="ah-go">›</span>
         </button>
 
-        <div class="kpis" id="home-kpis"></div>
+        <div class="hstats" id="home-kpis"></div>
 
         <div class="block">
           <h2>Dispositivos</h2>
@@ -292,6 +294,10 @@
               <small id="ftp-src"></small>
             </div>
             <p class="ftp-what">Es la potencia que puedes mantener alrededor de una hora. Con él la app calcula tus zonas, la dureza de cada sesión (TSS) y la potencia de los entrenamientos ERG.</p>
+          </div>
+          <div class="ftp-test">
+            <p><b>¿De dónde sale?</b> En automático se calcula con tus salidas en exterior (Strava o archivos) junto con tus entrenamientos en rodillo en la app, de los últimos 3 meses. Para sacar una marca más exacta, haz uno de los tests FTP de la app: 20 minutos, 2 × 8 minutos o rampa.</p>
+            <button type="button" id="ftp-tests" class="ftp-imp">Hacer un test FTP ›</button>
           </div>
           <div class="ftp-mode" role="radiogroup" aria-label="Cómo se fija tu FTP">
             <button type="button" data-mode="auto" role="radio">Automático</button>
@@ -833,8 +839,8 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/account.js?v=1"></script>
-  <script type="module" src="js/app.js?v=147"></script>
+  <script type="module" src="js/account.js?v=2"></script>
+  <script type="module" src="js/app.js?v=148"></script>
   <script src="js/update.js?v=3" defer></script>
   <script src="js/shell.js?v=1" defer></script>
 </body>

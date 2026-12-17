@@ -21,6 +21,7 @@ import { Weather, PRESETS } from './weather.js?v=142';
 import { initShop, renderShop, stopShopPreview, points, pointsFor, shopState, setShopState, equipped } from './shop.js?v=142';
 import { initAchv, renderAchv, achvCheck, achvOverview, achvSummaryText } from './achievements.js?v=142';
 import { showHome3D } from './home3d.js?v=142';
+import { ringsHtml, statsHtml, saveGoals } from './homestats.js?v=1';
 import { LiveCast, liveIdentity, liveLink } from './live.js?v=142';
 import { OutdoorRide } from './outdoor.js?v=142';
 import { activeRace, loadRace, initRaceUI } from './race.js?v=142';
@@ -44,7 +45,7 @@ function miniTick(now) {
 const namer = new PlaceNamer();
 
 // Al subir la versión, añade arriba en novedades.json lo que trae (se enseña antes de actualizar).
-const APP_VERSION = 'v0.9.72';
+const APP_VERSION = 'v0.9.74';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -178,10 +179,11 @@ function totals() {
 }
 function renderHome() {
   $('hello-name').textContent = settings.name || 'ciclista';
-  const t = totals();
-  $('home-kpis').innerHTML =
-    kpi('FTP', fmtN(settings.ftp), 'W') + kpi('W/kg', fmtN(settings.ftp / settings.riderKg, 2)) +
-    kpi('Sesiones', fmtN(t.n)) + kpi('Distancia total', fmtN(t.km, t.km < 10 ? 1 : 0), 'km');
+  const h = history();
+  try {
+    $('home-rings').innerHTML = ringsHtml({ h, strava: !!bridge.strava, syncing: stravaSyncing });
+    $('home-kpis').innerHTML = statsHtml({ h, ftp: settings.ftp, kg: settings.riderKg, ins: ftpInsight(), auto: !!settings.autoFtp });
+  } catch (e) { console.warn('Inicio', e); }
   $('home-points').textContent = `${fmtN(points())} pts`;
   const ao = achvOverview();
   $('home-achv').textContent = `${ao.lv} de ${ao.lvTot} niveles · ${ao.tr} de ${ao.trTot} trofeos`;
@@ -192,6 +194,27 @@ function renderHome() {
   const bt = settings.bikeType === 'montana' ? 'montana' : 'carretera';
   showHome3D($('home-3d'), bt, equipped());
 }
+// Botones de los anillos y de los datos destacados de Inicio
+function homeAction(e) {
+  const b = e.target.closest('[data-rg]');
+  if (!b) return;
+  const a = b.dataset.rg, form = $('home-rings').querySelector('.rg-goals');
+  if (a === 'strava') return $('btn-strava').click();
+  if (a === 'sync') { syncStrava(); return setTimeout(renderHome, 50); }
+  if (a === 'route') return go('route');
+  if (a === 'tests') { go('workouts'); return setTimeout(() => openWkCat('tests'), 30); }
+  if (a === 'goals') { form.hidden = !form.hidden; if (!form.hidden) form.querySelector('input').focus(); return; }
+  if (a === 'close') { form.hidden = true; return; }
+  if (a === 'auto') { saveGoals({ mode: 'auto' }); renderHome(); return toast('Objetivos automáticos: tu media reciente +10 %'); }
+}
+$('home-rings').addEventListener('click', homeAction);
+$('home-kpis').addEventListener('click', homeAction);
+$('home-rings').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target), g = { mode: 'manual' };
+  for (const k of ['km', 'h', 'up']) { const v = Number(String(f.get(k)).replace(',', '.')); if (v > 0) g[k] = v; }
+  saveGoals(g); renderHome(); toast('Objetivos guardados');
+});
 // Datos que llegan de Garmin o Strava (tienen prioridad); si no hay, lo que escribe el usuario o lo calculado con sus sesiones
 const EXT_KEY = 'rodillo3d.ext';
 function ext() { try { return JSON.parse(localStorage.getItem(EXT_KEY) || '{}'); } catch { return {}; } }
@@ -254,7 +277,7 @@ function renderFtpCard() {
   $('ftp-val').textContent = fmtN(settings.ftp);
   $('ftp-wkg').textContent = settings.riderKg ? `${fmtN(settings.ftp / settings.riderKg, 2)} W/kg` : '';
   const src = localStorage.getItem('rodillo3d.ftpSrc');
-  $('ftp-src').textContent = auto ? (src === 'auto' ? 'Calculado con tus salidas' : 'Se actualizará con tus salidas') : 'Introducido por ti';
+  $('ftp-src').textContent = auto ? (src === 'auto' ? 'Calculado con tus salidas y tus sesiones en rodillo' : 'Se actualizará con tus salidas y tus sesiones en rodillo') : 'Introducido por ti';
   for (const b of document.querySelectorAll('#ftp-card [data-mode]')) b.setAttribute('aria-checked', String((b.dataset.mode === 'auto') === auto));
   $('ftp-manual').hidden = auto;
   $('ftp-auto').hidden = !auto;
@@ -284,6 +307,7 @@ for (const b of document.querySelectorAll('#ftp-card [data-mode]')) {
     toast(ch ? `FTP calculado: ${ch.to} W` : auto ? 'La app irá ajustando tu FTP con tus salidas' : 'Ahora tu FTP lo pones tú', 3000);
   });
 }
+$('ftp-tests').onclick = () => { go('workouts'); setTimeout(() => openWkCat('tests'), 30); };
 $('ftp-lower').onclick = () => { const { est } = ftpInsight(); if (est) { setFtp(est); renderProfile(); renderHome(); toast(`FTP: ${est} W`); } };
 $('ftp-howto').onclick = (e) => {
   e.preventDefault();
@@ -1727,7 +1751,7 @@ $('btn-strava').onclick = async () => {
 };
 // ---------- Leer las salidas de Strava (FTP, mejores potencias, pulso) ----------
 const SYNC_KEY = 'rodillo3d.stravaSync';
-let stravaSyncing = false;
+var stravaSyncing = false; // var: renderHome lo lee antes de llegar aquí
 function stravaToSession(r) {
   const st = r.streams;
   if (st?.watts?.data?.length && st?.time?.data?.length) {

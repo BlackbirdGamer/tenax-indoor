@@ -1,6 +1,12 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.74", "fecha": "2026-12-17", "novedades": [
+      "Inicio nuevo: tus anillos de la semana, como los del iPhone, con distancia, tiempo y desnivel. Ciérralos todos.",
+      "Suman tus salidas de Strava y tus sesiones en la app. Los objetivos se ponen solos con tu media reciente, o los cambias tú en «Objetivos».",
+      "Debajo, tus datos destacados: FTP y su tendencia, el mes frente al anterior, mejores potencias, racha de semanas y tu última salida.",
+      "Junto al FTP se explica de dónde sale (salidas en exterior y rodillo) y hay un botón para hacer un test FTP y afinarlo."
+    ] },
     { "version": "v0.9.72", "fecha": "2026-12-17", "novedades": [
       "Con Strava conectado, la app lee tus salidas en bici de los últimos 3 meses: tu FTP, tus mejores potencias y tu pulso máximo se calculan con ellas.",
       "Al conectar Strava se traen solas, y después cada día las nuevas. También puedes pulsar «Traer mis salidas» en el recuadro de Strava o en «Tu FTP».",
