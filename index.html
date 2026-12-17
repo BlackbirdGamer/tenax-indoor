@@ -320,21 +320,24 @@
           </div>
         </div>
         <div class="block">
-          <h3>Conexiones: Garmin y Strava</h3>
-          <p class="mut small">Funcionan a través de tu propio puente gratuito en Cloudflare (instrucciones en la carpeta <i>worker</i>). Tus claves se quedan en Cloudflare, no en esta web.</p>
-          <div class="form">
-            <label class="fld">Dirección del puente<input id="set-workerUrl" type="url" placeholder="https://tenax.tu-usuario.workers.dev" autocomplete="off" /></label>
-            <label class="fld">Clave de la app (APP_KEY)<input id="set-workerKey" type="password" autocomplete="off" /></label>
-          </div>
-          <div class="rbtns"><button id="btn-bridge-test" class="ghost">Probar conexión</button></div>
-          <p id="bridge-status" class="mut small"></p>
+          <h3>Conexiones: Strava y Garmin</h3>
           <h3 class="sub">Strava</h3>
-          <p class="mut small"><b>Necesitas Strava de pago (suscripción)</b>: desde 2026 Strava solo deja crear la app de conexión a suscriptores. Con ella, al terminar cada sesión puedes subirla a Strava con un botón.</p>
-          <div class="rbtns"><button id="btn-strava" class="ghost">Conectar con Strava</button></div>
+          <p class="mut small">Pulsa el botón, entra con tu cuenta de Strava y acepta. No hace falta crear nada ni pagar: al terminar cada sesión se sube a tu Strava con un botón, o sola si lo marcas.</p>
+          <div class="rbtns"><button id="btn-strava" class="primary">Conectar con Strava</button></div>
           <p id="strava-state" class="mut small"></p>
           <label class="chk wide"><input id="set-autoStrava" type="checkbox" /> <span>Subir a Strava automáticamente al terminar cada sesión</span></label>
           <h3 class="sub">Garmin Connect</h3>
-          <p class="mut small">Gratis. Con la clave personal de Garmin en el puente, en <i>Datos personales</i> aparece el botón <b>Traer salidas de Garmin</b>: importa tus salidas en bici, tu FC máxima y tu VO2 máx. Para llevar a Garmin tus sesiones de rodillo usa <b>Subir a Garmin Connect</b> al terminar: Garmin no deja que ninguna app suba actividades por ti, así que se descarga el FIT y se abre su página de importar.</p>
+          <p class="mut small">Al terminar cada sesión pulsa <b>Subir a Garmin Connect</b>: se descarga la sesión en FIT y se abre la página de importar de Garmin, donde arrastras el archivo. Garmin no deja que las apps suban actividades por ti. Para traer tus salidas de Garmin, en <i>Datos personales</i> puedes importar sus archivos FIT o el ZIP de exportación.</p>
+          <details class="howto">
+            <summary>Avanzado: puente propio y clave personal de Garmin</summary>
+            <p class="small">Solo si tienes tu propio puente en Cloudflare (instrucciones en la carpeta <i>worker</i> del proyecto). Con tu clave personal de Garmin, aparece en <i>Datos personales</i> el botón <b>Traer salidas de Garmin</b>, que importa tus salidas en bici, tu FC máxima, en reposo y tu VO2 máx.</p>
+            <div class="form">
+              <label class="fld">Dirección del puente<input id="set-workerUrl" type="url" placeholder="Vacío = puente de TENAX" autocomplete="off" /></label>
+              <label class="fld">Clave de la app (APP_KEY)<input id="set-workerKey" type="password" autocomplete="off" /></label>
+            </div>
+            <div class="rbtns"><button id="btn-bridge-test" class="ghost">Probar conexión</button></div>
+            <p id="bridge-status" class="mut small"></p>
+          </details>
         </div>
         <div class="block">
           <h3>Copia de seguridad</h3>
@@ -524,6 +527,6 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=103"></script>
+  <script type="module" src="js/app.js?v=104"></script>
 </body>
 </html>

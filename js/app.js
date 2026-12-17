@@ -9,7 +9,7 @@ import { Scene3D } from './scene.js?v=102';
 import { Hud, toast } from './hud.js?v=102';
 import { download } from './tcx.js?v=102';
 import { buildFit } from './fit.js?v=102';
-import { Bridge } from './connect.js?v=103';
+import { Bridge } from './connect.js?v=104';
 import { PlaceNamer } from './places.js?v=102';
 import { ViewerSim } from './viewsim.js?v=102';
 import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, blockStars } from './workouts.js?v=102';
@@ -38,7 +38,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.25';
+const APP_VERSION = 'v0.9.26';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -1244,9 +1244,9 @@ $('act-files').onchange = async (e) => {
 const bridge = new Bridge(settings);
 function renderConnections() {
   const ok = bridge.configured;
-  $('btn-garmin').hidden = !ok;
+  $('btn-garmin').hidden = !(ok && bridge.owner);
   const sv = bridge.strava;
-  $('strava-state').textContent = sv ? `Conectado${sv.name ? ' como ' + sv.name : ''}` : (ok ? 'Sin conectar' : 'Configura antes el puente');
+  $('strava-state').textContent = sv ? `Conectado${sv.name ? ' como ' + sv.name : ''}` : (ok ? 'Sin conectar' : 'Muy pronto: la conexión con Strava se está activando');
   $('btn-strava').textContent = sv ? 'Desconectar Strava' : 'Conectar con Strava';
   $('btn-strava').disabled = !ok && !sv;
   $('btn-upload-strava').hidden = !sv;
@@ -1259,15 +1259,15 @@ $('btn-bridge-test').onclick = async () => {
   st.textContent = 'Probando…';
   try {
     const p = await bridge.ping();
-    st.textContent = `Puente conectado · Garmin: ${p.garmin ? 'listo' : 'falta la clave'} · Strava: ${p.strava ? 'listo' : 'faltan los datos de la app'}`;
+    st.textContent = `Puente conectado · Strava: ${p.strava ? 'listo' : 'faltan los datos de la app'}` + (bridge.owner ? ` · Garmin: ${p.garmin ? 'listo' : p.owner ? 'falta la clave' : 'APP_KEY incorrecta'}` : '');
   } catch (e) { st.textContent = 'No responde: ' + e.message; }
   renderConnections();
 };
 $('btn-strava').onclick = async () => {
-  if (bridge.strava) { bridge.strava = null; renderConnections(); return toast('Strava desconectado de este dispositivo'); }
+  if (bridge.strava) { await bridge.stravaDisconnect(); renderConnections(); return toast('Strava desconectado'); }
   try {
     const p = await bridge.ping();
-    if (!p.stravaClientId) return toast('Faltan los datos de tu app de Strava en el puente');
+    if (!p.stravaClientId) return toast('La conexión con Strava aún no está activa');
     bridge.stravaAuthorize(p.stravaClientId);
   } catch (e) { toast('No se pudo conectar: ' + e.message); }
 };

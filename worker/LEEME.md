@@ -1,50 +1,43 @@
-# Conectar TENAX Indoor con Garmin y Strava
+# Conexión de TENAX Indoor con Strava y Garmin
 
-Todo es gratis salvo Strava, que exige suscripción de pago. Se hace una sola vez y se tarda unos 15 minutos.
-Tus claves se pegan solo en Cloudflare. No van en la web ni en GitHub.
+TENAX tiene **un solo puente** (un Cloudflare Worker gratuito) para todos sus usuarios. Lo monta el dueño de la app **una vez**.
+Después, cada usuario solo pulsa **Conectar con Strava**, entra con su cuenta y acepta. No crea claves, apps ni cuentas nuevas, y no paga nada.
 
-## 1. Clave personal de Garmin (gratis)
-1. Entra en https://connect.garmin.com/app/settings/personalApiToken
-2. Pulsa **Crear clave**, acepta las condiciones y elige la caducidad. Un año es lo más cómodo.
-3. Copia la clave y guárdala un momento. Solo se muestra una vez.
+## Lo que hace el dueño de la app (una sola vez, unos 15 minutos)
 
-## 2. App de Strava (requiere Strava de pago)
-1. Entra en https://www.strava.com/settings/api
-2. Rellena el formulario:
+### 1. App de TENAX en Strava
+Strava exige que la cuenta que crea la app tenga suscripción de pago (es su regla desde junio de 2026; los usuarios no la necesitan).
+1. Entra en https://www.strava.com/settings/api con tu cuenta.
+2. Rellena:
    - Nombre de la aplicación: `TENAX Indoor`
    - Categoría: `Training`
    - Sitio web: `https://blackbirdgamer.github.io/rodillo3d/`
    - **Dominio de devolución de llamada de autorización**: `blackbirdgamer.github.io`
-3. Guarda los cambios. Apunta el **ID de cliente** (un número) y el **Secreto de cliente**.
+   - Sube el logo de TENAX como icono.
+3. Guarda. Apunta el **ID de cliente** y el **Secreto de cliente** (el secreto no lo pegues en ningún chat).
+4. En esa misma página, sube la capacidad de 1 a **10 deportistas** (es automático, sin revisión).
+5. Cuando quieras abrir la app a más de 10 personas, pide la **revisión** de Strava desde esa página. Con ella se llega hasta 9.999 usuarios. Strava no da plazos.
 
-## 3. Puente en Cloudflare (gratis)
-1. Crea una cuenta en https://dash.cloudflare.com/sign-up
-2. Ve a **Workers y Pages › Crear › Worker** (empieza con "Hello World").
-3. Llámalo `tenax` y pulsa **Desplegar**.
-4. Pulsa **Editar código**. Borra todo lo que haya y pega el contenido completo de `tenax-worker.js`, que está en esta carpeta.
-5. Pulsa **Desplegar**.
-6. En el Worker ve a **Configuración › Variables y secretos**. Añade estos cinco como tipo **Secreto**:
+### 2. Puente en Cloudflare
+1. Crea una cuenta gratis en https://dash.cloudflare.com/sign-up
+2. **Workers y Pages › Crear › Worker**, llámalo `tenax` y pulsa **Desplegar**.
+3. **Editar código**: borra todo, pega el contenido completo de `tenax-worker.js` y pulsa **Desplegar**.
+4. **Configuración › Variables y secretos**, añade como tipo **Secreto**:
 
    | Nombre | Valor |
    |---|---|
-   | `GARMIN_API_KEY` | la clave del paso 1 |
-   | `STRAVA_CLIENT_ID` | el ID de cliente del paso 2 |
-   | `STRAVA_CLIENT_SECRET` | el secreto de cliente del paso 2 |
-   | `APP_KEY` | una contraseña larga que inventes tú, por ejemplo de 20 letras y números |
-   | `ALLOWED_ORIGIN` | `https://blackbirdgamer.github.io` |
+   | `STRAVA_CLIENT_ID` | el ID de cliente del paso 1 |
+   | `STRAVA_CLIENT_SECRET` | el secreto de cliente del paso 1 |
 
-7. Copia la dirección del Worker. Se parece a `https://tenax.TU-USUARIO.workers.dev`.
+5. Copia la dirección del Worker (algo como `https://tenax.TU-USUARIO.workers.dev`). **No es secreta**: se escribe dentro de la app (`js/connect.js`, `TENAX_BRIDGE`) y a partir de ahí el botón funciona para todo el mundo.
 
-## 4. En la app (en cada dispositivo: PC, iPad, móvil)
-1. Ve a **Configuración › Conexiones**.
-2. Pega la dirección del puente y tu `APP_KEY`.
-3. Pulsa **Probar conexión**. Debe decir "Garmin: listo · Strava: listo".
-4. Pulsa **Conectar con Strava** y acepta los permisos. Deja marcado el de subir actividades.
-5. En **Datos personales** pulsa **Traer salidas de Garmin**.
+### 3. Garmin (solicitud)
+Garmin no deja a ninguna app subir actividades a Garmin Connect. Para **leer** las salidas de cada usuario con un botón hay que pedir el acceso **Starter** (gratis hasta unos 1.000 usuarios) en
+https://developerportal.garmin.com/developer-programs/connect-developer-api
+Mientras Garmin no lo apruebe, los usuarios llevan sus sesiones a Garmin con el botón **Subir a Garmin Connect** (descarga el FIT y abre la página de importar de Garmin).
 
-Para Garmin no hace falta conectar nada más. Al terminar cada sesión de rodillo aparece el botón **Subir a Strava** (o marca *Subir a Strava automáticamente* en Conexiones).
-
-**Llevar las sesiones a Garmin Connect:** Garmin no deja que ninguna app suba actividades por ti con la clave personal (solo lectura). Al terminar pulsa **Subir a Garmin Connect**: se descarga el archivo FIT y se abre la página de importar de Garmin, donde lo arrastras. Tener Garmin enlazado con Strava no ayuda aquí: ese enlace solo manda de Garmin a Strava, nunca al revés.
-
-## Cuando caduque la clave de Garmin
-Garmin avisa por correo una semana antes. Crea otra clave (paso 1) y cámbiala en Cloudflare, en `GARMIN_API_KEY`.
+## Opcional: tu propia cuenta de Garmin (solo para ti)
+Con la clave personal de Garmin puedes traer tus salidas, FC y VO2 máx a tu TENAX. Esa clave lee solo tu cuenta; no sirve para otros usuarios.
+1. Crea la clave en https://connect.garmin.com/app/settings/personalApiToken (elige 1 año). Solo se muestra una vez.
+2. Añade en el Worker los secretos `GARMIN_API_KEY` (la clave) y `APP_KEY` (una contraseña larga que inventes).
+3. En TENAX: **Configuración › Conexiones › Avanzado**, escribe tu `APP_KEY` y pulsa **Probar conexión**. En *Datos personales* aparecerá **Traer salidas de Garmin**.

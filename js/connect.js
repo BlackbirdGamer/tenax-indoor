@@ -1,16 +1,22 @@
-// Conexión con Garmin Connect y Strava a través de tu propio puente (Cloudflare Worker, carpeta worker/).
-// Los tokens de Strava se guardan solo en este navegador. La clave de Garmin y el secreto de Strava viven en el Worker.
+// Conexión con Strava (y Garmin personal, opcional) a través del puente de TENAX (Cloudflare Worker, carpeta worker/).
+// El usuario no configura nada: pulsa «Conectar con Strava» e inicia sesión. Sus tokens se guardan solo en este navegador.
+// El secreto de la app de Strava vive en el Worker. «Puente propio» (avanzado) permite usar otro Worker y tu clave de Garmin.
+
+// Dirección del puente oficial de TENAX (no es secreta). Vacía hasta que esté montado.
+export const TENAX_BRIDGE = '';
 
 const STRAVA_KEY = 'rodillo3d.strava';
 
 export class Bridge {
   constructor(settings) { this.settings = settings; }
-  get configured() { return !!(this.settings.workerUrl && this.settings.workerKey); }
+  get base() { return (this.settings.workerUrl || TENAX_BRIDGE || '').trim().replace(/\/+$/, ''); }
+  get configured() { return !!this.base; }
+  get owner() { return !!(this.settings.workerKey || '').trim(); }
 
   async call(path, { method = 'GET', body, headers = {}, raw = false } = {}) {
-    if (!this.configured) throw new Error('Configura primero el puente en Configuración › Conexiones');
-    const base = this.settings.workerUrl.trim().replace(/\/+$/, '');
-    const r = await fetch(base + path, { method, body, headers: { 'X-Tenax-Key': this.settings.workerKey.trim(), ...headers } });
+    if (!this.configured) throw new Error('La conexión con Strava aún no está disponible');
+    const key = (this.settings.workerKey || '').trim();
+    const r = await fetch(this.base + path, { method, body, headers: { ...(key ? { 'X-Tenax-Key': key } : {}), ...headers } });
     if (raw) { if (!r.ok) throw new Error(await errorText(r)); return r; }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || j.message || 'Error ' + r.status);
@@ -90,6 +96,12 @@ export class Bridge {
     const j = await this.call('/strava/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: p.get('code') }) });
     this.strava = { access: j.access_token, refresh: j.refresh_token, exp: j.expires_at, name: j.athlete?.firstname || '' };
     return true;
+  }
+
+  // Desconectar: Strava retira el permiso y se borran los tokens de este dispositivo
+  async stravaDisconnect() {
+    try { const tok = await this.stravaAccess(); await this.call('/strava/revoke', { method: 'POST', headers: { 'X-Strava-Token': tok } }); } catch (e) { console.warn(e); }
+    this.strava = null;
   }
 
   async stravaAccess() {
