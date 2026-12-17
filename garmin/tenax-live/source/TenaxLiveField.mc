@@ -79,7 +79,7 @@ class TenaxLiveField extends WatchUi.DataField {
         var loc = info.currentLocation;
         if (loc == null) { _state = "SIN GPS"; return; }
         var deg = loc.toDegrees();
-        var body = { "src" => "garmin", "lat" => deg[0], "lon" => deg[1] } as Dictionary<String, Object>;
+        var body = { "src" => "garmin", "lat" => deg[0], "lon" => deg[1] } as Dictionary<Object, Object>;
         if (info.altitude != null) { body["alt"] = info.altitude; }
         if (info.currentHeartRate != null) { body["hr"] = info.currentHeartRate; }
         if (info.currentPower != null) { body["p"] = info.currentPower; }
