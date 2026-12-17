@@ -1,6 +1,10 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.58", "fecha": "2026-12-17", "novedades": [
+      "Ruta 3D: en las curvas en cuesta y los caminos en zigzag la tierra ya no tapa el camino.",
+      "Ruta 3D: el ciclista ya no se queda parado ni da un salto al pasar junto a un camino que cruza."
+    ] },
     { "version": "v0.9.57", "fecha": "2026-12-17", "novedades": [
       "La velocidad del rodillo Zycle se ve bien (antes salía diez veces más baja).",
       "El informe del rodillo ya no muestra un nivel de resistencia sin sentido."
