@@ -1,6 +1,9 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.68", "fecha": "2026-12-17", "novedades": [
+      "Nuevo correo de contacto de TENAX en Configuración: tenax.oficial.health@gmail.com."
+    ] },
     { "version": "v0.9.67", "fecha": "2026-12-17", "novedades": [
       "Live: guía con dibujos, paso a paso, de cómo conectar Traccar con TENAX en el móvil."
     ] },
