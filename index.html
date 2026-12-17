@@ -13,7 +13,7 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=101" rel="stylesheet" />
+  <link href="css/style.css?v=102" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -195,6 +195,34 @@
               <option value="real">Realistas: 3D de Google (más pesados, en pruebas)</option>
             </select>
           </label>
+          <div class="wx-row">
+            <label class="fld">Clima
+              <select id="set-weather">
+              <option value="real">Tiempo real en la ruta (ahora)</option>
+              <option value="change">Cambiante (va variando)</option>
+              <option value="clear">Despejado</option>
+              <option value="partly">Nubes y claros</option>
+              <option value="cloudy">Nuboso</option>
+              <option value="overcast">Cubierto</option>
+              <option value="fog">Niebla</option>
+              <option value="drizzle">Llovizna</option>
+              <option value="rain">Lluvia</option>
+              <option value="storm">Tormenta</option>
+              <option value="snow">Nieve</option>
+              </select>
+            </label>
+            <label class="fld">Hora del día
+              <select id="set-weatherHour">
+              <option value="real">Hora real</option>
+              <option value="dawn">Amanecer</option>
+              <option value="morning">Mañana</option>
+              <option value="noon">Mediodía</option>
+              <option value="afternoon">Tarde</option>
+              <option value="sunset">Atardecer</option>
+              <option value="night">Noche</option>
+              </select>
+            </label>
+          </div>
           <p id="rd-save-wrap" class="small" hidden><a href="#" id="rd-save">Guardar esta ruta en «Mis rutas»</a></p>
           <div class="rbtns">
             <button id="btn-start" class="go big" disabled>Empezar a pedalear</button>
@@ -343,6 +371,14 @@
       <div class="box devices">
         <button id="dev-trainer" class="dev" title="Rodillo">🚲</button>
         <button id="dev-hr" class="dev" title="Pulso">❤</button>
+      </div>
+      <div class="box wx-box" id="wx-box" data-min="Clima">
+        <button id="wx-btn" class="wx-btn" title="Cambiar el clima o la hora"><span id="wx-icon" class="wx-icon">⛅</span><b id="wx-temp"></b><span class="wx-wind"><i id="wx-arrow">↑</i><span id="wx-wind">0</span> km/h</span></button>
+        <div id="wx-sub" class="wx-sub"></div>
+        <div id="wx-menu" class="wx-menu" hidden>
+          <label>Clima<select id="wx-mode"></select></label>
+          <label>Hora<select id="wx-hour"></select></label>
+        </div>
       </div>
       <div id="terrain-ahead" class="terrain-ahead" hidden></div>
       <div class="box stats" data-min="Estadísticas">

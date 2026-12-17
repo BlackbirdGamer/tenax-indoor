@@ -1,7 +1,8 @@
 // Vista 3D con CesiumJS: Google Photorealistic 3D Tiles (si hay clave) o relieve + satélite.
 /* global Cesium */
-import { Rider } from './rider.js?v=101';
-import { sampleAt } from './gpx.js?v=101';
+import { Rider } from './rider.js?v=102';
+import { sampleAt } from './gpx.js?v=102';
+import { RealWeather } from './weather-real.js?v=102';
 
 const TOUCH = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
 
@@ -142,6 +143,7 @@ export class Scene3D {
     const lon0 = route.lon[0];
     v.clock.shouldAnimate = false;
     v.clock.currentTime = Cesium.JulianDate.fromDate(new Date(Date.UTC(2025, 5, 21, 11) - (lon0 / 15) * 3600e3));
+    if (this.wx) { this.wx._ms = 0; this.wx.origin = null; }
     if (!this.riderObj) this.riderObj = new Rider(v);
     this.bikeKind = bikeKind;
     this.riderReady = this.riderObj.load(bikeKind).catch((e) => console.warn('No se pudo cargar el ciclista 3D', e));
@@ -312,6 +314,13 @@ export class Scene3D {
   // pasadas de exploración (otra vista) eso cancelaba en cada pasada lo que pedía la vista normal, y al
   // revés: ni la calle actual ni la de delante terminaban de cargar. Se vacía la lista antes de dibujar
   // para que todas las descargas lleguen a su fin (quedan en la memoria y se usan al llegar).
+  // Clima (weather.js): luz de la hora, nubes, niebla, lluvia y nieve
+  applyWeather(w, dt) {
+    if (!this.viewer) return;
+    if (!this.wx) this.wx = new RealWeather(this);
+    this.wx.update(w, dt);
+  }
+
   _keepRequests() { if (this.tileset?._requestedTilesInFlight) this.tileset._requestedTilesInFlight.length = 0; }
 
   render(route, distance, scout = true) {

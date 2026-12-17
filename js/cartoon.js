@@ -7,17 +7,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=101';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=102';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=101';
-import { applyKit } from './kit.js?v=101';
-import { equipped } from './shop.js?v=101';
-import { decodeMvt } from './mvt.js?v=101';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=101';
-import { Ortho, orthoCovers } from './ortho.js?v=101';
-import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=101';
-import { Facades } from './facades.js?v=101';
+import { RIDER_PARAMS } from './rider-params.js?v=102';
+import { applyKit } from './kit.js?v=102';
+import { equipped } from './shop.js?v=102';
+import { decodeMvt } from './mvt.js?v=102';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=102';
+import { Ortho, orthoCovers } from './ortho.js?v=102';
+import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=102';
+import { Facades } from './facades.js?v=102';
+import { ToonWeather } from './weather-toon.js?v=102';
 // Suelo del campo según la ortofoto (ver soilClass): verde, verde amarillento, rastrojo, arado, descampado, monte, roca
 const SOIL = ['#9cc56b', '#b2c274', '#d6c57c', '#c9a77c', '#d9cba6', '#8fae60', '#c6bfae'].map((h) => new THREE.Color(h));
 
@@ -255,10 +256,12 @@ export class SceneCartoon {
     scene.add(sky);
     this.sky = sky;
 
-    scene.add(new THREE.HemisphereLight(0xf4f9ff, 0xcfc6b0, 1.35));
+    this.hemi = new THREE.HemisphereLight(0xf4f9ff, 0xcfc6b0, 1.35);
+    scene.add(this.hemi);
     const sun = new THREE.DirectionalLight(0xfff6e6, 1.7);
     sun.position.set(-0.45, 0.8, 0.35);
     scene.add(sun);
+    this.sunLight = sun;
 
     this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.8, 1600);
     this.controls = new OrbitControls(this.camera, r.domElement);
@@ -2965,6 +2968,13 @@ export class SceneCartoon {
   }
 
   resetScout(d) { this.scoutD = d; }
+
+  // Clima (weather.js): cielo, luz, niebla, lluvia y nieve
+  applyWeather(w, dt) {
+    if (!this.renderer || !this.riderGroup) return;
+    if (!this.wx) this.wx = new ToonWeather(this);
+    this.wx.update(w, dt);
+  }
 
   preload(route, startDist, km, onProgress) {
     let cancelled = false;

@@ -20,6 +20,7 @@ App web para pedalear rutas GPX reales en un rodillo inteligente viendo el terre
 - HUD: velocidad, potencia con zona y W/kg, distancia, ascenso, tiempo, km restantes, potencia 3 s,
   medias, NP, IF, TSS, FC, cadencia, kcal, pendiente, perfil de los próximos 2 km, perfil completo
   con subidas, minimapa.
+- Clima: tiempo real en la posición de la ruta (Open-Meteo, sin clave), cambiante o elegido a mano (despejado, nubes, niebla, lluvia, tormenta, nieve) y hora del día con el sol real. En cartoon y realista.
 - Al terminar: resumen y descarga en TCX (Strava, Garmin Connect).
 
 ## Atajos
