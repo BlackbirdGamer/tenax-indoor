@@ -8,6 +8,7 @@
 //   bici:       frame cuadro, c1 bandas, c2 detalles, wh piezas claras, tape cinta, saddle sillín, rim llantas
 //   maillot p:  dibujo opcional { type: bandas|degradado|diagonal|lunares|pecho, c: color, ... } (kit.js)
 //   casco shape: carretera | aero (contrarreloj) | aerocarretera | ligero | urbano | mtb; size: talla 0,96..1,06
+//   bici tt: true = de contrarreloj/triatlón (acoples, manillar de cabra, sillín adelantado y postura acoplada)
 //   bici tubo: { w ancho, d canto (perfil), mat alu|acero|carbono } del cuadro (kit.js frameTubes)
 //   bidon:      b cuerpo, c tapón, logo color del nombre (lleva el escudo y el nombre de la marca a cada lado)
 //   ruedas:     depth perfil de la llanta (m), rim color, logo color de las letras, disc rueda trasera lenticular
@@ -267,6 +268,18 @@ for (const [brand, names] of Object.entries(FRAME_NAMES)) {
         { frame, c1, c2, wh: lum(frame) > 0.55 ? '#1a1b1e' : '#f2f2ee', logo: c1, tubo: { w, d, mat } }]);
     });
   });
+}
+
+// Bicis de contrarreloj / triatlón: cuadro de carbono enorme, acoples y manillar de cabra; el ciclista va acoplado
+// (postura de models/ciclista_tt_carretera.glb, la pone cartoon.js cuando colors.tt es true)
+const TT = { ferrovento: [['Crono', 'epica', 4200, 1.3, 2.5], ['Cronometro', 'legendaria', 6500, 1.5, 3.1]], windkant: [['Pfeil', 'epica', 4500, 1.3, 2.5], ['Zeitjäger', 'legendaria', 7000, 1.5, 3.1]] };
+for (const [brand, models] of Object.entries(TT)) {
+  const pal = PAL[brand], bn = BN[brand];
+  models.forEach(([model, rar, price, w, d], m) => [[m ? 3 : 2, 1], [m ? 0 : 4, 1]].forEach(([a, b], k) => {
+    const frame = pal[a][1], c1 = far(frame, pal), c2 = pal[b][1] === frame ? c1 : pal[b][1];
+    add([`${brand}-tt-${slug(model)}-${slug(pal[a][0])}`, brand, 'bici_carretera', `${bn} ${model} ${pal[a][0]} (contrarreloj)`, rar, price + k * 200,
+      { frame, c1, c2, wh: lum(frame) > 0.55 ? '#1a1b1e' : '#f2f2ee', logo: c1, tubo: { w, d, mat: 'carbono' }, tt: true }]);
+  }));
 }
 
 // Bidones: tres por marca, con los colores de su paleta (el nombre y el escudo van a los lados)

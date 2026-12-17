@@ -5,9 +5,9 @@
 // espalda del maillot (máscara models/kit_back.png: posición en la espalda de cada píxel) y en calcomanías planas
 // pegadas al tubo diagonal y a las llantas.
 import * as THREE from 'three';
-import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=159';
-import { buildGear, paintGear } from './gear.js?v=159';
-import { BRANDS } from './shop-brands.js?v=159';
+import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=160';
+import { buildGear, paintGear } from './gear.js?v=160';
+import { BRANDS } from './shop-brands.js?v=160';
 
 const BRAND = Object.fromEntries(BRANDS.map((b) => [b.id, b]));
 // rótulos TENAX en 3D del modelo, y casco y gafas de Blender (se cambian por los de gear.js, hechos a la medida de la cabeza)
@@ -42,9 +42,9 @@ function loadImgData(url) {
   }
   return imgData[url];
 }
-const loadMask = () => loadImgData('models/kit_mask.png?v=159');
-const loadBack = () => loadImgData('models/kit_back.png?v=159');
-const loadPos = () => loadImgData('models/kit_pos.png?v=159');
+const loadMask = () => loadImgData('models/kit_mask.png?v=160');
+const loadBack = () => loadImgData('models/kit_back.png?v=160');
+const loadPos = () => loadImgData('models/kit_pos.png?v=160');
 
 // Dibujos del maillot (sobre el color principal): p = { type, c, ... }. x = lado (+ izquierda), h = altura de pie (m).
 // Devuelve la mezcla 0..1 del color del dibujo, con borde suavizado (E m) para que no salga dentado.
@@ -145,6 +145,7 @@ export async function applyKit(root, equip, bikeKind) {
   try { bikeDecals(root, logos, look); } catch (e) { console.warn('Rótulos de la bici', e); }
   try { frameTubes(root, look); } catch (e) { console.warn('Cuadro de la bici', e); }
   try { await paintBottle(root, look); } catch (e) { console.warn('Bidón', e); }
+  try { ttCockpit(root, look); } catch (e) { console.warn('Acoples', e); }
   if (skin) await paintSkin(skin, look).catch((e) => console.warn('No se pudo pintar la equipación', e));
 }
 
@@ -287,12 +288,68 @@ function frameBottle(fr, st, W, D) {
   clearWheels(st.wheels, v, false);
   bo.mesh.position.copy(bo.pos0).add(v.sub(bo.contact));
 }
+// Contrarreloj: sillín 6,5 cm adelante y 1 cm más alto; la tija se inclina (más arriba, más se adelanta)
+const TT_SEAT = { dz: 0.065, dy: 0.01, y0: 0.8, y1: 0.94 };
+function seatShift(v, y0) {
+  const k = Math.max(0, Math.min(1, (y0 - TT_SEAT.y0) / (TT_SEAT.y1 - TT_SEAT.y0)));
+  v.z += TT_SEAT.dz * k; v.y += TT_SEAT.dy * k;
+}
+// Puesto de mando de contrarreloj (medidas del DEPARTAMENTO de Diseño, espacio de la bici: x derecha, y arriba, z delante):
+// manillar de cabra, reposabrazos bajo los codos (y 0,91: en el render el antebrazo queda 3 cm más alto que la medida; z 0,37; x ±0,118) y acoples hasta las manos (z 0,33 → 0,66, x ±0,055)
+function ttCockpit(root, look) {
+  let fr = null, tape = null, saddle = null, light = null;
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const n = o.material?.name;
+    if (n === 'bike_frame' && !fr) fr = o; else if (n === 'bike_tape' && !tape) tape = o;
+    else if (n === 'bike_saddle' && !saddle) saddle = o; else if (n === 'bike_light' && !light) light = o;
+  });
+  if (!fr) return;
+  const tt = !!look.bici?.tt;
+  let ck = fr.parent.getObjectByName('tt_cockpit');
+  if (tt && !ck) ck = buildCockpit(fr.parent, look);
+  if (ck) ck.visible = tt;
+  if (ck && tt) { ck.userData.bar.color.set(look.bici?.tape || '#17181b'); ck.userData.pad.color.set(look.bici?.saddle || '#1d1e21'); }
+  if (tape) tape.visible = !tt; // fuera el manillar de carretera
+  for (const [m, k] of [[saddle, 1], [light, 0.45]]) {
+    if (!m) continue;
+    if (!m.userData.p0) m.userData.p0 = m.position.clone();
+    m.position.copy(m.userData.p0);
+    if (tt) { m.position.z += TT_SEAT.dz * k; m.position.y += TT_SEAT.dy * k; }
+  }
+}
+function buildCockpit(parent, look) {
+  const g = new THREE.Group(); g.name = 'tt_cockpit';
+  const bar = new THREE.MeshStandardMaterial({ color: '#17181b', roughness: 0.35, metalness: 0.1 });
+  const pad = new THREE.MeshStandardMaterial({ color: '#1d1e21', roughness: 0.85 });
+  const tube = (pts, r, mat) => {
+    const c = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+    const m = new THREE.Mesh(new THREE.TubeGeometry(c, 24, r, 10, false), mat); m.castShadow = true; g.add(m); return m;
+  };
+  // potencia y manillar de cabra (cuernos hacia delante y un poco abajo)
+  tube([[0, 0.805, 0.47], [0, 0.825, 0.51], [0, 0.83, 0.53]], 0.016, bar);
+  for (const sx of [1, -1]) {
+    tube([[0, 0.83, 0.53], [sx * 0.09, 0.83, 0.535], [sx * 0.18, 0.828, 0.56], [sx * 0.2, 0.82, 0.62], [sx * 0.2, 0.8, 0.66]], 0.012, bar);
+    // pata del reposabrazos: del manillar hacia atrás y arriba
+    tube([[sx * 0.11, 0.83, 0.53], [sx * 0.115, 0.87, 0.45], [sx * 0.118, 0.9, 0.38]], 0.009, bar);
+    // reposabrazos
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.016, 0.1), pad);
+    p.position.set(sx * 0.118, 0.91, 0.37); g.add(p);
+    const cup = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.006, 0.104), bar);
+    cup.position.set(sx * 0.118, 0.901, 0.37); g.add(cup);
+    // acople: sale bajo el reposabrazos, recto hacia delante y con la punta curvada hacia arriba
+    tube([[sx * 0.1, 0.9, 0.34], [sx * 0.07, 0.925, 0.42], [sx * 0.056, 0.935, 0.52], [sx * 0.055, 0.94, 0.62], [sx * 0.055, 0.96, 0.665], [sx * 0.055, 0.98, 0.672]], 0.0105, bar);
+  }
+  g.userData = { bar, pad };
+  parent.add(g);
+  return g;
+}
 function frameTubes(root, look) {
   let fr = null;
   root.traverse((o) => { if (!fr && o.isMesh && o.material?.name === 'bike_frame') fr = o; });
   if (!fr) return;
   const tubo = look.bici?.tubo || { w: 0.85, d: 0.85, mat: 'alu' }; // TENAX de serie: aluminio fino
-  const W = tubo.w || 1, D = tubo.d || 1, key = `${W},${D}`;
+  const W = tubo.w || 1, D = tubo.d || 1, tt = !!look.bici?.tt, key = `${W},${D},${tt}`;
   const m = fr.material;
   const [ro, me] = TUBE_MAT[tubo.mat] || TUBE_MAT.alu;
   m.roughness = ro; m.metalness = me; m.needsUpdate = true;
@@ -340,6 +397,7 @@ function frameTubes(root, look) {
       if (p.own) { const k = 1; /* remates sueltos: no crecen (en los cuadros gordos quedan dentro del tubo) */ v.set(p.own.x + (x - p.own.x) * k, p.own.y + (y - p.own.y) * k, p.own.z + (z - p.own.z) * k); }
       else moveOnTube(p, W, D, x, y, z, v);
       clearWheels(st.wheels, v, !!p.side);
+      if (tt && o === fr && !p.side && p.c.y > 0.76 && p.c.z < -0.1) seatShift(v, y); // tija inclinada hacia delante
       pos.setXYZ(i, v.x, v.y, v.z);
     }
     pos.needsUpdate = true;

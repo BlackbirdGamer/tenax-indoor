@@ -1,9 +1,9 @@
 // Tienda: puntos TENAX, compras y lo equipado (todo en este dispositivo), y su pantalla con vista previa 3D.
-import { history } from './store.js?v=159';
-import { achvPoints } from './achievements.js?v=159';
-import { BRANDS } from './shop-brands.js?v=159';
-import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS, GROUPS, BRAND_INFO, PATTERN_NAME } from './shop-data.js?v=159';
-import { itemIcon } from './shop-icons.js?v=159';
+import { history } from './store.js?v=160';
+import { achvPoints } from './achievements.js?v=160';
+import { BRANDS } from './shop-brands.js?v=160';
+import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS, GROUPS, BRAND_INFO, PATTERN_NAME } from './shop-data.js?v=160';
+import { itemIcon } from './shop-icons.js?v=160';
 
 const KEY = 'rodillo3d.shop';
 export const WELCOME_POINTS = 300;
@@ -144,6 +144,7 @@ function describe(it) {
     const lvl = t.d >= 2.8 ? 'una auténtica bestia: tubos de carbono enormes' : t.d >= 2.1 ? 'cuadro aero de tubos muy anchos' : t.d >= 1.6 ? 'tubos anchos de competición'
       : t.d >= 1.3 ? 'tubos más gruesos que los de serie' : t.d > 0.9 ? 'tubos normales' : 'tubos finos, la más sencilla';
     bits.push(`Cuadro de ${mat}, ${lvl}.`);
+    if (c.tt) bits.push('De contrarreloj y triatlón: acoples, manillar de cabra y sillín adelantado. Con ella vas acoplado.');
     bits.push('Lleva el nombre de la marca en el cuadro y en las ruedas.');
   }
   else if (it.slot === 'maillot') bits.push('Con el símbolo de la marca en el pecho y su nombre en la espalda.');
@@ -225,8 +226,8 @@ export function stopShopPreview() { preview?.stop(); }
 async function makePreview(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=159');
-  const { applyKit } = await import('./kit.js?v=159');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=160');
+  const { applyKit } = await import('./kit.js?v=160');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -254,13 +255,25 @@ async function makePreview(box) {
         m.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
         if (gl.animations.length) { // pose de pedaleo fija
           const mix = new THREE.AnimationMixer(m);
-          for (const c of gl.animations) mix.clipAction(c).play();
+          const acts = gl.animations.map((c) => { const a = mix.clipAction(c); a.play(); return a; });
           mix.setTime(0.25);
+          m.userData.pose = { mix, acts, tt: null };
         }
         return m;
       });
     }
     return models[kind];
+  }
+  // bici de contrarreloj: el ciclista va acoplado (postura del DEPARTAMENTO de Diseño, models/ciclista_tt_*.glb)
+  async function ttPose(m, kind, on) {
+    const ps = m.userData.pose, ttV = RIDER_PARAMS[kind]?.ttV;
+    if (!ps || !ttV) return;
+    if (on && !ps.tt) {
+      try { const g = await loader.loadAsync(`models/ciclista_tt_${kind}.glb?v=${ttV}`); if (g.animations[0]) ps.tt = ps.mix.clipAction(g.animations[0]); } catch (e) { console.warn('Sin postura de contrarreloj', e); }
+    }
+    if (ps.tt) { ps.tt.play(); ps.tt.setEffectiveWeight(on ? 1 : 0); }
+    for (const a of ps.acts) a.setEffectiveWeight(on && ps.tt ? 0 : 1);
+    ps.mix.setTime(0.25);
   }
   function size() {
     const w = box.clientWidth, h = box.clientHeight;
@@ -294,6 +307,7 @@ async function makePreview(box) {
       const m = await get(kind);
       if (cur?.m !== m) { if (cur) turn.remove(cur.m); turn.add(m); }
       cur = { m, kind };
+      await ttPose(m, kind, kind === 'carretera' && ITEM[look.bici_carretera]?.colors?.tt === true);
       await applyKit(m, look, kind);
       box.classList.remove('wait');
       size();
