@@ -877,15 +877,22 @@ export class SceneCartoon {
         const gap = Math.round(300 / route.step);
         for (let i = 0; i < n; i++) {
           const cx = Math.floor(this.rx[i] / 40), cz = Math.floor(this.rz[i] / 40);
-          let bj = -1, bd = 64;
+          // distancia al TRAMO de la pasada anterior (no solo a sus puntos, que van cada 10 m): en un cruce en
+          // ángulo recto los puntos de las dos pasadas pueden quedar a más de 8 m aunque las calles se toquen
+          let by = NaN, bd = 64;
           for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
             for (const j of this.grid.get((cx + a) * 100000 + cz + b) || []) {
               if (j >= i - gap) continue; // solo pasadas anteriores
-              const d = (this.rx[j] - this.rx[i]) ** 2 + (this.rz[j] - this.rz[i]) ** 2;
-              if (d < bd) { bd = d; bj = j; }
+              for (const j2 of [j - 1, j + 1]) {
+                if (j2 < 0 || j2 >= n || j2 >= i - gap) continue;
+                const ex = this.rx[j2] - this.rx[j], ez = this.rz[j2] - this.rz[j];
+                const t = Math.max(0, Math.min(1, ((this.rx[i] - this.rx[j]) * ex + (this.rz[i] - this.rz[j]) * ez) / (ex * ex + ez * ez || 1)));
+                const d = (this.rx[j] + ex * t - this.rx[i]) ** 2 + (this.rz[j] + ez * t - this.rz[i]) ** 2;
+                if (d < bd) { bd = d; by = this.relev[j] + (this.relev[j2] - this.relev[j]) * t; }
+              }
             }
           }
-          if (bj >= 0 && !this.flag[i]) { corr[i] = this.relev[bj] - this.relev[i]; w[i] = 1; }
+          if (!isNaN(by) && !this.flag[i]) { corr[i] = by - this.relev[i]; w[i] = 1; }
         }
         const K = Math.max(2, Math.round(80 / route.step));
         const fixed = Float64Array.from(this.relev);
