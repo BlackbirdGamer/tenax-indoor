@@ -3,6 +3,7 @@
 // No hay vídeo: el ciclista emite datos ligeros una vez por segundo y aquí se reconstruye la vista.
 // Mapa: MapLibre GL + satélite de Esri + relieve Terrarium (AWS Open Data). Nada de esto necesita claves.
 import { TENAX_BRIDGE } from '../js/connect.js?v=119';
+import { PlaceNamer } from '../js/places.js?v=126';
 
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -177,7 +178,7 @@ function startWatch(m) {
   marker.getElement().querySelector('.rmark').innerHTML = jerseySvg({ m: '#ffffff', a: m.kit?.a });
   marker.getElement().querySelector('.rlabel').textContent = m.name;
   if (!out) marker.addTo(map); else marker.remove();
-  lastDone = -1; routeSet = false;
+  lastDone = -1; routeSet = false; nameBase = null; nameAt = 0; shownPlace = ''; $('place').hidden = true;
   const b = new maplibregl.LngLatBounds(); for (const p of pts) b.extend([p[1], p[0]]);
   if (pts.length && !out) map.fitBounds(b, { padding: 60, duration: 0 });
   drawProfile();
@@ -222,6 +223,42 @@ function privacy(on) {
   cur.hid = on;
   if (on) { marker.remove(); $('msg').innerHTML = '<b>Zona privada</b>Cerca de su punto de salida no se muestra la posición.'; $('msg').hidden = false; }
   else if ($('msg').textContent.startsWith('Zona privada')) $('msg').hidden = true;
+}
+
+// ---------- calle y población por donde va (mismas teselas de OpenStreetMap que la app) ----------
+// Rodillo: la ruta entera se conoce. Exterior: se usa el último tramo del recorrido y se renueva cada pocos segundos.
+const namer = new PlaceNamer();
+let nameBase = null, nameAt = 0, shownPlace = '';
+function resample(pts) { // [lat, lon, ele, d] → ruta cada 10 m como la de la app
+  const d0 = pts[0][3], total = Math.max(0, pts[pts.length - 1][3] - d0), n = Math.floor(total / 10) + 1;
+  const lat = new Float64Array(n), lon = new Float64Array(n);
+  for (let i = 0, j = 0; i < n; i++) {
+    const d = d0 + i * 10;
+    while (j < pts.length - 2 && pts[j + 1][3] < d) j++;
+    const a = pts[j], b = pts[Math.min(j + 1, pts.length - 1)], t = b[3] > a[3] ? Math.min(1, (d - a[3]) / (b[3] - a[3])) : 0;
+    lat[i] = a[0] + (b[0] - a[0]) * t; lon[i] = a[1] + (b[1] - a[1]) * t;
+  }
+  return { n, step: 10, lat, lon, total, d0 };
+}
+function updatePlace(d, hidden, now) {
+  const tag = $('place');
+  if (!cur?.pts.length || hidden) { tag.hidden = true; return; }
+  if (cur.out ? now - nameAt > 8000 : !nameBase) {
+    nameAt = now;
+    const src = cur.out ? cur.pts.filter((q) => q[3] >= d - 400) : cur.pts;
+    if (src.length) { nameBase = resample(src.length ? src : cur.pts.slice(-1)); namer.setRoute(nameBase); }
+  }
+  if (!nameBase) return;
+  const rel = Math.max(0, Math.min(nameBase.total, d - nameBase.d0)), i = Math.round(rel / 10);
+  const pr = namer.parts(rel);
+  if (!pr || namer.street?.[i] == null) return; // aún cargando: se queda el nombre anterior
+  const txt = pr.street + '|' + pr.town;
+  if (txt === shownPlace) return;
+  shownPlace = txt;
+  $('pl-street').textContent = pr.street || pr.town || '';
+  $('pl-town').textContent = pr.street ? pr.town : '';
+  tag.hidden = !(pr.street || pr.town);
+  tag.classList.remove('pop'); void tag.offsetWidth; tag.classList.add('pop');
 }
 
 // La línea se pone en cuanto el estilo del mapa está listo (el evento «load» no llega mientras la cámara se mueve)
@@ -284,7 +321,7 @@ function loop(now) {
     lastDone = p.i;
     map.getSource('done').setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: cur.pts.slice(0, p.i + 1).map((q) => [q[1], q[0]]).concat([[p.lon, p.lat]]) } });
   }
-  if (now - lastProf > 500) { lastProf = now; drawProfile(); }
+  if (now - lastProf > 500) { lastProf = now; drawProfile(); updatePlace(cur.out ? last.d : shown, !!p.hidden, now); }
 }
 
 function setCam(c) {

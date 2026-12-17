@@ -98,3 +98,12 @@ main { max-width: 720px; margin: 0 auto; padding: 16px; }
 .wmode { font: 700 11px/1 Inter, sans-serif; letter-spacing: .03em; padding: 4px 7px; border-radius: 5px; background: rgba(255,255,255,.18); color: #fff; }
 .wmode.out { background: #ff6a13; }
 .wmode:empty { display: none; }
+
+/* Calle y población */
+.place { position: absolute; left: 10px; top: calc(80px + env(safe-area-inset-top)); z-index: 2; max-width: calc(100% - 190px); background: rgba(20,24,12,.8); color: #fff; border-left: 4px solid var(--orange); border-radius: 8px; padding: 6px 10px 7px; backdrop-filter: blur(6px); }
+.place b { display: block; font: 700 19px/1.1 'Barlow Condensed', sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.place span { display: block; font-size: 12px; opacity: .85; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.place span:empty { display: none; }
+.place.pop { animation: placepop .5s ease; }
+@keyframes placepop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (orientation: landscape) and (max-height: 520px) { .place { max-width: calc(100% - 330px); } }

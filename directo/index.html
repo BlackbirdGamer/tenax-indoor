@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.js"></script>
-  <link href="directo.css?v=4" rel="stylesheet" />
+  <link href="directo.css?v=5" rel="stylesheet" />
 </head>
 <body>
   <!-- Portada: quién está entrenando ahora -->
@@ -52,6 +52,7 @@
     <div class="camsw">
       <button data-cam="follow" class="on">Seguir</button><button data-cam="side">Lateral</button><button data-cam="all">Ruta</button>
     </div>
+    <div id="place" class="place" hidden><b id="pl-street"></b><span id="pl-town"></span></div>
     <div id="msg" class="msg" hidden></div>
     <footer class="panel">
       <div class="tiles">
@@ -68,6 +69,6 @@
       </div>
     </footer>
   </section>
-  <script type="module" src="directo.js?v=7"></script>
+  <script type="module" src="directo.js?v=8"></script>
 </body>
 </html>
