@@ -11,6 +11,8 @@ export class MiniEarth {
     this.viewer = null;
     this.failed = false;
     this.mode = '';
+    this.retries = 0;
+    this.onFail = null; // lo pone app.js: volver al minimapa dibujado
   }
 
   get active() { return !!this.viewer && !this.failed; }
@@ -18,6 +20,9 @@ export class MiniEarth {
   async init({ googleKey, ionToken } = {}) {
     if (this.viewer || this.failed || !window.Cesium) return !!this.viewer;
     const C = window.Cesium;
+    this.opts = { googleKey, ionToken };
+    // En el teléfono, menos memoria: el iPhone quita el WebGL a la página si se pasa (pantalla en gris)
+    const phone = (/iPhone|Android.*Mobile|Mobile/i.test(navigator.userAgent)) && Math.min(screen.width, screen.height) < 600;
     try {
       if (ionToken) C.Ion.defaultAccessToken = ionToken;
       const v = new C.Viewer(this.container, {
@@ -28,7 +33,10 @@ export class MiniEarth {
         contextOptions: { webgl: { antialias: false } },
       });
       v.scene.screenSpaceCameraController.enableInputs = false;
-      v.scene.globe.tileCacheSize = 150;
+      v.scene.globe.tileCacheSize = phone ? 60 : 150;
+      if (phone) v.resolutionScale = 0.75;
+      // Si el sistema le quita el lienzo WebGL, se rehace el minimapa (Cesium no se recupera solo)
+      v.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this._lost(); });
       v.scene.globe.depthTestAgainstTerrain = true;
       v.scene.skyAtmosphere.show = true;
       v.scene.fog.enabled = true;
@@ -41,7 +49,7 @@ export class MiniEarth {
       for (const key of sources) {
         try {
           C.GoogleMaps.defaultApiKey = key;
-          this.tileset = await C.createGooglePhotorealistic3DTileset({ onlyUsingWithGoogleGeocoder: true }, { maximumScreenSpaceError: 24, cacheBytes: 96 * 1024 * 1024 });
+          this.tileset = await C.createGooglePhotorealistic3DTileset({ onlyUsingWithGoogleGeocoder: true }, { maximumScreenSpaceError: phone ? 32 : 24, cacheBytes: (phone ? 32 : 96) * 1024 * 1024, maximumCacheOverflowBytes: (phone ? 32 : 256) * 1024 * 1024 });
           v.scene.primitives.add(this.tileset);
           this.tileset.tileLoad?.addEventListener(() => v.scene.requestRender());
           v.scene.globe.show = false;
@@ -67,7 +75,21 @@ export class MiniEarth {
     }
   }
 
+  _lost() {
+    if (this._relost) return;
+    this._relost = true;
+    console.warn('Minimapa: el sistema ha quitado el lienzo WebGL; se rehace');
+    setTimeout(() => this.destroy(), 0);
+    if (this.retries++ >= 2) { this.failed = true; this._relost = false; this.onFail?.(); return; }
+    setTimeout(async () => {
+      this._relost = false;
+      const ok = await this.init(this.opts || {});
+      if (ok && this.route) this.setRoute(this.route); else if (!ok) this.onFail?.();
+    }, 3000);
+  }
+
   setRoute(route) {
+    this.route = route;
     if (!this.viewer) return;
     const C = window.Cesium, v = this.viewer;
     v.entities.removeAll();

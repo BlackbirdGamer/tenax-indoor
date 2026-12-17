@@ -21,12 +21,16 @@ export function showHome3D(box, kind, look) {
   })();
 }
 export function stopHome3D() { stage?.stop(); }
+// Al empezar a pedalear se libera su lienzo WebGL y sus modelos: en el iPhone la vista 3D de la ruta necesita esa memoria.
+// Al volver a verse se crea de nuevo.
+export function releaseHome3D() { try { stage?.release(); } catch (e) { /* nada */ } stage = null; }
 
 async function makeStage(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=168');
-  const { applyKit } = await import('./kit.js?v=168');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=169');
+  const { applyKit } = await import('./kit.js?v=169');
+  const ac = new AbortController(); // para quitar sus escuchas al liberarlo
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -89,10 +93,10 @@ async function makeStage(box) {
     cam.updateProjectionMatrix();
   }
   const ro = new ResizeObserver(size); ro.observe(box);
-  box.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; drag = e.clientX; vel = 0; box.setPointerCapture(e.pointerId); box.classList.add('drag'); });
-  box.addEventListener('pointermove', (e) => { if (drag != null) { const d = (e.clientX - drag) * 0.01; ang += d; vel = d; drag = e.clientX; } });
+  box.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; drag = e.clientX; vel = 0; box.setPointerCapture(e.pointerId); box.classList.add('drag'); }, { signal: ac.signal });
+  box.addEventListener('pointermove', (e) => { if (drag != null) { const d = (e.clientX - drag) * 0.01; ang += d; vel = d; drag = e.clientX; } }, { signal: ac.signal });
   const up = () => { drag = null; box.classList.remove('drag'); };
-  box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+  box.addEventListener('pointerup', up, { signal: ac.signal }); box.addEventListener('pointercancel', up, { signal: ac.signal });
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const BASE = 1.35, BASE_NARROW = 0.75; // de tres cuartos: la bici de lado y el ciclista mirando a cámara
   function frame(t) {
@@ -105,7 +109,7 @@ async function makeStage(box) {
     renderer.render(scene, cam);
   }
   function stop() { cancelAnimationFrame(raf); raf = 0; last = 0; }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && cur && !raf && box.offsetParent) raf = requestAnimationFrame(frame); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && cur && !raf && box.offsetParent) raf = requestAnimationFrame(frame); }, { signal: ac.signal });
   return {
     async show(kind, look) {
       const it = await get(kind);
@@ -117,5 +121,6 @@ async function makeStage(box) {
       if (!raf) raf = requestAnimationFrame(frame);
     },
     stop,
+    release() { stop(); cur = null; ac.abort(); ro.disconnect(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); },
   };
 }

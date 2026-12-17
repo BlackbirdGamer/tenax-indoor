@@ -1,6 +1,10 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.94", "fecha": "2026-12-17", "novedades": [
+      "Arreglado en iPhone: la vista 3D de la ruta ya no se queda en gris a mitad de salida. Si el teléfono se queda sin memoria, la imagen vuelve sola en un par de segundos.",
+      "En el móvil la app gasta menos memoria al pedalear (ciclistas del inicio y de la tienda se liberan, y el minimapa usa menos)."
+    ] },
     { "version": "v0.9.93", "fecha": "2026-12-17", "novedades": [
       "Ruta 3D: el ciclista va por la carretera y no por la acera o el camino de al lado, así que ya no salen franjas blancas o de tierra sobre el asfalto."
     ] },

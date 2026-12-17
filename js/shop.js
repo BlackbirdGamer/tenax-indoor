@@ -1,9 +1,9 @@
 // Tienda: puntos TENAX, compras y lo equipado (todo en este dispositivo), y su pantalla con vista previa 3D.
-import { history } from './store.js?v=168';
-import { achvPoints } from './achievements.js?v=168';
-import { BRANDS } from './shop-brands.js?v=168';
-import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS, GROUPS, BRAND_INFO, PATTERN_NAME } from './shop-data.js?v=168';
-import { itemIcon } from './shop-icons.js?v=168';
+import { history } from './store.js?v=169';
+import { achvPoints } from './achievements.js?v=169';
+import { BRANDS } from './shop-brands.js?v=169';
+import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS, GROUPS, BRAND_INFO, PATTERN_NAME } from './shop-data.js?v=169';
+import { itemIcon } from './shop-icons.js?v=169';
 
 const KEY = 'rodillo3d.shop';
 export const WELCOME_POINTS = 300;
@@ -221,12 +221,16 @@ async function showPreview(look, kind, focus) {
   }
 }
 export function stopShopPreview() { preview?.stop(); }
+// Al empezar a pedalear se libera su lienzo WebGL y sus modelos: en el iPhone la vista 3D de la ruta necesita esa memoria.
+// Al volver a verse se crea de nuevo.
+export function releaseShopPreview() { try { preview?.release(); } catch (e) { /* nada */ } preview = null; }
 
 async function makePreview(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=168');
-  const { applyKit } = await import('./kit.js?v=168');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=169');
+  const { applyKit } = await import('./kit.js?v=169');
+  const ac = new AbortController(); // para quitar sus escuchas al liberarlo
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -280,9 +284,9 @@ async function makePreview(box) {
     renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
   }
   const ro = new ResizeObserver(size); ro.observe(box);
-  box.addEventListener('pointerdown', (e) => { drag = e.clientX; box.setPointerCapture(e.pointerId); });
-  box.addEventListener('pointermove', (e) => { if (drag != null) { ang += (e.clientX - drag) * 0.01; drag = e.clientX; } });
-  box.addEventListener('pointerup', () => { drag = null; });
+  box.addEventListener('pointerdown', (e) => { drag = e.clientX; box.setPointerCapture(e.pointerId); }, { signal: ac.signal });
+  box.addEventListener('pointermove', (e) => { if (drag != null) { ang += (e.clientX - drag) * 0.01; drag = e.clientX; } }, { signal: ac.signal });
+  box.addEventListener('pointerup', () => { drag = null; }, { signal: ac.signal });
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function frame(t) {
     raf = requestAnimationFrame(frame);
@@ -313,5 +317,6 @@ async function makePreview(box) {
       if (!raf) raf = requestAnimationFrame(frame);
     },
     stop,
+    release() { stop(); cur = null; ac.abort(); ro.disconnect(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); },
   };
 }

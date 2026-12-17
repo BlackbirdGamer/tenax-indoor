@@ -7,22 +7,22 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=168';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=169';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS, coastCrank } from './rider-params.js?v=168';
+import { RIDER_PARAMS, coastCrank } from './rider-params.js?v=169';
 const STAND_ROCK = 6 * Math.PI / 180; // vaivén de la bici de pie (el mismo que tools/build_stand_pose.py)
-import { applyKit } from './kit.js?v=168';
-import { ITEM } from './shop-data.js?v=168';
-import { equipped } from './shop.js?v=168';
-import { decodeMvt } from './mvt.js?v=168';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=168';
-import { Ortho, orthoCovers } from './ortho.js?v=168';
-import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=168';
-import { Facades } from './facades.js?v=168';
-import { ToonWeather } from './weather-toon.js?v=168';
-import { TenaxBrand } from './tenax-brand.js?v=168';
-import { Peloton3D } from './peloton3d.js?v=168';
+import { applyKit } from './kit.js?v=169';
+import { ITEM } from './shop-data.js?v=169';
+import { equipped } from './shop.js?v=169';
+import { decodeMvt } from './mvt.js?v=169';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=169';
+import { Ortho, orthoCovers } from './ortho.js?v=169';
+import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=169';
+import { Facades } from './facades.js?v=169';
+import { ToonWeather } from './weather-toon.js?v=169';
+import { TenaxBrand } from './tenax-brand.js?v=169';
+import { Peloton3D } from './peloton3d.js?v=169';
 // Suelo del campo según la ortofoto (ver soilClass): verde, verde amarillento, rastrojo, arado, descampado, monte, roca
 const SOIL = ['#9cc56b', '#b2c274', '#d6c57c', '#c9a77c', '#d9cba6', '#8fae60', '#c6bfae'].map((h) => new THREE.Color(h));
 
@@ -132,7 +132,7 @@ function loadTex(url) {
 }
 
 function facadeMaterial(grad) {
-  const tex = loadTex('textures/facades.png?v=168');
+  const tex = loadTex('textures/facades.png?v=169');
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   const m = new THREE.MeshToonMaterial({ vertexColors: true, map: tex, gradientMap: grad });
@@ -162,7 +162,7 @@ function facadeMaterial(grad) {
 // Tejados: textura de teja árabe hecha en Blender (tools/build_roof_tiles.py), repetida cada 2 m.
 // v < -500: azotea lisa (sin teja).
 function roofMaterial(grad) {
-  const tex = loadTex('textures/roof_tiles.png?v=168');
+  const tex = loadTex('textures/roof_tiles.png?v=169');
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 8;
@@ -247,13 +247,55 @@ export class SceneCartoon {
     this.scoutD = null;
   }
 
+  // ---------- Lienzo WebGL ----------
+  // En el móvil (sobre todo iPhone) el sistema puede quitarle el WebGL a la página cuando le falta memoria:
+  // la vista 3D se queda en gris mientras el resto sigue. Aquí se crea el dibujante con límites de móvil y,
+  // si se pierde el lienzo, se espera a que vuelva; si no vuelve en 2 s, se crea uno nuevo (three.js vuelve a
+  // subir solo mallas y texturas, porque cada dibujante guarda las suyas).
+  _makeRenderer() {
+    const phone = this.mobile && Math.min(screen.width, screen.height) < 600;
+    const r = new THREE.WebGLRenderer({ antialias: !phone, powerPreference: 'high-performance' });
+    // tras una pérdida del lienzo se baja la resolución, para no volver a quedarse sin memoria
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.ctxLost ? 1 : phone ? 1.25 : this.mobile ? 1.5 : 2));
+    r.setSize(window.innerWidth, window.innerHeight);
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    const cv = r.domElement;
+    cv.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      if (r !== this.renderer) return;
+      console.warn('Vista 3D: el sistema ha quitado el lienzo WebGL (memoria); recuperándolo');
+      this.ctxLost = (this.ctxLost || 0) + 1;
+      clearTimeout(this._ctxTimer);
+      this._ctxTimer = setTimeout(() => this._rebuildRenderer(r), 2000);
+    });
+    cv.addEventListener('webglcontextrestored', () => {
+      if (r !== this.renderer) return;
+      clearTimeout(this._ctxTimer);
+      console.warn('Vista 3D: lienzo WebGL recuperado');
+    });
+    return r;
+  }
+
+  _rebuildRenderer(old) {
+    if (old !== this.renderer || !old.getContext().isContextLost()) return;
+    let r;
+    try { r = this._makeRenderer(); } catch (e) {
+      console.warn('Vista 3D: no se pudo crear otro lienzo; se reintenta', e);
+      this._ctxTimer = setTimeout(() => this._rebuildRenderer(old), 3000);
+      return;
+    }
+    old.domElement.replaceWith(r.domElement);
+    try { old.dispose(); } catch (e) { /* ya estaba perdido */ }
+    this.renderer = r;
+    this.ctxRebuilt = (this.ctxRebuilt || 0) + 1;
+    if (this.controls?.disconnect) { this.controls.disconnect(); this.controls.domElement = r.domElement; this.controls.connect(r.domElement); }
+    console.warn('Vista 3D: lienzo nuevo creado');
+  }
+
   // ---------- Arranque ----------
   async init() {
     const el = document.getElementById(this.containerId);
-    const r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.mobile ? 1.5 : 2));
-    r.setSize(window.innerWidth, window.innerHeight);
-    r.outputColorSpace = THREE.SRGBColorSpace;
+    const r = this._makeRenderer();
     el.appendChild(r.domElement);
     this.renderer = r;
     const credit = document.createElement('div');
@@ -313,7 +355,7 @@ export class SceneCartoon {
     // Farolas, bancos y árboles modelados en Blender (tools/build_props.py)
     this.props = {};
     try {
-      const gl = await new GLTFLoader().loadAsync('models/props.glb?v=168');
+      const gl = await new GLTFLoader().loadAsync('models/props.glb?v=169');
       gl.scene.traverse((o) => { if (o.isMesh) this.props[o.name] = o.geometry; });
       if (this.props.crown) this.treeGeo.crown = this.props.crown;
       if (this.props.trunk) this.treeGeo.trunk = this.props.trunk;
@@ -334,7 +376,7 @@ export class SceneCartoon {
     scene.add(this.marker);
 
     window.addEventListener('resize', () => {
-      r.setSize(window.innerWidth, window.innerHeight);
+      this.renderer.setSize(window.innerWidth, window.innerHeight);
       this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();
     });
@@ -3207,7 +3249,7 @@ export class SceneCartoon {
   }
 
   // ---------- Dibujado y carga ----------
-  scoutAhead() { return this.mobile ? 1000 : 1500; }
+  scoutAhead() { return this.mobile ? (this.ctxLost ? 700 : 1000) : 1500; }
   preloadKm() { return this.mobile ? 0.8 : 1.2; }
 
   _manage(distance) {
