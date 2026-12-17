@@ -13,7 +13,7 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=146" rel="stylesheet" />
+  <link href="css/style.css?v=147" rel="stylesheet" />
   <link href="css/mobile.css?v=5" rel="stylesheet" />
   <link href="css/update.css?v=3" rel="stylesheet" />
   <link href="css/achv.css?v=1" rel="stylesheet" />
@@ -313,6 +313,7 @@
             <p>Cuantas más salidas con potencia de los últimos 3 meses tenga la app, más preciso será tu FTP. Sirven los archivos FIT de tu reloj o ciclocomputador, o el ZIP que te dan Garmin o Strava. Se leen en tu dispositivo, no se envían a ningún sitio.</p>
             <div class="ftp-cta-row">
               <label class="ftp-imp">Importar salidas<input id="ftp-files" type="file" multiple accept=".fit,.gpx,.tcx,.zip,.gz" hidden /></label>
+              <button type="button" id="ftp-strava" class="ftp-imp ftp-strava" hidden>Traer de Strava</button>
               <a href="#" id="ftp-howto">¿Cómo saco mis salidas?</a>
             </div>
             <p id="ftp-imp-status" class="ftp-st"></p>
@@ -590,6 +591,11 @@
             </ul>
             <button id="btn-strava" class="sc-btn">Conectar con Strava</button>
             <label class="sc-auto"><input id="set-autoStrava" type="checkbox" /> <span>Subir a Strava automáticamente al terminar cada sesión</span></label>
+            <div id="sc-sync" class="sc-sync" hidden>
+              <div><b>Tus salidas de Strava</b><small>La app lee tus salidas en bici de los últimos 3 meses para calcular tu FTP, tus mejores potencias y tu pulso máximo. Se quedan en tu TENAX y no se comparten con nadie.</small></div>
+              <button id="btn-strava-sync" type="button">Traer mis salidas</button>
+              <p id="strava-sync-st" class="sc-sync-st"></p>
+            </div>
           </section>
           <h3 class="sub">Garmin Connect</h3>
           <p class="mut small">Al terminar cada sesión pulsa <b>Subir a Garmin Connect</b>: se descarga la sesión en FIT y se abre la página de importar de Garmin, donde arrastras el archivo. Garmin no deja que las apps suban actividades por ti. Para traer tus salidas de Garmin, en <i>Datos personales</i> puedes importar sus archivos FIT o el ZIP de exportación.</p>
@@ -828,7 +834,7 @@
 
   <div id="toast"></div>
   <script type="module" src="js/account.js?v=1"></script>
-  <script type="module" src="js/app.js?v=146"></script>
+  <script type="module" src="js/app.js?v=147"></script>
   <script src="js/update.js?v=3" defer></script>
   <script src="js/shell.js?v=1" defer></script>
 </body>

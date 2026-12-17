@@ -113,6 +113,51 @@ export class Bridge {
     return j.access_token;
   }
 
+  // Salidas en bici de Strava de los últimos «days» días que no estén ya en el historial.
+  // Para las que tienen potenciómetro trae también la potencia y el pulso segundo a segundo (streams),
+  // como mucho «maxStreams» por vez y con pausas: Strava deja unas 100 lecturas cada 15 minutos para toda la app.
+  async stravaRides({ days = 90, known, onStatus, maxStreams = 60 } = {}) {
+    const tok = await this.stravaAccess();
+    const H = { headers: { 'X-Strava-Token': tok } };
+    const after = Math.floor((Date.now() - days * 864e5) / 1000);
+    const list = [];
+    for (let page = 1; page <= 10; page++) {
+      onStatus?.('Buscando tus salidas en Strava…');
+      const acts = await this.call(`/strava/api/athlete/activities?after=${after}&per_page=100&page=${page}`, H);
+      if (!Array.isArray(acts) || !acts.length) break;
+      list.push(...acts);
+      if (acts.length < 100) break;
+    }
+    const rides = list
+      .filter((a) => /Ride$/.test(a.sport_type || a.type || '') && !/^E/.test(a.sport_type || ''))
+      .map((a) => ({ ...a, date: Date.parse(a.start_date) }))
+      .filter((a) => !known?.has(Math.round(a.date / 120000)))
+      .sort((a, b) => b.date - a.date);
+    const out = [];
+    let streams = 0, pending = 0;
+    for (const a of rides) {
+      const r = {
+        id: a.id, name: a.name, date: a.date, km: (a.distance || 0) / 1000, time: a.moving_time || a.elapsed_time || 0,
+        ascent: a.total_elevation_gain || 0, hrAvg: a.average_heartrate || 0, hrMax: a.max_heartrate || 0,
+        indoor: !!a.trainer || /Virtual/.test(a.sport_type || ''), power: !!a.device_watts,
+      };
+      if (r.power && r.time >= 300) {
+        if (streams >= maxStreams) { pending++; continue; } // se quedan para la próxima vez
+        onStatus?.(`Leyendo la potencia de tus salidas (${streams + 1} de ${Math.min(maxStreams, rides.filter((x) => x.device_watts).length)})…`);
+        try {
+          r.streams = await this.call(`/strava/api/activities/${a.id}/streams?keys=time,watts,heartrate&key_by_type=true`, H);
+          streams++;
+        } catch (e) {
+          if (/rate|429|limit/i.test(e.message)) { pending += 1; break; } // Strava pide esperar: se sigue otro día
+          console.warn('Strava streams', a.id, e);
+        }
+        await new Promise((res) => setTimeout(res, 600));
+      }
+      out.push(r);
+    }
+    return { rides: out, pending, total: rides.length };
+  }
+
   // FTP y peso que el deportista tiene en su perfil de Strava
   async stravaAthlete() {
     const tok = await this.stravaAccess();

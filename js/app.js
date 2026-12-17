@@ -4,12 +4,12 @@ import { BikePhysics } from './physics.js?v=142';
 import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=142';
 import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=142';
 import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=142';
-import { readActivityFiles } from './activity.js?v=142';
+import { readActivityFiles, summarize } from './activity.js?v=147';
 import { Scene3D } from './scene.js?v=142';
 import { Hud, toast } from './hud.js?v=142';
 import { download } from './tcx.js?v=142';
 import { buildFit } from './fit.js?v=142';
-import { Bridge } from './connect.js?v=142';
+import { Bridge } from './connect.js?v=147';
 import { PlaceNamer } from './places.js?v=142';
 import { ViewerSim } from './viewsim.js?v=142';
 import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=142';
@@ -44,7 +44,7 @@ function miniTick(now) {
 const namer = new PlaceNamer();
 
 // Al subir la versión, añade arriba en novedades.json lo que trae (se enseña antes de actualizar).
-const APP_VERSION = 'v0.9.71';
+const APP_VERSION = 'v0.9.72';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -1699,6 +1699,8 @@ function renderConnections() {
   const sv = bridge.strava;
   $('strava-state').textContent = sv ? `Conectado${sv.name ? ' · ' + sv.name : ''}` : (ok ? 'Sin conectar' : 'Muy pronto');
   $('strava-card').classList.toggle('on', !!sv);
+  $('sc-sync').hidden = !sv;
+  $('ftp-strava').hidden = !sv;
   $('btn-strava').textContent = sv ? 'Desconectar Strava' : 'Conectar con Strava';
   $('btn-strava').disabled = !ok && !sv;
   $('btn-upload-strava').hidden = !sv;
@@ -1723,9 +1725,61 @@ $('btn-strava').onclick = async () => {
     bridge.stravaAuthorize(p.stravaClientId);
   } catch (e) { toast('No se pudo conectar: ' + e.message); }
 };
+// ---------- Leer las salidas de Strava (FTP, mejores potencias, pulso) ----------
+const SYNC_KEY = 'rodillo3d.stravaSync';
+let stravaSyncing = false;
+function stravaToSession(r) {
+  const st = r.streams;
+  if (st?.watts?.data?.length && st?.time?.data?.length) {
+    const t = st.time.data, w = st.watts.data, hr = st.heartrate?.data;
+    const points = t.map((sec, i) => ({ t: r.date + sec * 1000, p: w[i] || 0, hr: hr?.[i] }));
+    const s = summarize({ points, name: r.name, session: { start: r.date, dist: r.km * 1000, ascent: r.ascent, timer: r.time, hrAvg: r.hrAvg, hrMax: r.hrMax } }, settings.ftp);
+    if (s) return { ...s, kind: r.indoor ? 'indoor' : 'outdoor', source: 'strava' };
+  }
+  return {
+    date: r.date, route: r.name, kind: r.indoor ? 'indoor' : 'outdoor', km: r.km, time: r.time, ascent: r.ascent,
+    avgP: 0, np: 0, tss: 0, hrAvg: r.hrAvg, hrMax: Math.min(r.hrMax || 0, 230), best: {}, hasPower: false, hasHr: r.hrMax > 0, source: 'strava',
+  };
+}
+async function syncStrava({ quiet = false } = {}) {
+  if (!bridge.strava || stravaSyncing) return;
+  stravaSyncing = true;
+  const st = $('strava-sync-st'), st2 = $('ftp-imp-status');
+  const say = (t) => { if (!quiet) { st.textContent = t; st2.textContent = t; } };
+  $('btn-strava-sync').disabled = true; $('ftp-strava').disabled = true;
+  try {
+    const known = new Set(history().map((x) => Math.round(x.date / 120000)));
+    const { rides, pending } = await bridge.stravaRides({ known, onStatus: say });
+    localStorage.setItem(SYNC_KEY, String(Date.now()));
+    const sessions = rides.map(stravaToSession).filter(Boolean);
+    const added = sessions.length ? importSessions(sessions) : 0;
+    const withP = sessions.filter((x) => x.hasPower).length;
+    const ch = syncAutoFtp();
+    let msg = added
+      ? `Traídas ${added} salidas de Strava (${withP} con potencia).`
+      : 'Ya tenías todas tus salidas de Strava de los últimos 3 meses.';
+    if (ch) msg += ` Tu FTP sube de ${ch.from} a ${ch.to} W.`;
+    if (pending) msg += ` Quedan ${pending} por leer: Strava limita las lecturas, se traerán solas más tarde.`;
+    say(msg);
+    if (quiet && (added || ch)) toast(added ? `Strava: ${added} salidas nuevas${ch ? ` · FTP ${ch.to} W` : ''}` : `FTP ${ch.to} W`, 4000);
+    renderProfile(); renderHome();
+  } catch (e) {
+    console.warn('Strava', e);
+    say('No se pudieron leer tus salidas de Strava: ' + e.message);
+  } finally {
+    stravaSyncing = false;
+    $('btn-strava-sync').disabled = false; $('ftp-strava').disabled = false;
+  }
+}
+$('btn-strava-sync').onclick = () => syncStrava();
+$('ftp-strava').onclick = () => syncStrava();
+// Una vez al día, si Strava está conectado, se traen solas las salidas nuevas (una sola lectura si no hay nada)
+setTimeout(() => { if (bridge.strava && Date.now() - Number(localStorage.getItem(SYNC_KEY) || 0) > 20 * 3600e3) syncStrava({ quiet: true }); }, 8000);
+
 bridge.stravaCallback().then(async (ok) => {
   if (ok) {
-    toast('Strava conectado'); go('config');
+    toast('Strava conectado. Leyendo tus salidas…', 4000); go('config');
+    setTimeout(() => syncStrava(), 400);
     try { const a = await bridge.stravaAthlete(); if (a) setExt({ strava: { ftp: a.ftp || null, weight: a.weight || null, at: Date.now() } }); } catch (e) { console.warn(e); }
   }
   renderConnections();

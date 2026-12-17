@@ -1,6 +1,11 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.72", "fecha": "2026-12-17", "novedades": [
+      "Con Strava conectado, la app lee tus salidas en bici de los últimos 3 meses: tu FTP, tus mejores potencias y tu pulso máximo se calculan con ellas.",
+      "Al conectar Strava se traen solas, y después cada día las nuevas. También puedes pulsar «Traer mis salidas» en el recuadro de Strava o en «Tu FTP».",
+      "Si has puesto tu FTP a mano, la app no lo toca."
+    ] },
     { "version": "v0.9.71", "fecha": "2026-12-17", "novedades": [
       "Configuración más limpia: quitado el apartado de directos que sobraba; todo lo de TENAX Live está en su pestaña Live."
     ] },
