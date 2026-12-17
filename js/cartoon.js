@@ -19,6 +19,7 @@ import { decodeMvt } from './mvt.js?v=183';
 import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=183';
 import { Ortho, orthoCovers } from './ortho.js?v=183';
 import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=183';
+import { mdtTile, mdtCovers } from './mdt.js?v=183';
 import { Facades } from './facades.js?v=183';
 import { ToonWeather } from './weather-toon.js?v=183';
 import { TenaxBrand } from './tenax-brand.js?v=183';
@@ -422,6 +423,7 @@ export class SceneCartoon {
     this.ortho = !this.noOrtho && orthoCovers(route.lat[0], route.lon[0]) ? new Ortho() : null;
     // y alturas LiDAR de los edificios (forma y altura reales)
     this.lidar = !this.noLidar && lidarCovers(route.lat[0], route.lon[0]) ? new Lidar() : null;
+    this.mdt = !this.noMdt && mdtCovers(route.lat[0], route.lon[0]);
     // y color real de las fachadas desde las fotos a pie de calle de Mapillary (si el usuario puso su clave)
     this.facades = this.mlyToken ? new Facades(this.mlyToken) : null;
     this.kx = 111320 * Math.cos((this.lat0 * Math.PI) / 180);
@@ -527,6 +529,12 @@ export class SceneCartoon {
     const k = tx + '/' + ty;
     if (!this.dems.has(k)) {
       const p = (async () => {
+        // En España, el relieve de 5 m del IGN (ver mdt.js); lo que falte (mar, frontera) se completa con Terrarium
+        let mdt = null;
+        if (this.mdt) {
+          mdt = await mdtTile(tx, ty, y2lat, x2lon);
+          if (mdt && !mdt.some((v) => isNaN(v))) return mdt;
+        }
         for (let a = 1; ; a++) {
           try {
             const res = await fetch(DEM_URL.replace('{z}', Z).replace('{x}', tx).replace('{y}', ty));
@@ -536,9 +544,11 @@ export class SceneCartoon {
             const { data: px, ch } = await decodePng(await res.arrayBuffer());
             const h = new Float32Array(256 * 256);
             for (let i = 0; i < h.length; i++) h[i] = px[i * ch] * 256 + px[i * ch + 1] + px[i * ch + 2] / 256 - 32768;
-            return despike(h);
+            const t = despike(h);
+            if (mdt) for (let i = 0; i < t.length; i++) if (!isNaN(mdt[i])) t[i] = mdt[i];
+            return t;
           } catch (e) {
-            if (a >= 3) { this.failed++; console.warn('Relieve no disponible', tx, ty, e); return null; }
+            if (a >= 3) { this.failed++; console.warn('Relieve no disponible', tx, ty, e); return mdt ? mdt.map((v) => (isNaN(v) ? 0 : v)) : null; }
             await new Promise((r) => setTimeout(r, 800 * a));
           }
         }
