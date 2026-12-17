@@ -430,6 +430,28 @@ export class SceneCartoon {
     return { i: best, d };
   }
 
+  // Regla de las pasadas (cualquier ruta): la ruta puede pasar varias veces por el mismo sitio (salida y llegada por las
+  // mismas calles, cruces consigo misma, ida y vuelta). nearestRoute solo da el punto del GPS más cercano, que puede ser
+  // de la otra pasada; mirar solo ±80 m alrededor de él dejaba fuera la pasada buena y la calzada tomaba la altura de
+  // la otra (en La Legión, 1,6 m de escalón en el cruce de la salida con la llegada). Esto da un punto por pasada.
+  _passesNear(x, z, maxD) {
+    const r = Math.ceil(maxD / 40), cx = Math.floor(x / 40), cz = Math.floor(z / 40), m2 = maxD * maxD, hits = [];
+    for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
+      const a = this.grid.get((cx + i) * 100000 + cz + j);
+      if (!a) continue;
+      for (const k of a) { const d = (this.rx[k] - x) ** 2 + (this.rz[k] - z) ** 2; if (d < m2) hits.push([k, d]); }
+    }
+    if (hits.length < 2) return hits.map((h) => h[0]);
+    hits.sort((a, b) => a[0] - b[0]);
+    const out = [];
+    let best = hits[0];
+    for (let h = 1; h < hits.length; h++) {
+      if (hits[h][0] - hits[h - 1][0] > 12) { out.push(best); best = hits[h]; } else if (hits[h][1] < best[1]) best = hits[h];
+    }
+    out.push(best);
+    return out.sort((a, b) => a[1] - b[1]).map((h) => h[0]);
+  }
+
   // ---------- Relieve ----------
   _demTile(tx, ty) {
     const k = tx + '/' + ty;
@@ -549,18 +571,21 @@ export class SceneCartoon {
   // Ahora para cualquier ruta (no solo con GPS muy desviado): el relieve se aplana bajo la calle, siguiendo sus curvas.
   _nearestFlat(x, z, maxD) {
     if (!this.snapX) return this.nearestRoute(x, z, maxD);
-    const q = this.nearestRoute(x, z, maxD + (this._snapBig ? 25 : 10));
-    if (!q) return null;
-    let best = Infinity, bi = -1, prev = null;
-    for (let f4 = Math.max(0, q.i - 5) * 4; f4 <= Math.min(this.route.n - 1, q.i + 5) * 4; f4++) {
-      const P = this._pathXZ(f4);
-      if (prev) {
-        const ax = prev[0], az = prev[1], bx = P[0] - ax, bz = P[1] - az;
-        const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1)));
-        const d = Math.hypot(x - ax - bx * t, z - az - bz * t);
-        if (d < best) { best = d; bi = Math.round((f4 - 1 + t) / 4); }
+    const ps = this._passesNear(x, z, maxD + (this._snapBig ? 25 : 10));
+    if (!ps.length) return null;
+    let best = Infinity, bi = -1;
+    for (const qi of ps) {
+      let prev = null;
+      for (let f4 = Math.max(0, qi - 5) * 4; f4 <= Math.min(this.route.n - 1, qi + 5) * 4; f4++) {
+        const P = this._pathXZ(f4);
+        if (prev) {
+          const ax = prev[0], az = prev[1], bx = P[0] - ax, bz = P[1] - az;
+          const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1)));
+          const d = Math.hypot(x - ax - bx * t, z - az - bz * t);
+          if (d < best) { best = d; bi = Math.round((f4 - 1 + t) / 4); }
+        }
+        prev = P;
       }
-      prev = P;
     }
     return bi >= 0 && best <= maxD ? { i: Math.min(this.route.n - 1, bi), d: best } : null;
   }
@@ -681,18 +706,18 @@ export class SceneCartoon {
   // ¿(x, z) está a menos de r metros de por donde pasa de verdad el ciclista (la ruta ya ajustada a su calle)?
   // Regla: nada (farolas, bancos, árboles, monumentos) puede quedar en su trayectoria.
   _nearPath(x, z, r) {
-    const q = this.nearestRoute(x, z, r + 12 + (this._snapBig ? 25 : 0)); // con GPS desviado, la calle puede estar a 25 m
-    if (!q) return false;
     const n = this.route.n;
-    let prev = null;
-    for (let f4 = Math.max(0, q.i - 10) * 4; f4 <= Math.min(n - 1, q.i + 10) * 4; f4++) {
-      const [px, pz] = this._pathXZ(f4);
-      if (prev) {
-        const bx = px - prev[0], bz = pz - prev[1], L = bx * bx + bz * bz || 1;
-        const t = Math.max(0, Math.min(1, ((x - prev[0]) * bx + (z - prev[1]) * bz) / L));
-        if (Math.hypot(x - prev[0] - bx * t, z - prev[1] - bz * t) < r) return true;
+    for (const qi of this._passesNear(x, z, r + 12 + (this._snapBig ? 25 : 0))) { // con GPS desviado, la calle puede estar a 25 m
+      let prev = null;
+      for (let f4 = Math.max(0, qi - 10) * 4; f4 <= Math.min(n - 1, qi + 10) * 4; f4++) {
+        const [px, pz] = this._pathXZ(f4);
+        if (prev) {
+          const bx = px - prev[0], bz = pz - prev[1], L = bx * bx + bz * bz || 1;
+          const t = Math.max(0, Math.min(1, ((x - prev[0]) * bx + (z - prev[1]) * bz) / L));
+          if (Math.hypot(x - prev[0] - bx * t, z - prev[1] - bz * t) < r) return true;
+        }
+        prev = [px, pz];
       }
-      prev = [px, pz];
     }
     return false;
   }
@@ -701,20 +726,20 @@ export class SceneCartoon {
   // altura del perfil de la ruta (el del GPX, suave), no a la del relieve de 30 m. Si no, la calle subía y bajaba
   // 40–70 cm cada pocos metros y el ciclista daba saltos. Devuelve esa altura, o NaN si (x, z) no está en su camino.
   _pathY(x, z, r) {
-    const q = this.nearestRoute(x, z, r + 12 + (this._snapBig ? 25 : 0));
-    if (!q) return NaN;
     const n = this.route.n;
     let best = r, bf = -1;
-    let prev = null;
-    for (let f4 = Math.max(0, q.i - 8) * 4; f4 <= Math.min(n - 1, q.i + 8) * 4; f4++) {
-      const P = this._pathXZ(f4);
-      if (prev) {
-        const bx = P[0] - prev[0], bz = P[1] - prev[1], L = bx * bx + bz * bz || 1;
-        const t = Math.max(0, Math.min(1, ((x - prev[0]) * bx + (z - prev[1]) * bz) / L));
-        const d = Math.hypot(x - prev[0] - bx * t, z - prev[1] - bz * t);
-        if (d < best) { best = d; bf = (f4 - 1 + t) / 4; }
+    for (const qi of this._passesNear(x, z, r + 12 + (this._snapBig ? 25 : 0))) {
+      let prev = null;
+      for (let f4 = Math.max(0, qi - 8) * 4; f4 <= Math.min(n - 1, qi + 8) * 4; f4++) {
+        const P = this._pathXZ(f4);
+        if (prev) {
+          const bx = P[0] - prev[0], bz = P[1] - prev[1], L = bx * bx + bz * bz || 1;
+          const t = Math.max(0, Math.min(1, ((x - prev[0]) * bx + (z - prev[1]) * bz) / L));
+          const d = Math.hypot(x - prev[0] - bx * t, z - prev[1] - bz * t);
+          if (d < best) { best = d; bf = (f4 - 1 + t) / 4; }
+        }
+        prev = P;
       }
-      prev = P;
     }
     if (bf < 0) return NaN;
     const k = Math.min(n - 2, Math.floor(bf)), t = bf - k;
