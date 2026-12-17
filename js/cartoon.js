@@ -668,7 +668,14 @@ export class SceneCartoon {
       let best = 4, nx = 0, nz = 0;
       const pb = rb.pts;
       for (let k = 0; k < pb.length; k += 2) { const [d] = projPoly(ra.pts, pb[k], pb[k + 1]); if (d < best) { best = d; nx = pb[k]; nz = pb[k + 1]; } }
-      N = best < 4 && Math.hypot(nx - ax, nz - az) + Math.hypot(bx - nx, bz - nz) < 2.5 * Math.hypot(bx - ax, bz - az) + 4 ? [nx, nz] : null;
+      // Regla del cruce sin vuelta atrás (cualquier ruta): el giro por el cruce solo se usa si el cruce queda entre
+      // los dos puntos. Si el cruce del mapa está más allá (esquina lejana, otra calle con el mismo nodo), el ciclista
+      // iba hasta él y volvía sobre sus pasos: la trayectoria se pisaba a sí misma con dos alturas distintas
+      // (escalón de 1,6 m en la Cuesta de las Imágenes de Ronda). Un giro real en esquina alarga el tramo un 41 %
+      // como mucho (90°); se admite hasta un 50 % más 3 m, y nunca un giro de más de 120°.
+      const l1 = Math.hypot(nx - ax, nz - az), l2 = Math.hypot(bx - nx, bz - nz), ch = Math.hypot(bx - ax, bz - az);
+      const turn = l1 > 0.5 && l2 > 0.5 ? ((nx - ax) * (bx - nx) + (nz - az) * (bz - nz)) / (l1 * l2) : 1;
+      N = best < 4 && l1 + l2 < 1.5 * ch + 3 && turn > -0.5 ? [nx, nz] : null;
       this._junc.set(a, N);
     }
     if (!N) return out(mx, mz);
