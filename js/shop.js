@@ -1,7 +1,7 @@
 // Tienda: puntos TENAX, compras y lo equipado (todo en este dispositivo), y su pantalla con vista previa 3D.
-import { history } from './store.js?v=113';
-import { BRANDS } from './shop-brands.js?v=113';
-import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS } from './shop-data.js?v=113';
+import { history } from './store.js?v=114';
+import { BRANDS } from './shop-brands.js?v=114';
+import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS } from './shop-data.js?v=114';
 
 const KEY = 'rodillo3d.shop';
 export const WELCOME_POINTS = 300;
@@ -136,8 +136,8 @@ export function stopShopPreview() { preview?.stop(); }
 async function makePreview(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=113');
-  const { applyKit } = await import('./kit.js?v=113');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=114');
+  const { applyKit } = await import('./kit.js?v=114');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.outputColorSpace = THREE.SRGBColorSpace;

@@ -1,6 +1,6 @@
 // HUD: valores en pantalla, minimapa, perfil de los próximos 2 km y perfil completo.
-import { gradeColor } from './gpx.js?v=113';
-import { powerZone, fmtTime } from './metrics.js?v=113';
+import { gradeColor } from './gpx.js?v=114';
+import { powerZone, fmtTime } from './metrics.js?v=114';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (x, d = 0) => (Number.isFinite(x) ? x.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–');

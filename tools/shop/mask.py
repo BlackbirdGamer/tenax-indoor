@@ -42,6 +42,8 @@ R[dark&up&(ax<0.42)&(h>1.05)]=0
 R[dark&up&(ax<0.42)&((h>1.44)|((ax<0.012)&(zz>-0.12)))]=5
 R[dark&~up&(h>0.35)]=6
 R[ok&(nm=='grey')&~up&(h>0.35)]=7
+R[dark&(h<=0.2)]=13
+R[dark&(h<=0.15)]=12
 R[(R==5)&(h<1.05)]=6
 R[~inside]=0
 R=R.reshape(S,S)
@@ -67,7 +69,7 @@ R[cand]=R[ii[0][cand],ii[1][cand]]
 print('borde',cand.sum())
 # suavizado de los límites entre prendas (dientes del pintado original): mayoría en 5x5
 kit=R>0
-cnt=np.stack([ndimage.uniform_filter((R==r).astype(np.float32),5) for r in range(12)])
+cnt=np.stack([ndimage.uniform_filter((R==r).astype(np.float32),5) for r in range(14)])
 maj=cnt[1:].argmax(0)+1;share=cnt[1:].max(0)
 fix=kit&(share>0.55)&(maj!=R)
 R[fix]=maj[fix];print('suavizado',fix.sum())
@@ -81,22 +83,22 @@ fill=(~ins)&(dist<=8)
 lab[fill]=near[fill]
 gapfull0=~ins
 # shade: luminance ratio vs region's original palette color
-reg2pal={1:'olive',2:'olive2',3:'white',4:'orange',5:'black',6:'black',7:'grey',8:'glove',9:'orange',10:'sock',11:'orange'}
+reg2pal={12:'black',13:'black',1:'olive',2:'olive2',3:'white',4:'orange',5:'black',6:'black',7:'grey',8:'glove',9:'orange',10:'sock',11:'orange'}
 sh=np.zeros((S,S),np.float32)
 lum=img.mean(2)
 for r,pn in reg2pal.items():
     m=lab==r;sh[m]=np.clip(lum[m]/max(hexc(PAL[pn]).mean(),0.03),0,4)
 # for dark regions shade from absolute luminance relative to the palette is noisy -> clamp
-for r in (5,6,7,8): sh[lab==r]=np.clip(sh[lab==r],0.6,1.4)
+for r in (5,6,7,8,12,13): sh[lab==r]=np.clip(sh[lab==r],0.6,1.4)
 for r in (1,2,3,4,9,10,11): sh[lab==r]=np.clip(sh[lab==r],0.55,1.2)
 sh_raw=sh
 
 gapfull=gapfull0.copy();gapfull[gap]=True
 # también los bordes de cada región (mezclas del JPEG)
-for r in range(1,12):
+for r in range(1,14):
     e=(lab==r);gapfull|=e&~ndimage.binary_erosion(e,iterations=1)
 sm=np.zeros_like(sh)
-for r in range(1,12):
+for r in range(1,14):
     m=((lab==r)&~gapfull).astype(np.float32)
     if m.sum()==0: continue
     num=ndimage.gaussian_filter(sh*m,6);den=ndimage.gaussian_filter(m,6)
@@ -104,8 +106,8 @@ for r in range(1,12):
 sh=np.clip(sm,0.82,1.12)
 out=np.zeros((S,S,3),np.uint8);out[...,0]=lab*16;out[...,1]=np.clip(sh/2*255,0,255).astype(np.uint8)
 Image.fromarray(out).save('kit_mask.png')
-for r in range(12): print(r,(lab==r).sum())
+for r in range(14): print(r,(lab==r).sum())
 # debug visual
-cols=np.array([[0,0,0],[0,200,0],[0,90,0],[255,255,255],[255,120,0],[255,0,255],[0,0,255],[120,120,255],[255,255,0],[255,0,0],[0,255,255],[255,180,180]],np.uint8)
+cols=np.array([[0,0,0],[0,200,0],[0,90,0],[255,255,255],[255,120,0],[255,0,255],[0,0,255],[120,120,255],[255,255,0],[255,0,0],[0,255,255],[255,180,180],[128,64,0],[0,64,128]],np.uint8)
 dbg=(img*255).astype(np.uint8)//3+cols[lab]//3*2
 Image.fromarray(dbg).save('dbg.png')

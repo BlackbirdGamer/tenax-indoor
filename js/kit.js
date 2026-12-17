@@ -5,21 +5,22 @@
 // espalda del maillot (máscara models/kit_back.png: posición en la espalda de cada píxel) y en calcomanías planas
 // pegadas al tubo diagonal y a las llantas.
 import * as THREE from 'three';
-import { ITEM } from './shop-data.js?v=113';
-import { BRANDS } from './shop-brands.js?v=113';
+import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=114';
+import { buildGear, paintGear } from './gear.js?v=114';
+import { BRANDS } from './shop-brands.js?v=114';
 
 const BRAND = Object.fromEntries(BRANDS.map((b) => [b.id, b]));
-const HIDE = new Set(['kit_jersey_white', 'bike_white']); // rótulos TENAX en 3D del modelo
+// rótulos TENAX en 3D del modelo, y casco y gafas de Blender (se cambian por los de gear.js, hechos a la medida de la cabeza)
+const HIDE = new Set(['kit_jersey_white', 'bike_white', 'kit_helmet', 'kit_helmet_vent', 'kit_lens', 'kit_glassframe']);
 
 
 // Regiones de la máscara (canal rojo / 16) → [hueco, clave de color]
 const REGIONS = [null, ['maillot', 'm'], ['maillot', 's'], ['maillot', 'w'], ['maillot', 'a'], ['maillot', 't'],
-  ['culote', 'b'], ['culote', 'h'], ['guantes', 'g'], ['guantes', 'ga'], ['calcetines', 'k'], ['calcetines', 'kb']];
+  ['culote', 'b'], ['culote', 'h'], ['guantes', 'g'], ['guantes', 'ga'], ['calcetines', 'k'], ['calcetines', 'kb'],
+  ['zapatillas', 'up'], ['calcetines', 'k']]; // 12: pie dentro de la zapatilla, 13: tobillo (calcetín)
 
 // Materiales del modelo → [hueco, clave de color]
 const MATS = {
-  kit_helmet: ['casco', 'shell'], kit_helmet_vent: ['casco', 'vent'],
-  kit_lens: ['gafas', 'lens'], kit_glassframe: ['gafas', 'frame'],
   kit_shoes: ['zapatillas', 'up'], kit_sole: ['zapatillas', 'sole'],
   bike_frame: ['bici', 'frame'], bike_olive: ['bici', 'c1'], bike_orange: ['bici', 'c2'],
   bike_tape: ['bici', 'tape'], bike_saddle: ['bici', 'saddle'],
@@ -41,8 +42,8 @@ function loadImgData(url) {
   }
   return imgData[url];
 }
-const loadMask = () => loadImgData('models/kit_mask.png?v=3');
-const loadBack = () => loadImgData('models/kit_back.png?v=1');
+const loadMask = () => loadImgData('models/kit_mask.png?v=5');
+const loadBack = () => loadImgData('models/kit_back.png?v=2');
 
 const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
@@ -97,8 +98,46 @@ export async function applyKit(root, equip, bikeKind) {
       if (hex) m.color.set(hex); else m.color.copy(m.userData.c0);
     }
   });
+  root.traverse((o) => { if (o.isMesh && o.material?.name === 'kit_shoes') trimShoe(o); });
+  try {
+    const hel = ITEM[equip?.casco], cas = look.casco || DEFAULT_COLORS.casco, gaf = look.gafas || DEFAULT_COLORS.gafas;
+    const brand = hel?.brand || 'tenax';
+    paintGear(buildGear(root), { shell: cas.shell, vent: cas.vent, word: contrast(cas.shell), brand, lens: gaf.lens, frame: gaf.frame },
+      (g, cx, cy, w, h, color) => drawWord(g, brand, cx, cy, w, h, color));
+  } catch (e) { console.warn('Casco y gafas', e); }
   try { bikeDecals(root, logos, look); } catch (e) { console.warn('Rótulos de la bici', e); }
   if (skin) await paintSkin(skin, look).catch((e) => console.warn('No se pudo pintar la equipación', e));
+}
+
+// La zapatilla del modelo (MakeHuman) sube como una caña hasta media pantorrilla y tapaba el calcetín: se recorta a la
+// altura del tobillo para que se vea el calcetín pintado en la pierna (y el color de la zapatilla no lo pise).
+const SHOE_TOP = 0.118; // m sobre la suela
+function trimShoe(mesh) {
+  const g = mesh.geometry;
+  if (g.userData.trimmed || !g.index) return;
+  const pos = g.attributes.position, idx = g.index.array;
+  let y0 = Infinity;
+  for (let i = 0; i < pos.count; i++) y0 = Math.min(y0, pos.getY(i));
+  const keep = [];
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t], b = idx[t + 1], c = idx[t + 2];
+    if (Math.max(pos.getY(a), pos.getY(b), pos.getY(c)) - y0 <= SHOE_TOP) keep.push(a, b, c);
+  }
+  g.setIndex(keep);
+  // un poco más ancha (3 %) para que el pie no asome a través de la zapatilla
+  for (const sx of [-1, 1]) {
+    let cx = 0, cz = 0, n = 0;
+    for (let i = 0; i < pos.count; i++) if (Math.sign(pos.getX(i)) === sx) { cx += pos.getX(i); cz += pos.getZ(i); n++; }
+    if (!n) continue;
+    cx /= n; cz /= n;
+    for (let i = 0; i < pos.count; i++) {
+      if (Math.sign(pos.getX(i)) !== sx) continue;
+      pos.setX(i, cx + (pos.getX(i) - cx) * 1.03); pos.setZ(i, cz + (pos.getZ(i) - cz) * 1.03);
+      pos.setY(i, y0 + (pos.getY(i) - y0) * 1.03);
+    }
+  }
+  pos.needsUpdate = true;
+  g.userData.trimmed = true;
 }
 
 // ---------- rótulos de la bici: calcomanías planas donde estaban las letras 3D ----------
@@ -158,7 +197,22 @@ function addDecals(mesh, mat) {
 }
 
 // ---------- textura de la piel: colores de las prendas y nombre de la marca en la espalda ----------
-const BX0 = -0.13, BX1 = 0.13, BH0 = 1.24, BH1 = 1.42; // zona de la espalda que cubre kit_back.png (m, de pie)
+const BX0 = -0.13, BX1 = 0.13, BH0 = 1.24, BH1 = 1.42; // zona de la espalda que cubre kit_back.png (m, de pie; azul 255)
+const CX0 = -0.02, CX1 = 0.18, CH0 = 1.30, CH1 = 1.50; // zona del pecho izquierdo (azul 128)
+const symImgs = {};
+function symbolImg(brand) {
+  const b = BRAND[brand] || BRAND.tenax;
+  if (!symImgs[b.id]) {
+    symImgs[b.id] = new Promise((res, rej) => {
+      const im = new Image();
+      im.onload = () => res(im);
+      im.onerror = () => { delete symImgs[b.id]; rej(new Error('símbolo')); };
+      const svg = b.svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" ');
+      im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    });
+  }
+  return symImgs[b.id];
+}
 async function paintSkin(mat, look) {
   if (!mat.userData.map0) mat.userData.map0 = mat.map;
   const map0 = mat.userData.map0;
@@ -173,6 +227,7 @@ async function paintSkin(mat, look) {
   const d = g.getImageData(0, 0, W, H);
   const px = d.data, mk = mask.data, bk = back.data;
   const cols = REGIONS.map((r) => (r && look[r[0]]?.[r[1]] ? hexRgb(look[r[0]][r[1]]) : null));
+  cols[12] ||= hexRgb('#e9e9e4'); cols[13] ||= hexRgb('#f5f5f3'); // colores de serie
   for (let i = 0; i < px.length; i += 4) {
     const col = cols[(mk[i] + 8) >> 4];
     if (!col) continue;
@@ -186,9 +241,35 @@ async function paintSkin(mat, look) {
   const hy = (h) => (1 - (h - BH0) / (BH1 - BH0)) * TH;
   drawWord(tg, look.jerseyBrand, TW / 2, hy(1.312), TW * (0.17 / (BX1 - BX0)), hy(1.296) - hy(1.328), '#fff');
   const ta = tg.getImageData(0, 0, TW, TH).data;
+  // símbolo de la marca en el pecho, lado del corazón (izquierda del ciclista, +x), pequeño
+  const CW = 400;
+  const cc = document.createElement('canvas'); cc.width = CW; cc.height = CW;
+  const cg = cc.getContext('2d', { willReadFrequently: true });
+  const cx = ((0.072 - CX0) / (CX1 - CX0)) * CW, cy = (1 - (1.47 - CH0) / (CH1 - CH0)) * CW, cs = (0.05 / (CX1 - CX0)) * CW;
+  let ca = null;
+  try {
+    cg.drawImage(await symbolImg(look.jerseyBrand), cx - cs / 2, cy - cs / 2, cs, cs);
+    ca = cg.getImageData(0, 0, CW, CW).data;
+  } catch { // navegador que no deja leer un SVG dibujado: el nombre de la marca en pequeño
+    const c2 = document.createElement('canvas'); c2.width = CW; c2.height = CW;
+    const g2 = c2.getContext('2d', { willReadFrequently: true });
+    drawWord(g2, look.jerseyBrand, cx, cy, cs * 1.6, cs * 0.5, look.jerseyLogo);
+    ca = g2.getImageData(0, 0, CW, CW).data;
+  }
   const lc = hexRgb(look.jerseyLogo);
   for (let i = 0; i < px.length; i += 4) {
-    if (bk[i + 2] < 128) continue;
+    if (bk[i + 2] > 64 && bk[i + 2] < 192) { // pecho
+      const r = (mk[i] + 8) >> 4;
+      if (r < 1 || r > 5) continue;
+      const tx = Math.min(CW - 1, Math.round((bk[i] / 255) * (CW - 1))); // visto de frente: +x a la derecha
+      const ty = Math.min(CW - 1, Math.round((1 - bk[i + 1] / 255) * (CW - 1)));
+      const j = (ty * CW + tx) * 4, a = ca[j + 3] / 255;
+      if (!a) continue;
+      const s = Math.min(1.1, mk[i + 1] / 127.5);
+      for (let k = 0; k < 3; k++) px[i + k] = px[i + k] * (1 - a) + Math.min(255, ca[j + k] * s) * a;
+      continue;
+    }
+    if (bk[i + 2] < 192) continue;
     const r = (mk[i] + 8) >> 4;
     if (r < 1 || r > 5) continue; // solo sobre el maillot
     const tx = Math.min(TW - 1, Math.round((1 - bk[i] / 255) * (TW - 1))); // visto desde atrás: +x (izquierda) a la izquierda
