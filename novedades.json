@@ -1,6 +1,11 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.56", "fecha": "2026-12-17", "novedades": [
+      "Comprobar el rodillo: nueva «Prueba del freno», que mueve la dureza directamente para saber si el rodillo endurece aunque no haga caso a la pendiente.",
+      "La prueba de pendiente ya no se equivoca si cambias de cadencia o paras un momento: compara la fuerza en el pedal (vatios por rpm).",
+      "El informe del rodillo incluye lo que manda el rodillo en bruto y su nivel de resistencia, para encontrar fallos más rápido."
+    ] },
     { "version": "v0.9.55", "fecha": "2026-12-17", "novedades": [
       "Terreno 3D más fiel en pueblos de calles estrechas y caminos en zigzag: cuando la ruta pasa dos veces por la misma calle, la calle tiene una sola altura y ya no salen escalones ni rampas falsas.",
       "Los puentes por los que pasas quedan a la misma altura que la carretera que llega a ellos: sin saltos al entrar ni al salir.",

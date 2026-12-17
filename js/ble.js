@@ -110,10 +110,12 @@ function autoReconnect(dev, who, setup) {
 
 // Códigos de respuesta del punto de control FTMS
 const CP_RESULT = { 1: 'aceptada', 2: 'no soportada', 3: 'parámetro no válido', 4: 'fallida', 5: 'sin permiso de control' };
-const CP_NAME = { 0x00: 'pedir control', 0x01: 'reiniciar', 0x05: 'potencia objetivo (ERG)', 0x07: 'iniciar', 0x08: 'parar/pausa', 0x11: 'pendiente (simulación)' };
+const CP_NAME = { 0x00: 'pedir control', 0x01: 'reiniciar', 0x04: 'nivel de resistencia', 0x05: 'potencia objetivo (ERG)', 0x07: 'iniciar', 0x08: 'parar/pausa', 0x11: 'pendiente (simulación)' };
 const FEATURE_CHAR = 0x2acc;
 const POWER_RANGE = 0x2ad8;
 const MACHINE_STATUS = 0x2ada;
+const RES_RANGE = 0x2ad6;
+const hex = (v) => [...new Uint8Array(v.buffer, v.byteOffset, v.byteLength)].map((b) => b.toString(16).padStart(2, '0')).join(' ');
 
 // Rodillo FTMS: lee potencia, cadencia y velocidad, y manda la pendiente (simulación) o la potencia objetivo (ERG).
 // Cada orden espera la confirmación del rodillo (indicación 0x80) y se mide cuánto tarda.
@@ -217,6 +219,11 @@ export class Trainer extends EventTarget {
         log(`Rodillo: rango ERG ${this.powerRange.min}–${this.powerRange.max} W`);
       } catch { /* opcional */ }
       try {
+        const r = await (await ftms.getCharacteristic(RES_RANGE)).readValue();
+        this.resRange = { min: r.getInt16(0, true) / 10, max: r.getInt16(2, true) / 10, step: r.getUint16(4, true) / 10 };
+        log(`Rodillo: nivel de resistencia ${this.resRange.min}–${this.resRange.max} (paso ${this.resRange.step})`);
+      } catch { /* opcional */ }
+      try {
         const data = await ftms.getCharacteristic(INDOOR_BIKE_DATA);
         if (!data._rodilloListener) {
           data.addEventListener('characteristicvaluechanged', (e) => this._onBikeData(e.target.value));
@@ -316,6 +323,7 @@ export class Trainer extends EventTarget {
       0x12: v.byteLength >= 5 ? `pendiente ${(v.getInt16(3, true) / 100).toFixed(1)} %` : 'pendiente cambiada',
       0xff: 'control perdido (otra app o el propio rodillo)',
     }[code] || `estado 0x${code.toString(16)}`;
+    if (txt !== d.status) log(`Rodillo dice: ${txt} [${hex(v)}]`);
     d.status = txt; d.statusAt = performance.now();
     if (code === 0xff || code === 0x01) {
       d.controlLost++;
@@ -339,9 +347,21 @@ export class Trainer extends EventTarget {
     this._setTarget({ kind: 'erg', watts: w });
   }
 
-  _key(t) { return t.kind === 'erg' ? `erg:${t.watts}` : `sim:${Math.round(t.grade * 10)}`; } // pendiente al 0,1 %
+  // Nivel de resistencia (op 0x04): mueve el freno directamente, sin cálculo de pendiente. pct = 0–100 % del rango del rodillo.
+  setResistance(pct) {
+    const r = this.resRange || { min: 0, max: 100 };
+    const level = r.min + (r.max - r.min) * Math.max(0, Math.min(100, pct)) / 100;
+    this._setTarget({ kind: 'res', pct, level: Math.round(level * 10) / 10 });
+  }
+
+  _key(t) { return t.kind === 'erg' ? `erg:${t.watts}` : t.kind === 'res' ? `res:${t.level}` : `sim:${Math.round(t.grade * 10)}`; } // pendiente al 0,1 %
   _bytes(t) {
     if (t.kind === 'erg') return [0x05, t.watts & 0xff, (t.watts >> 8) & 0xff];
+    if (t.kind === 'res') {
+      // La norma FTMS lo define como 1 byte con décimas; si no cabe, 2 bytes con signo
+      const raw = Math.round(t.level * 10);
+      return raw >= 0 && raw <= 255 ? [0x04, raw] : [0x04, raw & 0xff, (raw >> 8) & 0xff];
+    }
     const buf = new DataView(new ArrayBuffer(7));
     buf.setUint8(0, 0x11);
     buf.setInt16(1, Math.round(t.windMs * 1000), true);
@@ -409,6 +429,12 @@ export class Trainer extends EventTarget {
 
   _onBikeData(v) {
     const flags = v.getUint16(0, true);
+    // Paquetes en bruto al registro (los 3 primeros y luego uno por minuto) para ver qué manda de verdad el rodillo
+    const now = performance.now();
+    if ((this._rawCount = (this._rawCount || 0) + 1) <= 3 || now - (this._rawAt || 0) > 60000) {
+      this._rawAt = now;
+      log(`Rodillo: paquete [${hex(v)}]`);
+    }
     let o = 2;
     const d = {};
     if (!(flags & 0x0001)) { d.speed = v.getUint16(o, true) / 100; o += 2; } // km/h

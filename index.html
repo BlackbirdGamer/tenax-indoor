@@ -13,7 +13,7 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=134" rel="stylesheet" />
+  <link href="css/style.css?v=135" rel="stylesheet" />
   <link href="css/mobile.css?v=3" rel="stylesheet" />
   <link href="css/update.css?v=3" rel="stylesheet" />
   <link href="css/achv.css?v=1" rel="stylesheet" />
@@ -168,10 +168,12 @@
         <div class="block">
           <h3>Pruebas automáticas</h3>
           <p class="small"><b>Prueba de pendiente</b> (2 min): no toques los cambios y pedalea siempre a la misma cadencia, unas 85 rpm. La app pone 0 %, 4 % y 8 %: si el rodillo obedece, los vatios suben claramente en cada escalón.</p>
+          <p class="small"><b>Prueba del freno</b> (1 min 15 s): igual que la de pendiente, a cadencia constante y sin tocar los cambios. La app mueve el freno directamente al 10, 40 y 70 %: sirve para saber si el rodillo endurece aunque no haga caso a la pendiente.</p>
           <p class="small"><b>Prueba ERG</b> (1 min 30 s): pedalea como quieras. La app pide 120 W, 200 W y 150 W; el rodillo debe clavarlos (±5 %) aunque cambies de cadencia.</p>
           <div class="rbtns">
             <button id="dg-test-sim" class="ghost">Empezar prueba de pendiente</button>
             <button id="dg-test-erg" class="ghost">Empezar prueba ERG</button>
+            <button id="dg-test-res" class="ghost">Prueba del freno</button>
             <button id="dg-test-stop" class="danger" hidden>Parar prueba</button>
           </div>
           <div id="dg-test" class="dg-test"></div>
@@ -747,7 +749,7 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=134"></script>
+  <script type="module" src="js/app.js?v=135"></script>
   <script src="js/update.js?v=3" defer></script>
   <script src="js/shell.js?v=1" defer></script>
 </body>
