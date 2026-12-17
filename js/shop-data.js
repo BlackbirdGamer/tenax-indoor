@@ -8,6 +8,7 @@
 //   bici:       frame cuadro, c1 bandas, c2 detalles, wh piezas claras, tape cinta, saddle sillín, rim llantas
 //   maillot p:  dibujo opcional { type: bandas|degradado|diagonal|lunares|pecho, c: color, ... } (kit.js)
 //   casco shape: carretera | aero (contrarreloj) | aerocarretera | ligero | urbano | mtb; size: talla 0,96..1,06
+//   bici tubo: { w ancho, d canto (perfil), mat alu|acero|carbono } del cuadro (kit.js frameTubes)
 //   ruedas:     depth perfil de la llanta (m), rim color, logo color de las letras, disc rueda trasera lenticular
 //   calcetines p: dibujo como el del maillot (bandas, lunares, degradado, cuadros, chevron)
 
@@ -37,8 +38,8 @@ const RAW = [
   ['tenax-zapatillas', 'tenax', 'zapatillas', 'Zapatillas TENAX Blancas', 'comun', 0, null],
   ['tenax-guantes', 'tenax', 'guantes', 'Guantes TENAX', 'comun', 0, null],
   ['tenax-calcetines', 'tenax', 'calcetines', 'Calcetines TENAX', 'comun', 0, null],
-  ['tenax-carretera', 'tenax', 'bici_carretera', 'TENAX Aero Negra', 'comun', 0, null],
-  ['tenax-montana', 'tenax', 'bici_montana', 'TENAX Trail Negra', 'comun', 0, null],
+  ['tenax-carretera', 'tenax', 'bici_carretera', 'TENAX Alu Negra (de serie)', 'comun', 0, null],
+  ['tenax-montana', 'tenax', 'bici_montana', 'TENAX Trail Alu Negra (de serie)', 'comun', 0, null],
   ['tenax-ruedas', 'tenax', 'ruedas', 'Ruedas TENAX 30 de serie', 'comun', 0, null],
   ['tenax-arena', 'tenax', 'maillot', 'Maillot TENAX Arena', 'rara', 600, { m: '#c8b48a', s: '#a8946a', w: '#4b5320', a: '#ff6a13', t: '#4b5320', logo: '#4b5320' }],
 
@@ -70,14 +71,14 @@ const RAW = [
   ['passeri-rosso', 'passeri', 'zapatillas', 'Zapatillas Passeri Rosso', 'rara', 700, { up: '#9e1b22', sole: '#16161a' }],
   ['passeri-bianco', 'passeri', 'zapatillas', 'Zapatillas Passeri Bianco Oro', 'epica', 1600, { up: '#f7f4ec', sole: '#c9a24a' }],
 
-  ['ferrovento-classica', 'ferrovento', 'bici_carretera', 'Ferrovento Classica', 'epica', 2500, { frame: '#12355b', c1: '#d4a64a', c2: '#b3262e', wh: '#f2ead8', tape: '#f2ead8', saddle: '#12355b', rim: '#b9bcc2', logo: '#d4a64a' }],
-  ['ferrovento-corona', 'ferrovento', 'bici_carretera', 'Ferrovento Corona', 'legendaria', 6000, { frame: '#f2ead8', c1: '#12355b', c2: '#d4a64a', wh: '#d4a64a', tape: '#12355b', saddle: '#12355b', rim: '#c9a24a', logo: '#12355b' }],
-  ['windkant-strom', 'windkant', 'bici_carretera', 'Windkant Strom', 'epica', 2800, { frame: '#f4f6f8', c1: '#111418', c2: '#00d2c4', wh: '#111418', tape: '#111418', saddle: '#111418', logo: '#111418' }],
-  ['windkant-klinge', 'windkant', 'bici_carretera', 'Windkant Klinge', 'legendaria', 5500, { frame: '#111418', c1: '#00d2c4', c2: '#00d2c4', wh: '#2a2f36', tape: '#111418', rim: '#0b0d10', logo: '#00d2c4' }],
+  ['ferrovento-classica', 'ferrovento', 'bici_carretera', 'Ferrovento Classica', 'epica', 2500, { frame: '#12355b', c1: '#d4a64a', c2: '#b3262e', wh: '#f2ead8', tape: '#f2ead8', saddle: '#12355b', rim: '#b9bcc2', logo: '#d4a64a' , tubo: { w: 0.8, d: 0.8, mat: 'acero' } }],
+  ['ferrovento-corona', 'ferrovento', 'bici_carretera', 'Ferrovento Corona', 'legendaria', 6000, { frame: '#f2ead8', c1: '#12355b', c2: '#d4a64a', wh: '#d4a64a', tape: '#12355b', saddle: '#12355b', rim: '#c9a24a', logo: '#12355b' , tubo: { w: 0.85, d: 0.85, mat: 'acero' } }],
+  ['windkant-strom', 'windkant', 'bici_carretera', 'Windkant Strom', 'epica', 2800, { frame: '#f4f6f8', c1: '#111418', c2: '#00d2c4', wh: '#111418', tape: '#111418', saddle: '#111418', logo: '#111418' , tubo: { w: 1.3, d: 2.0, mat: 'carbono' } }],
+  ['windkant-klinge', 'windkant', 'bici_carretera', 'Windkant Klinge', 'legendaria', 5500, { frame: '#111418', c1: '#00d2c4', c2: '#00d2c4', wh: '#2a2f36', tape: '#111418', rim: '#0b0d10', logo: '#00d2c4' , tubo: { w: 1.45, d: 2.6, mat: 'carbono' } }],
 
-  ['montaraz-senda', 'montaraz', 'bici_montana', 'Montaraz Senda', 'rara', 1800, { frame: '#8a6b4a', c1: '#f4efe2', c2: '#e0a526', logo: '#f4efe2' }],
-  ['montaraz-jabali', 'montaraz', 'bici_montana', 'Montaraz Jabalí', 'epica', 2600, { frame: '#e0a526', c1: '#23442e', c2: '#23442e', wh: '#f4efe2', logo: '#23442e' }],
-  ['montaraz-lince', 'montaraz', 'bici_montana', 'Montaraz Lince', 'legendaria', 5000, { frame: '#23442e', c1: '#e0a526', c2: '#f4efe2', logo: '#e0a526' }],
+  ['montaraz-senda', 'montaraz', 'bici_montana', 'Montaraz Senda', 'rara', 1800, { frame: '#8a6b4a', c1: '#f4efe2', c2: '#e0a526', logo: '#f4efe2' , tubo: { w: 1.1, d: 1.2, mat: 'alu' } }],
+  ['montaraz-jabali', 'montaraz', 'bici_montana', 'Montaraz Jabalí', 'epica', 2600, { frame: '#e0a526', c1: '#23442e', c2: '#23442e', wh: '#f4efe2', logo: '#23442e' , tubo: { w: 1.3, d: 1.6, mat: 'carbono' } }],
+  ['montaraz-lince', 'montaraz', 'bici_montana', 'Montaraz Lince', 'legendaria', 5000, { frame: '#23442e', c1: '#e0a526', c2: '#f4efe2', logo: '#e0a526' , tubo: { w: 1.5, d: 2.1, mat: 'carbono' } }],
 
   ['ruedaloca-sonrisa', 'ruedaloca', 'calcetines', 'Calcetines Ruedaloca Sonrisa', 'comun', 100, { k: '#ffd23f', kb: '#ff4f8b' }],
   ['ruedaloca-rayas', 'ruedaloca', 'calcetines', 'Calcetines Ruedaloca Rayas', 'comun', 100, { k: '#ff4f8b', kb: '#2a2140' }],
@@ -240,6 +241,29 @@ for (const [brand, model, depth, rar, price, disc] of WHEELS) {
   const looks = [['Carbono', '#17181b', pal[1][1]], ['Mate', '#2a2c30', '#f2f2f2'], [pal[2][0], pal[2][1], pal[0][1]]];
   looks.slice(0, disc ? 1 : brand === 'ventolera' ? 3 : 2).forEach(([n, c, l], k) => add([`${brand}-ruedas-${slug(model)}-${slug(n)}`, brand, 'ruedas',
     `Ruedas ${bn} ${model} ${n}`, rar, price + k * 100, { depth, rim: c, logo: l, disc: !!disc }]));
+}
+
+// Cuadros por niveles: de aluminio fino y barato a carbono cada vez más ancho, hasta las «bestias» de tubos enormes.
+// tubo: w ancho de los tubos (lado), d canto (alto, perfil aero), mat alu | acero | carbono (brillo). TENAX de serie: alu fino.
+const FRAME_TIERS = [
+  ['alu', 0.95, 1.0, 'alu', 'comun', 300], ['sport', 1.05, 1.15, 'alu', 'comun', 650], ['carbono', 1.2, 1.4, 'carbono', 'rara', 1100],
+  ['pro', 1.3, 1.75, 'carbono', 'epica', 1900], ['aero', 1.4, 2.3, 'carbono', 'epica', 3000], ['bestia', 1.75, 3.0, 'carbono', 'legendaria', 5500],
+];
+const FRAME_NAMES = {
+  ferrovento: ['Strada', 'Gran Fondo', 'Carbonio', 'Corsa', 'Freccia', 'Mostro'],
+  windkant: ['Basis', 'Tempo', 'Faser', 'Sprint', 'Kante', 'Orkan'],
+  montaraz: ['Sendero', 'Ladera', 'Risco', 'Cumbre', 'Alud', 'Titán'],
+};
+for (const [brand, names] of Object.entries(FRAME_NAMES)) {
+  const pal = PAL[brand], bn = BN[brand], slot = brand === 'montaraz' ? 'bici_montana' : 'bici_carretera';
+  FRAME_TIERS.forEach(([tier, w, d, mat, rar, price], t) => {
+    // dos colores por modelo (el segundo, de otra pareja de la paleta)
+    [[t % 6, (t + 1) % 6], [(t + 3) % 6, (t + 1) % 6]].forEach(([a, b], k) => {
+      const frame = pal[a][1], c1 = far(frame, pal), c2 = pal[b][1] === frame ? c1 : pal[b][1];
+      add([`${brand}-cuadro-${tier}-${slug(pal[a][0])}`, brand, slot, `${bn} ${names[t]} ${pal[a][0]}`, rar, price + k * 100,
+        { frame, c1, c2, wh: lum(frame) > 0.55 ? '#1a1b1e' : '#f2f2ee', logo: c1, tubo: { w, d, mat } }]);
+    });
+  });
 }
 
 export const ITEMS = RAW.map(([id, brand, slot, name, rarity, price, colors]) => ({ id, brand, slot, name, rarity, price, colors }));

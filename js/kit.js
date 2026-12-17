@@ -5,9 +5,9 @@
 // espalda del maillot (máscara models/kit_back.png: posición en la espalda de cada píxel) y en calcomanías planas
 // pegadas al tubo diagonal y a las llantas.
 import * as THREE from 'three';
-import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=154';
-import { buildGear, paintGear } from './gear.js?v=154';
-import { BRANDS } from './shop-brands.js?v=154';
+import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=155';
+import { buildGear, paintGear } from './gear.js?v=155';
+import { BRANDS } from './shop-brands.js?v=155';
 
 const BRAND = Object.fromEntries(BRANDS.map((b) => [b.id, b]));
 // rótulos TENAX en 3D del modelo, y casco y gafas de Blender (se cambian por los de gear.js, hechos a la medida de la cabeza)
@@ -42,9 +42,9 @@ function loadImgData(url) {
   }
   return imgData[url];
 }
-const loadMask = () => loadImgData('models/kit_mask.png?v=154');
-const loadBack = () => loadImgData('models/kit_back.png?v=154');
-const loadPos = () => loadImgData('models/kit_pos.png?v=154');
+const loadMask = () => loadImgData('models/kit_mask.png?v=155');
+const loadBack = () => loadImgData('models/kit_back.png?v=155');
+const loadPos = () => loadImgData('models/kit_pos.png?v=155');
 
 // Dibujos del maillot (sobre el color principal): p = { type, c, ... }. x = lado (+ izquierda), h = altura de pie (m).
 // Devuelve la mezcla 0..1 del color del dibujo, con borde suavizado (E m) para que no salga dentado.
@@ -141,6 +141,7 @@ export async function applyKit(root, equip, bikeKind) {
   } catch (e) { console.warn('Casco y gafas', e); }
   try { deepRims(root, look); } catch (e) { console.warn('Ruedas', e); }
   try { bikeDecals(root, logos, look); } catch (e) { console.warn('Rótulos de la bici', e); }
+  try { frameTubes(root, look); } catch (e) { console.warn('Cuadro de la bici', e); }
   if (skin) await paintSkin(skin, look).catch((e) => console.warn('No se pudo pintar la equipación', e));
 }
 
@@ -173,6 +174,126 @@ function trimShoe(mesh) {
   }
   pos.needsUpdate = true;
   g.userData.trimmed = true;
+}
+
+// ---------- cuadro: tubos más anchos y con más canto según el nivel de la bici (alu fino → carbono enorme) ----------
+// Cada tubo del cuadro es una pieza suelta de la malla: se halla su eje y se ensancha alrededor de él, más en alto
+// (canto, como un tubo aero) que de lado. Las franjas de color y las calcomanías siguen al tubo más cercano.
+const TUBE_MAT = { alu: [0.42, 0.35], acero: [0.32, 0.55], carbono: [0.16, 0.05] };
+function tubeParts(mesh) {
+  const g = mesh.geometry, pos = g.attributes.position, n = pos.count;
+  const par = Array.from({ length: n }, (_, i) => i);
+  const fd = (x) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+  const un = (a, b) => { par[fd(a)] = fd(b); };
+  const idx = g.index ? g.index.array : null;
+  if (idx) for (let t = 0; t < idx.length; t += 3) { un(idx[t], idx[t + 1]); un(idx[t], idx[t + 2]); }
+  const seen = new Map();
+  for (let i = 0; i < n; i++) {
+    const k = `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`;
+    if (seen.has(k)) un(i, seen.get(k)); else seen.set(k, i);
+  }
+  const groups = new Map();
+  for (let i = 0; i < n; i++) { const r = fd(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(i); }
+  const parts = [], of = new Int32Array(n);
+  for (const vs of groups.values()) {
+    const c = new THREE.Vector3();
+    for (const i of vs) c.add(new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)));
+    c.divideScalar(vs.length);
+    // eje: componente principal (iteración de potencia sobre la covarianza)
+    const C = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    for (const i of vs) {
+      const d = [pos.getX(i) - c.x, pos.getY(i) - c.y, pos.getZ(i) - c.z];
+      for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) C[r * 3 + q] += d[r] * d[q];
+    }
+    let a = new THREE.Vector3(0.3, 0.8, 0.5);
+    for (let it = 0; it < 30; it++) a = new THREE.Vector3(C[0] * a.x + C[1] * a.y + C[2] * a.z, C[3] * a.x + C[4] * a.y + C[5] * a.z, C[6] * a.x + C[7] * a.y + C[8] * a.z).normalize();
+    let lo = Infinity, hi = -Infinity;
+    for (const i of vs) { const t = (pos.getX(i) - c.x) * a.x + (pos.getY(i) - c.y) * a.y + (pos.getZ(i) - c.z) * a.z; lo = Math.min(lo, t); hi = Math.max(hi, t); }
+    const es = new THREE.Vector3(1, 0, 0).addScaledVector(a, -a.x);
+    if (es.lengthSq() < 0.05) es.set(0, 1, 0).addScaledVector(a, -a.y); // pieza de lado a lado (caja del pedalier)
+    es.normalize();
+    const ep = new THREE.Vector3().crossVectors(a, es).normalize();
+    let rad = 0;
+    for (const i of vs) rad = Math.max(rad, Math.abs((pos.getX(i) - c.x) * es.x + (pos.getY(i) - c.y) * es.y + (pos.getZ(i) - c.z) * es.z));
+    const p = { c, a, es, ep, lo, hi, rad: rad || 0.01, side: Math.abs(c.x) > 0.01, cross: Math.abs(a.x) > 0.7 };
+    for (const i of vs) of[i] = parts.length;
+    parts.push(p);
+  }
+  return { parts, of };
+}
+function tubeFactors(p, W, D) {
+  if (p.cross) return [1 + (W - 1) * 0.6, 1 + (W - 1) * 0.6]; // caja del pedalier: algo más gorda
+  if (p.side) return [1 + (W - 1) * 0.45, 1 + (D - 1) * 0.5]; // vainas y horquilla: menos
+  return [W, D];
+}
+function moveOnTube(p, W, D, x, y, z, out) {
+  const [w, d] = tubeFactors(p, W, D);
+  const dx = x - p.c.x, dy = y - p.c.y, dz = z - p.c.z;
+  const t = dx * p.a.x + dy * p.a.y + dz * p.a.z, s = dx * p.es.x + dy * p.es.y + dz * p.es.z, q = dx * p.ep.x + dy * p.ep.y + dz * p.ep.z;
+  return out.copy(p.c).addScaledVector(p.a, t).addScaledVector(p.es, s * w).addScaledVector(p.ep, q * d);
+}
+function nearestTube(parts, x, y, z) {
+  let best = null, bd = Infinity;
+  for (const p of parts) {
+    if (p.side || p.cross) continue;
+    const dx = x - p.c.x, dy = y - p.c.y, dz = z - p.c.z;
+    const t = Math.max(p.lo, Math.min(p.hi, dx * p.a.x + dy * p.a.y + dz * p.a.z));
+    const d = Math.sqrt((dx - p.a.x * t) ** 2 + (dy - p.a.y * t) ** 2 + (dz - p.a.z * t) ** 2) / p.rad; // en radios del tubo
+    if (d < bd) { bd = d; best = p; }
+  }
+  return best && { p: best, score: bd };
+}
+function frameTubes(root, look) {
+  let fr = null;
+  root.traverse((o) => { if (!fr && o.isMesh && o.material?.name === 'bike_frame') fr = o; });
+  if (!fr) return;
+  const tubo = look.bici?.tubo || { w: 0.85, d: 0.85, mat: 'alu' }; // TENAX de serie: aluminio fino
+  const W = tubo.w || 1, D = tubo.d || 1, key = `${W},${D}`;
+  const m = fr.material;
+  const [ro, me] = TUBE_MAT[tubo.mat] || TUBE_MAT.alu;
+  m.roughness = ro; m.metalness = me; m.needsUpdate = true;
+  let st = fr.userData.tubes;
+  if (!st) {
+    const meshes = [fr];
+    fr.parent.traverse((o) => { if (o.isMesh && o !== fr && o.parent === fr.parent && /^bike_(olive|orange)$/.test(o.material?.name)) meshes.push(o); });
+    for (const o of meshes) { if (!o.geometry.userData.tubeOwn) { o.geometry = o.geometry.clone(); o.geometry.userData.tubeOwn = true; } o.userData.p0 = o.geometry.attributes.position.array.slice(); }
+    st = fr.userData.tubes = { meshes, ...tubeParts(fr), key: '' };
+    // franjas de color: cada pieza entera va con el tubo del cuadro más cercano a su centro (si no, se rasgan)
+    // (una pieza que no abraza ningún tubo, como el remate entre la pipa y el diagonal, crece sobre su propio centro)
+    for (const o of meshes.slice(1)) {
+      const t = tubeParts(o);
+      o.userData.tubeOf = t.parts.map((q) => { const n = nearestTube(st.parts, q.c.x, q.c.y, q.c.z); return n && n.score <= 1.6 ? n.p : { own: q.c }; });
+      o.userData.partOf = t.of;
+    }
+  }
+  if (st.key === key) return;
+  st.key = key;
+  const v = new THREE.Vector3();
+  for (const o of st.meshes) {
+    const pos = o.geometry.attributes.position, p0 = o.userData.p0;
+    for (let i = 0; i < pos.count; i++) {
+      const x = p0[i * 3], y = p0[i * 3 + 1], z = p0[i * 3 + 2];
+      const p = o === fr ? st.parts[st.of[i]] : o.userData.tubeOf[o.userData.partOf[i]];
+      if (!p) continue;
+      if (p.own) { const k = Math.min(W, 1.3); v.set(p.own.x + (x - p.own.x) * k, p.own.y + (y - p.own.y) * k, p.own.z + (z - p.own.z) * k); }
+      else moveOnTube(p, W, D, x, y, z, v);
+      pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    pos.needsUpdate = true;
+    o.geometry.computeVertexNormals();
+    o.geometry.computeBoundingSphere();
+  }
+  // calcomanías del cuadro: siguen al tubo y crecen con el canto
+  for (const o of fr.parent.children) {
+    if (o.name !== 'brand_decal') continue;
+    if (!o.userData.b0) o.userData.b0 = { p: o.position.clone(), s: o.scale.clone() };
+    const b = o.userData.b0, p = nearestTube(st.parts, 0, b.p.y, b.p.z)?.p;
+    if (!p) continue;
+    moveOnTube(p, W, D, b.p.x, b.p.y, b.p.z, v);
+    o.position.copy(v).setX(Math.sign(b.p.x) * (Math.abs(b.p.x) - 0.0008) * tubeFactors(p, W, D)[0] + Math.sign(b.p.x) * 0.0008);
+    const k = Math.min(1 + (D - 1) * 0.55, 1.9);
+    o.scale.copy(b.s).multiplyScalar(k);
+  }
 }
 
 // ---------- rótulos de la bici: calcomanías planas donde estaban las letras 3D ----------

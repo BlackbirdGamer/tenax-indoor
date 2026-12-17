@@ -1,7 +1,7 @@
 // Nombres del lugar por donde va el ciclista (población, y calle, plaza o camino, o la zona) para los
 // gráficos realistas. Usa las mismas teselas de OpenStreetMap (OpenFreeMap) que el modo cartoon: se piden
 // por tesela (≈ 2 km de lado), así que no se envía la posición exacta de la ruta a ningún servicio.
-import { decodeMvt } from './mvt.js?v=154';
+import { decodeMvt } from './mvt.js?v=155';
 
 const OFM = 'https://tiles.openfreemap.org/planet';
 const Z = 14;

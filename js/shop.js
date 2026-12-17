@@ -1,9 +1,9 @@
 // Tienda: puntos TENAX, compras y lo equipado (todo en este dispositivo), y su pantalla con vista previa 3D.
-import { history } from './store.js?v=154';
-import { achvPoints } from './achievements.js?v=154';
-import { BRANDS } from './shop-brands.js?v=154';
-import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS, GROUPS, BRAND_INFO, PATTERN_NAME } from './shop-data.js?v=154';
-import { itemIcon } from './shop-icons.js?v=154';
+import { history } from './store.js?v=155';
+import { achvPoints } from './achievements.js?v=155';
+import { BRANDS } from './shop-brands.js?v=155';
+import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS, GROUPS, BRAND_INFO, PATTERN_NAME } from './shop-data.js?v=155';
+import { itemIcon } from './shop-icons.js?v=155';
 
 const KEY = 'rodillo3d.shop';
 export const WELCOME_POINTS = 300;
@@ -137,7 +137,14 @@ function describe(it) {
   if (SHP[c.shape]) bits.push(SHP[c.shape]);
   if (it.slot === 'casco' && c.size && c.size !== 1) bits.push(c.size > 1 ? 'Talla grande.' : 'Talla compacta.');
   if (it.slot === 'ruedas') bits.push(c.disc ? `Rueda delantera de ${Math.round(c.depth * 1000)} mm y trasera de disco.` : `Llanta de carbono de ${Math.round((c.depth || 0.03) * 1000)} mm de perfil${it.price ? '' : ' (las de serie)'}. Llevan el nombre de la marca.`);
-  if (it.slot.startsWith('bici')) bits.push('Lleva el nombre de la marca en el cuadro y en las ruedas.');
+  if (it.slot.startsWith('bici')) {
+    const t = c.tubo || { w: 0.85, d: 0.85, mat: 'alu' };
+    const mat = { alu: 'aluminio', acero: 'acero', carbono: 'carbono' }[t.mat] || 'aluminio';
+    const lvl = t.d >= 2.8 ? 'una auténtica bestia: tubos de carbono enormes' : t.d >= 2.1 ? 'cuadro aero de tubos muy anchos' : t.d >= 1.6 ? 'tubos anchos de competición'
+      : t.d >= 1.3 ? 'tubos más gruesos que los de serie' : t.d > 0.9 ? 'tubos normales' : 'tubos finos, la más sencilla';
+    bits.push(`Cuadro de ${mat}, ${lvl}.`);
+    bits.push('Lleva el nombre de la marca en el cuadro y en las ruedas.');
+  }
   else if (it.slot === 'maillot') bits.push('Con el símbolo de la marca en el pecho y su nombre en la espalda.');
   bits.push('Solo estético: no cambia la potencia ni la velocidad.');
   return bits.join(' ');
@@ -217,8 +224,8 @@ export function stopShopPreview() { preview?.stop(); }
 async function makePreview(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=154');
-  const { applyKit } = await import('./kit.js?v=154');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=155');
+  const { applyKit } = await import('./kit.js?v=155');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.outputColorSpace = THREE.SRGBColorSpace;

@@ -1,6 +1,6 @@
 // Dibujos planos de cada producto de la tienda (SVG), pintados con sus colores: maillot con su dibujo,
 // culote, casco (normal o de contrarreloj), gafas, zapatillas, guantes, calcetines y bicis de carretera y montaña.
-import { DEFAULT_COLORS } from './shop-data.js?v=154';
+import { DEFAULT_COLORS } from './shop-data.js?v=155';
 
 let uid = 0;
 const sh = (hex, f) => { // aclara (f > 0) u oscurece (f < 0) un color
@@ -135,11 +135,12 @@ function bici(c, mtb) {
   const wheel = (x) => `<circle cx="${x}" cy="66" r="${wr}" fill="none" stroke="#1d1e22" stroke-width="${ty}"/>
     <circle cx="${x}" cy="66" r="${wr - ty / 2 - 1.5}" fill="none" stroke="${c.rim || '#3a3d44'}" stroke-width="${mtb ? 2.5 : 4}"/>
     <circle cx="${x}" cy="66" r="2.5" fill="#6b6e75"/>`;
-  const fr = c.frame;
+  const fr = c.frame, tb = c.tubo || { w: 0.85, d: 0.85 }, k = Math.max(0.7, tb.d || 1); // tubos más gordos cuanto más nivel
+  const sw = (mtb ? 5 : 4) * k, gl = tb.mat === 'carbono' ? `<path d="M46 62 L66 39" stroke="#fff" stroke-opacity=".28" stroke-width="${Math.max(1, sw * 0.25)}" stroke-linecap="round"/>` : '';
   return `${wheel(22)}${wheel(78)}
-    <path d="M22 66 L44 66 L36 38 Z M44 66 L70 36 L36 38" fill="none" stroke="${fr}" stroke-width="${mtb ? 5 : 4}" stroke-linejoin="round"/>
-    <path d="M70 36 L78 66" stroke="${fr}" stroke-width="${mtb ? 5 : 3.5}"/>
-    <path d="M44 66 L57 51" stroke="${c.c1}" stroke-width="${mtb ? 5 : 4}"/>
+    <path d="M22 66 L44 66 L36 38 Z M44 66 L70 36 L36 38" fill="none" stroke="${fr}" stroke-width="${sw}" stroke-linejoin="round"/>
+    <path d="M70 36 L78 66" stroke="${fr}" stroke-width="${(mtb ? 5 : 3.5) * Math.sqrt(k)}"/>
+    <path d="M44 66 L57 51" stroke="${c.c1}" stroke-width="${Math.min(sw, 7)}"/>${gl}
     <path d="M36 38 L33 30 M28 29 L40 29" stroke="${c.saddle || '#18191c'}" stroke-width="3.5" stroke-linecap="round"/>
     <path d="M70 36 L68 28 L76 27 Q82 28 80 35" fill="none" stroke="${c.tape || '#18191c'}" stroke-width="3" stroke-linecap="round"/>
     <path d="M38 37 L69 35" stroke="${c.c2}" stroke-width="1.8"/>

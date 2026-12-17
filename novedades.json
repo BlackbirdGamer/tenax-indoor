@@ -1,6 +1,11 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.80", "fecha": "2026-12-17", "novedades": [
+      "Bicis por niveles: la TENAX de serie es de aluminio con tubos finos y cada marca ofrece seis niveles, de aluminio sencillo a carbono cada vez más ancho.",
+      "Lo más caro son auténticas bestias: cuadros de carbono enormes, con tubos muy anchos y brillo de carbono.",
+      "36 bicis nuevas de Ferrovento, Windkant y Montaraz. Las ves todas en la tienda aunque no tengas puntos, y puedes probarlas sin comprar."
+    ] },
     { "version": "v0.9.79", "fecha": "2026-12-17", "novedades": [
       "Tienda mucho más grande: más de 600 artículos. Cada marca tiene ahora maillots lisos, estampados (rayas, cuadros, chevron, lunares...) y mezclas de colores, además de culotes, calcetines y guantes.",
       "Ruedas de carbono nuevas: la bici TENAX trae un perfil bajo de serie y con puntos desbloqueas perfiles de 35 a 85 mm y hasta una rueda lenticular.",
