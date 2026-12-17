@@ -1,6 +1,9 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.75", "fecha": "2026-12-17", "novedades": [
+      "Live: para salir a la calle sin TENAX abierto, todo se hace con Traccar en el móvil. Pasos más cortos y sin apartados que confundían."
+    ] },
     { "version": "v0.9.74", "fecha": "2026-12-17", "novedades": [
       "Inicio nuevo: tus anillos de la semana, como los del iPhone, con distancia, tiempo y desnivel. Ciérralos todos.",
       "Suman tus salidas de Strava y tus sesiones en la app. Los objetivos se ponen solos con tu media reciente, o los cambias tú en «Objetivos».",

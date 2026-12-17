@@ -45,7 +45,7 @@ function miniTick(now) {
 const namer = new PlaceNamer();
 
 // Al subir la versión, añade arriba en novedades.json lo que trae (se enseña antes de actualizar).
-const APP_VERSION = 'v0.9.74';
+const APP_VERSION = 'v0.9.75';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -1626,9 +1626,7 @@ async function registerDevices(show) {
     await bridge.call('/live/device', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: me.id, key: me.key, name: settings.liveName || settings.name || 'Ciclista TENAX', kit, priv: settings.livePrivate, race: raceForDevices() }) });
     localStorage.setItem('rodillo3d.liveDev', '1');
     $('gps-url').value = deviceUrl();
-    $('gps-osmand').textContent = '?lat={0}&lon={1}&altitude={4}&src=osmand';
-    $('gps-gpslogger').textContent = '?lat=%LAT&lon=%LON&altitude=%ALT&src=gpslogger';
-    $('gps-box').hidden = false; $('gps-need').hidden = true;
+    $('gps-box').hidden = false;
     $('gps-state').textContent = '';
     traccarReady(show);
   } catch (e) { $('gps-state').textContent = 'No se pudo activar: ' + e.message; $('trc-pre').textContent = 'No se pudo preparar: ' + e.message; }

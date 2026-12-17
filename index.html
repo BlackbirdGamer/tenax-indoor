@@ -13,7 +13,7 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=148" rel="stylesheet" />
+  <link href="css/style.css?v=149" rel="stylesheet" />
   <link href="css/mobile.css?v=6" rel="stylesheet" />
   <link href="css/update.css?v=3" rel="stylesheet" />
   <link href="css/achv.css?v=1" rel="stylesheet" />
@@ -452,11 +452,11 @@
           <div class="lm-card"><span class="lm-ico">🏠</span><b>Rodillo</b><p class="mut small">Con el directo autorizado, empieza solo al pulsar «Empezar» en una ruta y termina al acabar. Te verán en 3D con tus vatios, pulso y cadencia.</p><button type="button" class="ghost" data-go="route">Elegir ruta ›</button></div>
           <div class="lm-card"><span class="lm-ico">📍</span><b>Salida en exterior</b><p class="mut small">Con el GPS de este móvil: verán por dónde vas en el mapa. Deja la pantalla encendida mientras ruedas.</p><button id="btn-outdoor" class="primary" type="button">📍 Emitir una salida en exterior</button></div>
           <div class="lm-card"><span class="lm-ico">🏁</span><b>Carrera o evento</b><p class="mut small">Pon el evento, tu dorsal y el track: verán cuánto te queda, la pendiente y tu llegada estimada.</p><button type="button" class="ghost" id="lm-race">Preparar mi carrera ›</button></div>
-          <div class="lm-card"><span class="lm-ico">⌚</span><b>Móvil en el bolsillo o reloj</b><p class="mut small">Sin tener TENAX abierto: instala Traccar en tu móvil, escanea un código QR y ya estás en directo con la pantalla apagada. También con tu Garmin.</p><button type="button" class="ghost" id="lm-gps">Configurarlo en 3 pasos ›</button></div>
+          <div class="lm-card"><span class="lm-ico">📱</span><b>Móvil en el bolsillo</b><p class="mut small">Sin tener TENAX abierto: instala Traccar en tu móvil, escanea un código QR y ya estás en directo con la pantalla apagada.</p><button type="button" class="ghost" id="lm-gps">Configurarlo en 3 pasos ›</button></div>
         </div>
         <div class="block" id="live-race">
           <h3>🏁 Carrera o evento</h3>
-          <p class="mut small">Prepara tu directo antes de la salida: quien te siga verá el recorrido entero, por qué kilómetro vas, cuánto te queda, la pendiente que tienes delante, lo que te falta por subir y tu hora de llegada estimada. Sirve con la salida en exterior y con tu GPS o reloj.</p>
+          <p class="mut small">Prepara tu directo antes de la salida: quien te siga verá el recorrido entero, por qué kilómetro vas, cuánto te queda, la pendiente que tienes delante, lo que te falta por subir y tu hora de llegada estimada. Sirve con la salida en exterior y con Traccar en el móvil.</p>
           <div class="form race-form">
             <label class="fld">Nombre con el que te verán<input id="race-name" type="text" maxlength="40" autocomplete="off" /></label>
             <label class="fld">Evento<input id="race-event" type="text" maxlength="60" placeholder="Ej.: Marcha de Ronda 2027" autocomplete="off" /></label>
@@ -469,7 +469,7 @@
         </div>
         <div class="block" id="live-gps">
           <h3>📱 Salir a la calle sin TENAX abierto</h3>
-          <p class="mut small">Tu móvil (o tu reloj) manda tu posición a tu canal mientras pedaleas o corres, con la pantalla apagada y el móvil en el bolsillo. Quien tenga tu enlace de directo te verá en el mapa.</p>
+          <p class="mut small">Con la app Traccar, tu móvil manda tu posición a tu canal mientras pedaleas o corres, con la pantalla apagada y el móvil en el bolsillo. Quien tenga tu enlace de directo te verá en el mapa.</p>
           <div class="trc-card">
             <div class="trc-top"><span class="trc-tag">Recomendado</span><b>Con Traccar Client en tu móvil</b></div>
             <p class="small">Una app gratuita, sin anuncios y sin cuenta. Se configura sola con un código QR: no hay que escribir nada.</p>
@@ -500,7 +500,12 @@
                   </div>
                   <button id="trc-swap" class="trc-link" type="button">¿Traccar está en otro móvil? Ver el código QR</button>
                   <details class="trc-manual"><summary>¿No te funciona? Hazlo a mano</summary>
-                    <p class="small">En Traccar › <b>Cambiar ajustes</b>: en <i>URL del servidor</i> pega tu enlace (botón <b>Copiar</b> de abajo, en «Otros dispositivos»). Pon <i>Precisión de la ubicación</i> en <b>Máxima</b> y <i>Distancia (metros)</i> en <b>20</b>: así manda tu posición cada 20 metros (unos 3 segundos en bici).</p>
+                    <p class="small">En Traccar › <b>Cambiar ajustes</b>: en <i>URL del servidor</i> pega tu enlace (botón <b>Copiar</b> de aquí abajo). Pon <i>Precisión de la ubicación</i> en <b>Máxima</b> y <i>Distancia (metros)</i> en <b>20</b>: así manda tu posición cada 20 metros (unos 3 segundos en bici).</p>
+                    <div id="gps-box" class="gps-box" hidden>
+                      <label class="fld">Tu enlace (privado: quien lo tenga puede emitir en tu canal)
+                        <span class="ion-in"><input id="gps-url" type="text" readonly spellcheck="false" /><button id="gps-copy" type="button" class="go">Copiar</button></span>
+                      </label>
+                    </div>
                   </details>
                 </div>
               </div></li>
@@ -512,25 +517,6 @@
             </ol>
             <p class="small trc-end">Al acabar la salida, desactiva <b>Seguimiento continuo</b> para ahorrar batería. Si paras más de 5 minutos, el directo termina solo.</p>
           </div>
-          <details class="howto trc-others"><summary>Otros dispositivos: Garmin, OsmAnd, GPSLogger…</summary>
-            <p id="gps-need" class="small">Usan el mismo enlace: pulsa primero <b>Preparar Traccar</b> (paso 2), aunque no uses Traccar.</p>
-            <div id="gps-box" class="gps-box" hidden>
-              <label class="fld">Tu enlace para dispositivos (privado: quien lo tenga puede emitir en tu canal)
-                <span class="ion-in"><input id="gps-url" type="text" readonly spellcheck="false" /><button id="gps-copy" type="button" class="go">Copiar</button></span>
-              </label>
-              <details class="howto"><summary>⌚ Garmin (reloj o Edge)</summary>
-                <p class="small">Instala el campo de datos <b>TENAX Live</b> de Connect IQ, añádelo a una pantalla de datos de tu actividad de ciclismo y, en la app Garmin Connect › Connect IQ › TENAX Live › Ajustes, pega tu enlace. Al empezar la actividad, tu posición, pulso, potencia y cadencia salen en directo. En tiempo real (cada 5 s) en equipos con Connect IQ 5 o superior (Edge 540/840/1040/1050, Fenix 7 y 8, Forerunner 265/965…).</p>
-                <p class="small trc-warn"><b>Garmin más antiguos</b> (Fenix 6, Edge 530/830, Forerunner 245/945 y similares): Garmin no deja que un campo de datos envíe información en directo, como mucho una vez cada 5 minutos. Con ellos, usa <b>Traccar Client</b> en el móvil: tus seguidores te verán en tiempo real.</p>
-              </details>
-              <details class="howto"><summary>🗺️ OsmAnd (iPhone y Android)</summary>
-                <p class="small">Complemento <i>Grabación de viaje</i> › Seguimiento en línea. En la dirección web pega tu enlace seguido de: <code id="gps-osmand"></code></p>
-              </details>
-              <details class="howto"><summary>🤖 GPSLogger (Android)</summary>
-                <p class="small">Registro en URL personalizada, método GET, con tu enlace seguido de: <code id="gps-gpslogger"></code></p>
-              </details>
-              <p class="mut small">Otros GPS o apps: cualquiera que pueda mandar la posición a una dirección web (parámetros <code>lat</code> y <code>lon</code>, o JSON). Wahoo, Coros, Polar o Suunto no dejan mandar la posición a otras apps: con ellos usa Traccar en el móvil.</p>
-            </div>
-          </details>
           <p id="gps-state" class="mut small"></p>
         </div>
       </div>
@@ -840,7 +826,7 @@
 
   <div id="toast"></div>
   <script type="module" src="js/account.js?v=2"></script>
-  <script type="module" src="js/app.js?v=149"></script>
+  <script type="module" src="js/app.js?v=150"></script>
   <script src="js/update.js?v=3" defer></script>
   <script src="js/shell.js?v=1" defer></script>
 </body>
