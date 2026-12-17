@@ -268,7 +268,7 @@ export class LiveLobby {
     if (!s || now - s.seen > 10 * 60 * 1000) { // salida nueva (o vuelve tras más de 10 min parado)
       s = { start: now, seen: now, d: 0, home: [lat, lon], src, lat: null, lon: null, t: 0, v: 0, hdg: 0, saved: 0 };
       const race = raceNow(prof.race, now) ? prof.race : null;
-      s.race = !!race;
+      s.race = !!race; s.total = race ? +race.total || 0 : 0;
       const info = { mode: 'out', src, name: (race?.name || prof.name), kit: prof.kit, start: now,
         route: race ? { name: race.track, total: race.total, pts: race.pts } : { name: 'Salida en exterior', total: 0, pts: [] } };
       if (race) { info.race = cleanRace(race); this.rr.set(id, { pts: race.pts, idx: null, rd: 0 }); } else this.rr.delete(id);
@@ -308,7 +308,8 @@ export class LiveLobby {
     if (now - s.saved > 30000) { s.saved = now; await this.ctx.storage.put('ds:' + id, s); await this.ctx.storage.put('tr:' + id, this.trail.get(id) || []); }
     if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(now + 30000);
     await this.pushList(false);
-    return ok({ ok: true, viewers: this.ctx.getWebSockets('w:' + id).length });
+    // En carrera, el reloj enseña también los km que quedan
+    return ok({ ok: true, viewers: this.ctx.getWebSockets('w:' + id).length, ...(s.race && st.rd != null ? { rem: Math.max(0, Math.round((s.total || 0) - st.rd)) } : {}) });
   }
 
   // Cada 30 s: un dispositivo que lleva 20 s callado sale «en pausa»; a los 5 min la salida termina.
