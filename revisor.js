@@ -46,7 +46,7 @@ async function main() {
   const ray = new THREE.Raycaster();
   const down = new THREE.Vector3(0, -1, 0);
   const samples = []; // por cada punto f4: { f4, y, y0, err: {tipo: valor} }
-  const found = [];
+  const found = [], dbg = [];
   const t0 = performance.now();
   const groundMats = new Set([s.mat.terrain, s.mat.area, s.mat.route, s.mat.walk, s.mat.road, s.mat.solid]);
   const kindOf = (o) => (o.material === s.mat.terrain ? 'terreno' : o.material === s.mat.area ? 'area' : o.material === s.mat.solid ? 'solido' : o.material === s.mat.road ? 'calle' : o.material === s.mat.route ? 'ruta' : o.material === s.mat.walk ? 'acera' : 'otro');
@@ -128,6 +128,7 @@ async function main() {
           if (wh.length && wh[0].point.y > y + 2.5) e.pared = Math.max(e.pared || 0, wh[0].point.y - y);
         }
       }
+      if (Q.get('debug')) dbg.push(`${(f4 * step / 4000).toFixed(4)} y=${y.toFixed(2)} y0=${y0.toFixed(2)} fb=${fb.toFixed(2)} surf=${s.surf[i]} fl=${s.flag[i]} ${rd ? rd.cls + '/' + (rd.sub || '') : '-'} | ${hs.map((h) => kindOf(h.object) + ':' + h.point.y.toFixed(2)).join(' ')} | ${Object.keys(e).join(',')}`);
       samples.push({ f4, y, y0 });
       const k = samples.length - 1;
       // rampas y escalones respecto al perfil del GPX
@@ -144,6 +145,7 @@ async function main() {
     const pct = Math.round(((Math.min(D1, d + WIN) - D0) / (D1 - D0)) * 100);
     log(report(found, route, `Revisando… ${pct} % (km ${(Math.min(D1, d + WIN) / 1000).toFixed(1)}) · ${Math.round((performance.now() - t0) / 1000)} s`));
   }
+  if (dbg.length) { log(dbg.join('\n')); document.title = 'FIN revisor'; return; }
   log(report(found, route, `FIN · ${Math.round((performance.now() - t0) / 1000)} s`));
   W.found = found;
   document.title = 'FIN revisor';
