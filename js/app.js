@@ -39,7 +39,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.38';
+const APP_VERSION = 'v0.9.39';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -80,6 +80,49 @@ for (const k of SETTING_FIELDS) {
     savedTimer = setTimeout(() => toast('Guardado', 1200), 150);
   });
 }
+
+// ---------- Clave propia de Cesium ion (Configuración) ----------
+// Cada usuario pone su token gratuito: la app no trae ninguno, así nadie gasta la cuota de otro.
+const ION_ASSET = 2275207; // Google Photorealistic 3D Tiles en Cesium ion
+function ionLooksValid(t) { return /^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(t || ''); }
+function setIonState(state, msg) {
+  const b = $('ion-badge');
+  const labels = { off: 'Sin clave', set: 'Clave puesta', ok: 'Funciona ✓', bad: 'Revisar' };
+  b.className = 'ion-badge ' + state; b.textContent = labels[state];
+  $('ion-card').classList.toggle('done', state === 'ok' || state === 'set');
+  if (msg) { $('ion-status').textContent = msg; $('ion-status').className = 'ion-status small ' + (state === 'ok' ? 'good' : state === 'bad' ? 'bad' : 'mut'); }
+}
+function updateIonUi() {
+  const has = !!settings.ionToken;
+  $('home-ion').hidden = has;
+  $('rd-ion').hidden = has || $('set-graphics').value !== 'real';
+  const st = localStorage.getItem('rodillo3d.ionOk');
+  if (!has) setIonState('off', 'Se guarda solo en este navegador. Hazlo en cada dispositivo (PC, iPad, móvil).');
+  else if (!ionLooksValid(settings.ionToken)) setIonState('bad', 'Esto no parece un token de Cesium: debe empezar por eyJ y tener dos puntos. Cópialo entero desde Access Tokens.');
+  else if (st === settings.ionToken.slice(-12)) setIonState('ok', 'Tu clave funciona. El modo Realista usará tu cuenta de Cesium ion.');
+  else setIonState('set', 'Clave guardada en este navegador. Pulsa «Comprobar» para verificarla.');
+}
+async function testIon() {
+  const t = settings.ionToken;
+  if (!t) { setIonState('off', 'Primero pega tu token en la casilla.'); $('set-ionToken').focus(); return; }
+  if (!ionLooksValid(t)) { updateIonUi(); return; }
+  setIonState('set', 'Comprobando con Cesium ion…');
+  try {
+    const r = await fetch(`https://api.cesium.com/v1/assets/${ION_ASSET}/endpoint?access_token=${encodeURIComponent(t)}`);
+    if (r.ok) { localStorage.setItem('rodillo3d.ionOk', t.slice(-12)); updateIonUi(); if (realScene.ready) toast('Clave correcta. Recarga la página para usarla ya', 5000); return; }
+    localStorage.removeItem('rodillo3d.ionOk');
+    setIonState('bad', r.status === 401 ? 'Cesium dice que el token no es válido (401). Cópialo de nuevo desde Access Tokens.'
+      : r.status === 404 ? 'El token vale, pero falta el paso 2: añade «Google Photorealistic 3D Tiles» a tus assets en Asset Depot.'
+      : r.status === 403 ? 'Este token no tiene permiso para ese recurso (403). Usa el Default Token o dale acceso a todos tus assets.'
+      : `Cesium respondió con error ${r.status}. Prueba de nuevo en un rato.`);
+  } catch (e) {
+    setIonState('set', 'No se pudo contactar con Cesium (¿sin conexión?). La clave queda guardada igualmente.');
+  }
+}
+$('ion-test').addEventListener('click', testIon);
+$('set-ionToken').addEventListener('change', () => { localStorage.removeItem('rodillo3d.ionOk'); updateIonUi(); if (settings.ionToken) testIon(); });
+$('set-graphics').addEventListener('change', updateIonUi);
+updateIonUi();
 
 // ---------- Estado ----------
 let route = null;
@@ -134,6 +177,7 @@ function renderHome() {
     kpi('FTP', fmtN(settings.ftp), 'W') + kpi('W/kg', fmtN(settings.ftp / settings.riderKg, 2)) +
     kpi('Sesiones', fmtN(t.n)) + kpi('Distancia total', fmtN(t.km, t.km < 10 ? 1 : 0), 'km');
   $('home-points').textContent = `${fmtN(points())} pts`;
+  updateIonUi();
   const bt = settings.bikeType === 'montana' ? 'montana' : 'carretera';
   showHome3D($('home-3d'), bt, equipped());
 }

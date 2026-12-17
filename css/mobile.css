@@ -309,3 +309,14 @@ html.m #hud .controls .sim b { min-width: 0; white-space: nowrap; }
   html.m #hud .vw-btns { flex: 1; min-width: 0; }
 }
 html.m #setup .home-3d { height: clamp(230px, 40vh, 330px); border-radius: 18px; }
+
+/* Clave de Cesium en móvil */
+html.m #setup .ion-card { padding: 14px; border-radius: 16px; margin-top: 12px; }
+html.m #setup .ion-top { grid-template-columns: auto minmax(0,1fr); }
+html.m #setup .ion-badge { grid-column: 1 / -1; justify-self: start; }
+html.m #setup .ion-ico { width: 44px; height: 44px; }
+html.m #setup .ion-tit b { font-size: 23px; }
+html.m #setup .ion-why, html.m #setup .ion-steps { font-size: 14.5px; }
+html.m #setup .ion-card .rbtns { display: grid; grid-template-columns: 1fr; gap: 8px; }
+html.m #setup .ion-card a.ion-go, html.m #setup .ion-card a.ion-link { justify-content: center; }
+html.m #setup .ion-nudge { font-size: 10.5px; }
