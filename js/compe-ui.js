@@ -1,6 +1,6 @@
 // Tarjeta «Carrera y grupeta» de la ruta elegida (compe.js): modo, tiempo objetivo con los tres ritmos recomendados,
 // participantes, nivel, país y grupeta. Lo elegido se guarda y se recuerda para la próxima ruta.
-import { loadCfg, saveCfg, paces, simulate, LEVELS, COUNTRIES, countryName, fmtHM, parseGoal } from './compe.js?v=165';
+import { loadCfg, saveCfg, paces, simulate, LEVELS, COUNTRIES, countryName, fmtHM, parseGoal } from './compe.js?v=166';
 
 export function initCompeUI({ $, getRoute, getMe }) {
   if (!$('cp')) return null;
@@ -114,6 +114,13 @@ export function initCompeUI({ $, getRoute, getMe }) {
   return {
     refresh,
     setWorkout(on) { workout = !!on; render(); },
+    // Visor: siempre hay ciclistas rondando; con la carrera o grupeta elegidas si las hay, si no 20 y sin grupeta
+    viewerCfg() {
+      const c = { ...cfg, mode: 'race', goal: 0 };
+      if (cfg.mode === 'off' || workout) { c.n = Math.max(20, cfg.n); c.group = 0; }
+      if (cfg.mode === 'group') { c.n = 20; }
+      return c;
+    },
     // Lo que vale para la sesión que empieza (null si se rueda solo)
     session() {
       if (workout || cfg.mode === 'off') return null;

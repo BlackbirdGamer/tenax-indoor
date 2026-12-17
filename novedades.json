@@ -1,6 +1,9 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.91", "fecha": "2026-12-17", "novedades": [
+      "En «Ver el terreno del recorrido» siempre hay ciclistas rondando a tu alrededor: unos te pasan, aflojan y los vuelves a pasar. Al pedalear de verdad, la carrera sigue sus reglas (tu tiempo objetivo, el nivel y la grupeta)."
+    ] },
     { "version": "v0.9.90", "fecha": "2026-12-17", "novedades": [
       "«Entrenar en ruta» pasa a ser una de las tres tarjetas grandes del Inicio, entre Entrenamientos estructurados y TENAX Live."
     ] },

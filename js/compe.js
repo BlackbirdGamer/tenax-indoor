@@ -6,8 +6,8 @@
 // 1 a 3 rivales acaban por debajo). Los rivales ruedan con la misma física que el usuario (más lentos en las subidas,
 // más rápidos en las bajadas), cada uno con su estilo (escalador, rodador o regular): por eso se adelantan unos a
 // otros por el camino. Todo se calcula al salir: el tiempo en que cada rival pasa por cada punto de la ruta.
-import { BikePhysics } from './physics.js?v=165';
-import { ITEMS, ITEM, brandName } from './shop-data.js?v=165';
+import { BikePhysics } from './physics.js?v=166';
+import { ITEMS, ITEM, brandName } from './shop-data.js?v=166';
 
 const KEY = 'rodillo3d.compe';
 export const LEVELS = {
@@ -183,7 +183,9 @@ export class Race {
     const seed = (Math.round(route.total) * 31 + route.n * 7 + Math.floor(Date.now() / 1000)) >>> 0;
     const r = rng(seed);
     this.r = r;
-    const race = cfg.mode === 'race';
+    this.viewer = !!me.viewer; // visor: ciclistas rondando alrededor, sin carrera de verdad
+    this.vclk = 0;
+    const race = cfg.mode === 'race' || this.viewer;
     const goal = race ? Math.max(300, cfg.goal || 3600) : 0;
     this.goal = goal;
     const used = new Set();
@@ -204,6 +206,18 @@ export class Race {
     if (race) {
       const N = Math.max(1, Math.min(50, cfg.n | 0) - 1 - gN); // participantes: tú, tu grupeta y los rivales
       const others = COUNTRIES.map((c) => c.code).filter((c) => c !== cfg.country);
+      if (this.viewer) {
+        // Visor: cada uno va y viene alrededor de la cámara (a ratos más rápido, a ratos más lento): te pasan y los pasas
+        for (let i = 0; i < N; i++) {
+          const c = cfg.scope === 'country' || r() < 0.34 ? cfg.country : pick(r, others);
+          const nm = makeNames(r, 1, [c], used)[0] || makeNames(r, 1, [cfg.country], used)[0];
+          this.riders.push({
+            ...nm, key: 'r' + i, team: Math.floor(r() * nTeams), base: -70 + (140 * (i + r() * 0.8)) / N, amp: 14 + r() * 34,
+            per: 35 + r() * 55, ph: r() * 6.28, lane: (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.9), cadBase: 84 + r() * 12, w: 0.6 + r() * 0.5,
+          });
+        }
+        return;
+      }
       const list = [];
       for (let i = 0; i < N; i++) list.push(cfg.scope === 'country' || r() < 0.34 ? cfg.country : pick(r, others));
       const names = list.map((c) => makeNames(r, 1, [c], used)[0] || makeNames(r, 1, [cfg.country], used)[0]);
@@ -238,6 +252,9 @@ export class Race {
   get active() { return this.riders.length > 0 || this.group.length > 0; }
 
   tick(dt) { this.t += dt; }
+  // Visor: el reloj de los que ruedan alrededor solo corre mientras avanzas (parado, se quedan quietos contigo)
+  tickViewer(dt, userV) { this.vclk += dt * Math.min(1, Math.max(0, userV) / 4); this.vrate = Math.min(1, Math.max(0, userV) / 4); }
+  _voff(rd) { return rd.base + rd.amp * Math.sin(this.vclk / rd.per + rd.ph); }
 
   // Distancia de un rival en el instante t (s)
   distOf(rd, t = this.t) {
@@ -272,7 +289,16 @@ export class Race {
       out.push({ key: 'g' + m.slot, team: m.team, name: m.name, country: m.country, c3: country3(m.country), d: m.d, lat: m.lat, v: userV, cad, mate: true });
     }
     const t = this.t;
-    for (const rd of this.riders) {
+    if (this.viewer) {
+      for (const rd of this.riders) {
+        const d = Math.max(0, Math.min(total, userD + this._voff(rd)));
+        const dv = (rd.amp / rd.per) * Math.cos(this.vclk / rd.per + rd.ph) * (this.vrate || 0);
+        const v = Math.max(0, userV + dv);
+        const lat = rd.lane + 0.35 * Math.sin(this.vclk / 23 + rd.ph);
+        out.push({ key: rd.key, team: rd.team, name: rd.name, country: rd.country, c3: country3(rd.country), d, lat, v, cad: v > 0.5 ? rd.cadBase : 0 });
+      }
+    }
+    for (const rd of this.viewer ? [] : this.riders) {
       let d = this.distOf(rd, t);
       // en la salida, en filas detrás de la línea, hasta que el pelotón se estira
       if (d < 300) d -= rd.row * 2.4 * (1 - d / 300);
@@ -309,7 +335,11 @@ export class Race {
     const v = Math.max(2, userV || 5);
     const all = [{ name: meName, country: this.cfg.country, d: userD, me: true, gap: 0, wkg }];
     for (const m of this.group) all.push({ name: m.name, country: m.country, d: m.d ?? userD, mate: true, gap: ((m.d ?? userD) - userD) / v, wkg: wkg * (0.95 + 0.05 * Math.sin(t / 7 + m.slot)) });
-    for (const rd of this.riders) {
+    for (const rd of this.viewer ? this.riders : []) {
+      const off = this._voff(rd), d = Math.max(0, Math.min(total, userD + off));
+      all.push({ name: rd.name, country: rd.country, d, gap: off / v, wkg: (this.me.ftp / kg) * rd.w * (0.9 + 0.1 * Math.sin(this.vclk / 9 + rd.ph)) });
+    }
+    for (const rd of this.viewer ? [] : this.riders) {
       const d = this.distOf(rd, t);
       const gap = d > userD ? t - this.timeAt(rd, userD) : -(this.timeAt(rd, userD) - t);
       const x = Math.min(this.route.n - 1, Math.round(d / this.route.step));
