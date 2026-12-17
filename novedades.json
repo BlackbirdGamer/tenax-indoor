@@ -1,6 +1,10 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.63", "fecha": "2026-12-17", "novedades": [
+      "Ruta 3D: los caminos junto a un arroyo ya no quedan colgados sobre un hoyo.",
+      "Ruta 3D: el ciclista ya no se para y da un salto al final de algunas calles."
+    ] },
     { "version": "v0.9.62", "fecha": "2026-12-17", "novedades": [
       "Los directos de TENAX Live ya funcionan de verdad: autoriza el directo en Live y comparte tu enlace."
     ] },
