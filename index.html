@@ -13,14 +13,14 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=155" rel="stylesheet" />
-  <link href="css/mobile.css?v=155" rel="stylesheet" />
-  <link href="css/update.css?v=155" rel="stylesheet" />
-  <link href="css/achv.css?v=155" rel="stylesheet" />
-  <link href="css/shell.css?v=155" rel="stylesheet" />
-  <link href="css/account.css?v=155" rel="stylesheet" />
-  <link href="css/rings.css?v=155" rel="stylesheet" />
-  <script src="js/mobile.js?v=155"></script>
+  <link href="css/style.css?v=156" rel="stylesheet" />
+  <link href="css/mobile.css?v=156" rel="stylesheet" />
+  <link href="css/update.css?v=156" rel="stylesheet" />
+  <link href="css/achv.css?v=156" rel="stylesheet" />
+  <link href="css/shell.css?v=156" rel="stylesheet" />
+  <link href="css/account.css?v=156" rel="stylesheet" />
+  <link href="css/rings.css?v=156" rel="stylesheet" />
+  <script src="js/mobile.js?v=156"></script>
 </head>
 <body>
   <div id="cesium"></div>
@@ -735,6 +735,7 @@
       </div>
       <div class="vw-btns">
         <button id="vw-start" title="Ir al inicio">⏮</button>
+        <form id="vw-goto" class="vw-goto" title="Ir directamente a un kilómetro del recorrido"><input id="vw-goto-km" type="number" inputmode="decimal" min="0" step="0.1" placeholder="km" aria-label="Kilómetro al que ir" /><button type="submit">Ir</button></form>
         <button id="vw-back1k" title="Atrás 1 km">−1 km</button>
         <button id="vw-back" title="Atrás 100 m">−100 m</button>
         <button id="vw-play" class="primary">▶ Recorrer</button>
@@ -825,9 +826,9 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/account.js?v=155"></script>
-  <script type="module" src="js/app.js?v=155"></script>
-  <script src="js/update.js?v=155" defer></script>
-  <script src="js/shell.js?v=155" defer></script>
+  <script type="module" src="js/account.js?v=156"></script>
+  <script type="module" src="js/app.js?v=156"></script>
+  <script src="js/update.js?v=156" defer></script>
+  <script src="js/shell.js?v=156" defer></script>
 </body>
 </html>

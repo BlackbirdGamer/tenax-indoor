@@ -2,7 +2,7 @@
 // No se emite vídeo: solo datos ligeros (distancia en la ruta, vatios, pulso, cadencia, velocidad, pendiente)
 // una vez por segundo, más la ruta y los colores del maillot al empezar. La web espectadora reconstruye la vista.
 // Va por el puente de TENAX (Cloudflare Worker + Durable Object, worker/). Desactivado por defecto: el usuario lo autoriza.
-import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=155';
+import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=156';
 
 const ID_KEY = 'rodillo3d.live';
 const PRIVATE_M = 400; // con «zona privada», los primeros y últimos 400 m no se ven en el mapa

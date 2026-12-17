@@ -151,6 +151,9 @@ input, select {
 .vw-tiles.busy { background: rgba(240, 190, 60, .2); color: #ffd57a; }
 .vw-tiles.bad { background: rgba(230, 70, 60, .25); color: #ff9a8f; }
 .vw-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.vw-goto { display: flex; gap: 4px; margin: 0; }
+.vw-goto input { width: 72px; padding: 0 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.35); color: #fff; font: inherit; }
+.vw-goto button { white-space: nowrap; }
 .vw-btns button, .vw-btns select { padding: 7px 10px; width: auto; }
 .vw-btns .primary { min-width: 120px; }
 

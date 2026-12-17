@@ -247,6 +247,8 @@ html.m #hud .vw-info .vw-tiles { display: none; }
 html.m #hud .vw-btns { display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; scrollbar-width: none; }
 html.m #hud .vw-btns > * { flex: none; height: 40px; padding: 0 10px; font-size: 13px; border-radius: 12px; }
 html.m #hud .vw-btns select { max-width: 132px; }
+html.m #hud .vw-btns .vw-goto > * { height: 40px; }
+html.m #hud .vw-btns .vw-goto input { width: 64px; }
 html.m #hud.viewer .bottom { bottom: calc(var(--sab) + var(--vwh, 96px) + 12px); }
 html.m #hud.viewer .controls { display: none; }
 

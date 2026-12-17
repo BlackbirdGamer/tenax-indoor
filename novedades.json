@@ -1,6 +1,10 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.81", "fecha": "2026-12-17", "novedades": [
+      "En «Ver el terreno del recorrido» escribe un kilómetro y pulsa «Ir»: saltas directamente a ese punto de la ruta, sin recorrer lo de en medio.",
+      "Tocar el perfil de abajo también te lleva al momento a ese punto."
+    ] },
     { "version": "v0.9.80", "fecha": "2026-12-17", "novedades": [
       "Bicis por niveles: la TENAX de serie es de aluminio con tubos finos y cada marca ofrece seis niveles, de aluminio sencillo a carbono cada vez más ancho.",
       "Lo más caro son auténticas bestias: cuadros de carbono enormes, con tubos muy anchos y brillo de carbono.",
