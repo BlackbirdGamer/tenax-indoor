@@ -12,7 +12,7 @@
 //   bici tubo: { w ancho, d canto (perfil), mat alu|acero|carbono } del cuadro (kit.js frameTubes)
 //   bidon:      b cuerpo, c tapón, logo color del nombre (lleva el escudo y el nombre de la marca a cada lado)
 //   ev:         dibujos de las prendas conmemorativas (textos, bandera, emblema; kit.js paintArt). Solo salen en «Conmemorativos»
-//   calle_arriba / calle_abajo: ropa de calle solo para Inicio (home3d.js): tipo sudadera|chaqueta, c1 tela, c2 rib/cremallera/franja
+//   calle_arriba / calle_abajo: ropa de calle solo para Inicio (home3d.js): tipo sudadera|chaqueta, c1 tela, c2 franjas/cordones, franjas 0|1|2 (por defecto 2); calle_pies: c1 zapatilla, c2 suela
 //   ruedas:     depth perfil de la llanta (m), rim color, logo color de las letras, disc rueda trasera lenticular
 //   calcetines p: dibujo como el del maillot (bandas, lunares, degradado, cuadros, chevron)
 
@@ -30,6 +30,7 @@ export const SLOTS = [
   { id: 'bidon', name: 'Bidones' },
   { id: 'calle_arriba', name: 'Sudaderas y chaquetas' },
   { id: 'calle_abajo', name: 'Pantalones' },
+  { id: 'calle_pies', name: 'Zapatillas de calle' },
 ];
 
 export const RARITY = {
@@ -48,6 +49,7 @@ const RAW = [
   ['tenax-bidon', 'tenax', 'bidon', 'Bidón TENAX Blanco', 'comun', 0, null],
   ['tenax-sudadera', 'tenax', 'calle_arriba', 'Sudadera TENAX Arena', 'comun', 0, null],
   ['tenax-pantalon', 'tenax', 'calle_abajo', 'Pantalón de chándal TENAX Gris', 'comun', 0, null],
+  ['tenax-zapas-calle', 'tenax', 'calle_pies', 'Zapatillas de calle TENAX Blancas', 'comun', 0, null],
   ['tenax-carretera', 'tenax', 'bici_carretera', 'TENAX Alu Negra (de serie)', 'comun', 0, null],
   ['tenax-montana', 'tenax', 'bici_montana', 'TENAX Trail Alu Negra (de serie)', 'comun', 0, null],
   ['tenax-ruedas', 'tenax', 'ruedas', 'Ruedas TENAX 30 de serie', 'comun', 0, null],
@@ -345,6 +347,28 @@ for (const brand of ['tenax', 'velanima', 'solano', 'gelida', 'ruedaloca', 'tobi
   [3, 0].forEach((i, k) => { const [n, c1, c2] = pair(i); add([`${brand}-pantalon-${slug(n)}`, brand, 'calle_abajo', `Pantalón de chándal ${bn} ${n}`, 'comun', 200 + k * 50, { c1, c2 }]); });
 }
 
+// Chándales completos (como la hoja del CEO): chaqueta de cuello alto con 2 franjas + jogger a juego, y sudadera con
+// capucha + jogger liso. Mismo nombre en las dos piezas para que se encuentren juntas.
+const TRACK = [
+  ['marino', 'Marino', '#1b2a4a', '#f4f4f2'], ['negro', 'Negro', '#141518', '#f4f4f2'], ['granate', 'Granate', '#5e1622', '#f4f4f2'],
+  ['verde', 'Verde botella', '#163d2c', '#f2e9d0'], ['blanco', 'Blanco', '#eeeeea', '#1b2a4a'], ['oliva', 'Oliva', '#4b5320', '#ff6a13'],
+];
+TRACK.forEach(([id, n, c1, c2], k) => {
+  add([`chandal-${id}-chaqueta`, 'tenax', 'calle_arriba', `Chaqueta de chándal ${n}`, k < 2 ? 'rara' : 'epica', k < 2 ? 700 : 1300, { tipo: 'chaqueta', c1, c2, franjas: 2 }]);
+  add([`chandal-${id}-pantalon`, 'tenax', 'calle_abajo', `Pantalón de chándal ${n} con franjas`, k < 2 ? 'rara' : 'epica', k < 2 ? 500 : 900, { c1, c2, franjas: 2 }]);
+});
+const FLEECE = [['gris', 'Gris jaspeado', '#a9abad', '#f4f4f2'], ['arena', 'Arena', '#cfc9b8', '#4b5320'], ['negro', 'Negro', '#1d1e21', '#bdbdbd'],
+  ['marino', 'Marino', '#22304f', '#f4f4f2'], ['crema', 'Crema', '#ece6d6', '#8a6b4a'], ['salvia', 'Salvia', '#8a9a6b', '#f4f4f2']];
+FLEECE.forEach(([id, n, c1, c2], k) => {
+  add([`felpa-${id}-sudadera`, 'tenax', 'calle_arriba', `Sudadera con capucha ${n}`, k < 3 ? 'comun' : 'rara', k < 3 ? 400 : 650, { tipo: 'sudadera', c1, c2 }]);
+  add([`felpa-${id}-pantalon`, 'tenax', 'calle_abajo', `Jogger de felpa ${n}`, k < 3 ? 'comun' : 'rara', k < 3 ? 300 : 500, { c1, c2, franjas: 0 }]);
+});
+// Zapatillas de calle: blancas de serie, y de varias marcas
+[['passeri', 'Bianco', '#f7f4ec', '#c9a24a', 600], ['passeri', 'Nero', '#16161a', '#f7f4ec', 600], ['solano', 'Arena', '#e9d8b8', '#2a1f1a', 450],
+  ['velanima', 'Marfil', '#efe6d2', '#6d1a2a', 500], ['ruedaloca', 'Rosa', '#ff4f8b', '#ffffff', 350], ['gelida', 'Hielo', '#e8f4fb', '#3d7ea6', 450],
+  ['tenax', 'Negras', '#1d1e21', '#f4f4f2', 250], ['tenax', 'Oliva', '#4b5320', '#f1f0ea', 300]].forEach(([brand, n, c1, c2, price]) =>
+  add([`${brand}-zapas-calle-${slug(n)}`, brand, 'calle_pies', `Zapatillas de calle ${BN[brand]} ${n}`, price >= 500 ? 'rara' : 'comun', price, { c1, c2 }]));
+
 // Bidones: tres por marca, con los colores de su paleta (el nombre y el escudo van a los lados)
 for (const [brand, pal] of Object.entries(PAL)) {
   const bn = BN[brand], dark = [...pal].sort((a, b) => lum(a[1]) - lum(b[1]))[0][1];
@@ -371,14 +395,15 @@ export const DEFAULT_COLORS = {
   ruedas: { depth: 0.03, rim: '#17181b', logo: '#f1f0ea' },
   bidon: { b: '#f4f4f2', c: '#17181b', logo: '#4b5320' },
   calle_arriba: { tipo: 'sudadera', c1: '#cfc9b8', c2: '#4b5320' },
-  calle_abajo: { c1: '#2a2c30', c2: '#f1f0ea' },
+  calle_abajo: { c1: '#5b5e63', c2: '#f1f0ea' },
+  calle_pies: { c1: '#f6f6f4', c2: '#e4e4e0' },
 };
 
 // Grupos de la tienda (pestañas grandes) y sus huecos
 export const GROUPS = [
   { id: 'ropa', name: 'Ropa', slots: ['maillot', 'culote', 'calcetines', 'guantes'] },
   { id: 'equipo', name: 'Equipo', slots: ['casco', 'gafas', 'zapatillas'] },
-  { id: 'calle', name: 'Calle', slots: ['calle_arriba', 'calle_abajo'] },
+  { id: 'calle', name: 'Calle', slots: ['calle_arriba', 'calle_abajo', 'calle_pies'] },
   { id: 'conm', name: 'Conmemorativos', slots: ['maillot', 'culote'], ev: true },
   { id: 'bicis', name: 'Bicis', slots: ['bici_carretera', 'bici_montana', 'ruedas', 'bidon'] },
 ];

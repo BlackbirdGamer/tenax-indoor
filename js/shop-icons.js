@@ -1,6 +1,6 @@
 // Dibujos planos de cada producto de la tienda (SVG), pintados con sus colores: maillot con su dibujo,
 // culote, casco (normal o de contrarreloj), gafas, zapatillas, guantes, calcetines y bicis de carretera y montaña.
-import { DEFAULT_COLORS } from './shop-data.js?v=175';
+import { DEFAULT_COLORS } from './shop-data.js?v=176';
 
 let uid = 0;
 const sh = (hex, f) => { // aclara (f > 0) u oscurece (f < 0) un color
@@ -175,7 +175,13 @@ function calleArriba(c) {
 function calleAbajo(c) {
   return `<path d="M34 14 L66 14 L70 88 L55 88 L50 40 L45 88 L30 88 Z" fill="${c.c1}" stroke="#2a2b2f" stroke-width="1.2" stroke-linejoin="round"/>
     <path d="M34 14 L66 14 L66 20 L34 20 Z" fill="${c.c1}" stroke="#000" stroke-opacity=".2"/>
-    <path d="M33 22 L31 86 M67 22 L69 86" stroke="${c.c2}" stroke-width="2.5"/>`;
+    ${(c.franjas ?? 2) ? `<path d="M33 22 L31 86 M67 22 L69 86${(c.franjas ?? 2) > 1 ? ' M37 22 L35 86 M63 22 L65 86' : ''}" stroke="${c.c2}" stroke-width="2"/>` : ''}`;
+}
+
+function callePies(c) {
+  return `<path d="M14 62 Q16 46 30 44 L44 42 Q52 52 66 54 L84 58 Q90 60 90 68 L90 72 L14 72 Z" fill="${c.c1}" stroke="#2a2b2f" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M12 72 L92 72 L92 78 Q92 80 88 80 L16 80 Q12 80 12 76 Z" fill="${c.c2}" stroke="#2a2b2f" stroke-width="1"/>
+    <path d="M40 48 L48 56 M44 45 L52 53 M48 43 L56 51" stroke="#000" stroke-opacity=".3" stroke-width="1.5"/>`;
 }
 
 export function itemIcon(it) {
@@ -195,6 +201,7 @@ export function itemIcon(it) {
     case 'bidon': g = bidon(c); break;
     case 'calle_arriba': g = calleArriba(c); break;
     case 'calle_abajo': g = calleAbajo(c); break;
+    case 'calle_pies': g = callePies(c); break;
   }
   return `<svg viewBox="0 0 100 100" aria-hidden="true">${g}</svg>`;
 }

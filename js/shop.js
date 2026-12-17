@@ -1,10 +1,10 @@
 // Tienda: puntos TENAX, compras y lo equipado (todo en este dispositivo), y su pantalla con vista previa 3D.
-import { history } from './store.js?v=175';
-import { achvPoints } from './achievements.js?v=175';
-import { BRANDS } from './shop-brands.js?v=175';
-import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS, GROUPS, BRAND_INFO, PATTERN_NAME } from './shop-data.js?v=175';
-import { itemIcon } from './shop-icons.js?v=175';
-import { streetOn, dressStreet } from './street.js?v=175';
+import { history } from './store.js?v=176';
+import { achvPoints } from './achievements.js?v=176';
+import { BRANDS } from './shop-brands.js?v=176';
+import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS, GROUPS, BRAND_INFO, PATTERN_NAME } from './shop-data.js?v=176';
+import { itemIcon } from './shop-icons.js?v=176';
+import { streetOn, dressStreet } from './street.js?v=176';
 
 const KEY = 'rodillo3d.shop';
 export const WELCOME_POINTS = 300;
@@ -46,7 +46,7 @@ export function equipped() {
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n).toLocaleString('es-ES');
 const SLOT_NAME = Object.fromEntries(SLOTS.map((s) => [s.id, s.name]));
-const ONE = { maillot: 'Maillot', culote: 'Culote', casco: 'Casco', gafas: 'Gafas', zapatillas: 'Zapatillas', guantes: 'Guantes', calcetines: 'Calcetines', bici_carretera: 'Bici de carretera', bici_montana: 'Bici de montaña', ruedas: 'Ruedas', bidon: 'Bidón', calle_arriba: 'Ropa de calle', calle_abajo: 'Pantalón de calle' };
+const ONE = { maillot: 'Maillot', culote: 'Culote', casco: 'Casco', gafas: 'Gafas', zapatillas: 'Zapatillas', guantes: 'Guantes', calcetines: 'Calcetines', bici_carretera: 'Bici de carretera', bici_montana: 'Bici de montaña', ruedas: 'Ruedas', bidon: 'Bidón', calle_arriba: 'Ropa de calle', calle_abajo: 'Pantalón de calle', calle_pies: 'Zapatillas de calle' };
 const RANK = { comun: 0, rara: 1, epica: 2, legendaria: 3 };
 const ORDER = Object.fromEntries(ITEMS.map((it, i) => [it.id, i]));
 let group = 'ropa';
@@ -141,7 +141,7 @@ function describe(it) {
   if (SHP[c.shape]) bits.push(SHP[c.shape]);
   if (it.slot === 'casco' && c.size && c.size !== 1) bits.push(c.size > 1 ? 'Talla grande.' : 'Talla compacta.');
   if (it.slot === 'ruedas') bits.push(c.disc ? `Rueda delantera de ${Math.round(c.depth * 1000)} mm y trasera de disco.` : `Llanta de carbono de ${Math.round((c.depth || 0.03) * 1000)} mm de perfil${it.price ? '' : ' (las de serie)'}. Llevan el nombre de la marca.`);
-  if (it.slot === 'calle_arriba' || it.slot === 'calle_abajo') bits.push('Ropa de calle para la pantalla de Inicio: pulsa «De calle» bajo el ciclista. En ruta siempre vas con maillot y culote.');
+  if (it.slot.startsWith('calle_')) bits.push('Ropa de calle para la pantalla de Inicio: pulsa «De calle» bajo el ciclista. En ruta siempre vas con maillot y culote.');
   if (it.slot === 'bidon') bits.push('Bidón de la bici con el escudo y el nombre de la marca a cada lado.');
   if (it.slot.startsWith('bici')) {
     const t = c.tubo || { w: 0.85, d: 0.85, mat: 'alu' };
@@ -219,7 +219,7 @@ async function showPreview(look, kind, focus) {
   try {
     if (!preview) preview = await makePreview(box);
     preview.focus?.(focus);
-    await preview.show(look, kind, focus === 'calle_arriba' || focus === 'calle_abajo');
+    await preview.show(look, kind, focus?.startsWith?.('calle_'));
   } catch (e) {
     console.warn('Vista previa de la tienda', e);
     box.classList.add('fail');
@@ -233,8 +233,8 @@ export function releaseShopPreview() { try { preview?.release(); } catch (e) { /
 async function makePreview(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=175');
-  const { applyKit } = await import('./kit.js?v=175');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=176');
+  const { applyKit } = await import('./kit.js?v=176');
   const ac = new AbortController(); // para quitar sus escuchas al liberarlo
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
@@ -317,7 +317,7 @@ async function makePreview(box) {
   return {
     get kind() { return cur?.kind; },
     focus(sl) {
-      const v = VIEWS[sl === 'casco' || sl === 'gafas' ? 'head' : sl === 'zapatillas' || sl === 'calcetines' ? 'feet' : sl === 'calle_arriba' || sl === 'calle_abajo' ? 'street' : 'all'];
+      const v = VIEWS[sl === 'casco' || sl === 'gafas' ? 'head' : sl === 'zapatillas' || sl === 'calcetines' ? 'feet' : sl?.startsWith?.('calle_') ? 'street' : 'all'];
       camTo.splice(0, 4, ...v);
     },
     async show(look, kind, street = false) {

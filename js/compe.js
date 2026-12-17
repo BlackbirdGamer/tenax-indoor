@@ -6,8 +6,8 @@
 // 1 a 3 rivales acaban por debajo). Los rivales ruedan con la misma física que el usuario (más lentos en las subidas,
 // más rápidos en las bajadas), cada uno con su estilo (escalador, rodador o regular): por eso se adelantan unos a
 // otros por el camino. Todo se calcula al salir: el tiempo en que cada rival pasa por cada punto de la ruta.
-import { BikePhysics } from './physics.js?v=175';
-import { ITEMS, ITEM, brandName } from './shop-data.js?v=175';
+import { BikePhysics } from './physics.js?v=176';
+import { ITEMS, ITEM, brandName } from './shop-data.js?v=176';
 
 const KEY = 'rodillo3d.compe';
 export const LEVELS = {
