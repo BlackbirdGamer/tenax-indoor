@@ -128,6 +128,7 @@ function ensureMap() {
   map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
   map.once('idle', () => document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
   map.once('load', () => { map.loaded_ = true; if (cur) setRouteLine(); });
+  window.tenaxMap = map;
   map.on('dragstart', () => { if (cam !== 'all') setCam('free'); });
   const el = document.createElement('div');
   el.innerHTML = '<div class="rmark"></div><div class="rlabel"></div>';
