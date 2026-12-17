@@ -1,6 +1,12 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.74", "fecha": "2026-12-17", "novedades": [
+      "Inicio nuevo: tus anillos de la semana, como los del iPhone, con distancia, tiempo y desnivel. Ciérralos todos.",
+      "Suman tus salidas de Strava y tus sesiones en la app. Los objetivos se ponen solos con tu media reciente, o los cambias tú en «Objetivos».",
+      "Debajo, tus datos destacados: FTP y su tendencia, el mes frente al anterior, mejores potencias, racha de semanas y tu última salida.",
+      "Junto al FTP se explica de dónde sale (salidas en exterior y rodillo) y hay un botón para hacer un test FTP y afinarlo."
+    ] },
     { "version": "v0.9.73", "fecha": "2026-12-17", "novedades": [
       "La dificultad del rodillo, el viento y la lluvia, las bajadas y la bici en pantalla se eligen ahora justo antes de empezar cada ruta, junto al clima.",
       "Configuración más corta: ese apartado ya no está ahí. La app recuerda lo último que elegiste."
