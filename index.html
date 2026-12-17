@@ -18,6 +18,7 @@
   <link href="css/update.css?v=3" rel="stylesheet" />
   <link href="css/achv.css?v=1" rel="stylesheet" />
   <link href="css/shell.css?v=1" rel="stylesheet" />
+  <link href="css/account.css?v=1" rel="stylesheet" />
   <script src="js/mobile.js?v=3"></script>
 </head>
 <body>
@@ -522,6 +523,10 @@
       <div id="pg-config" class="page" hidden>
         <button class="back" data-go="home">‹ Inicio</button>
         <h2 class="ptitle">Configuración</h2>
+        <div id="acc-card" class="block acc-block">
+          <h3>Tu cuenta TENAX</h3>
+          <div id="acc-card-body"></div>
+        </div>
         <div id="upd-card" class="block upd-card">
           <div class="upd-top"><h3>Actualizar la app</h3><span id="upd-badge" class="upd-badge">…</span></div>
           <p id="upd-info" class="mut small">Comprobando la versión…</p>
@@ -818,7 +823,8 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=143"></script>
+  <script type="module" src="js/account.js?v=1"></script>
+  <script type="module" src="js/app.js?v=144"></script>
   <script src="js/update.js?v=3" defer></script>
   <script src="js/shell.js?v=1" defer></script>
 </body>
