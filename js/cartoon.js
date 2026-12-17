@@ -7,18 +7,19 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=118';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=119';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS, coastCrank } from './rider-params.js?v=118';
-import { applyKit } from './kit.js?v=118';
-import { equipped } from './shop.js?v=118';
-import { decodeMvt } from './mvt.js?v=118';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=118';
-import { Ortho, orthoCovers } from './ortho.js?v=118';
-import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=118';
-import { Facades } from './facades.js?v=118';
-import { ToonWeather } from './weather-toon.js?v=118';
+import { RIDER_PARAMS, coastCrank } from './rider-params.js?v=119';
+const STAND_ROCK = 6 * Math.PI / 180; // vaivén de la bici de pie (el mismo que tools/build_stand_pose.py)
+import { applyKit } from './kit.js?v=119';
+import { equipped } from './shop.js?v=119';
+import { decodeMvt } from './mvt.js?v=119';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=119';
+import { Ortho, orthoCovers } from './ortho.js?v=119';
+import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=119';
+import { Facades } from './facades.js?v=119';
+import { ToonWeather } from './weather-toon.js?v=119';
 // Suelo del campo según la ortofoto (ver soilClass): verde, verde amarillento, rastrojo, arado, descampado, monte, roca
 const SOIL = ['#9cc56b', '#b2c274', '#d6c57c', '#c9a77c', '#d9cba6', '#8fae60', '#c6bfae'].map((h) => new THREE.Color(h));
 
@@ -2776,16 +2777,26 @@ export class SceneCartoon {
         }
       });
       // Animación de una vuelta de biela: el instante se elige según el ángulo de la biela
-      this.mixer = null;
+      this.mixer = null; this.sitAct = this.standAct = null; this.standW = 0;
       if (gltf.animations.length) { // una pista por objeto (esqueleto, bielas, pedales): todas a la vez
         this.mixer = new THREE.AnimationMixer(this.rider);
         let t0 = Infinity, t1 = 0;
         for (const clip of gltf.animations) {
-          this.mixer.clipAction(clip).play();
+          const act = this.mixer.clipAction(clip); act.play();
+          if (clip.tracks.some((t) => t.name.startsWith('pelvis.'))) this.sitAct = act;
           for (const tr of clip.tracks) { t0 = Math.min(t0, tr.times[0]); t1 = Math.max(t1, tr.times[tr.times.length - 1]); }
         }
         this.clipT0 = Number.isFinite(t0) ? t0 : 0;
         this.clipLen = Math.max(1e-3, t1 - this.clipT0);
+        // pedaleo de pie (subidas duras y arreones): solo esqueleto, se mezcla con el de sentado
+        if (this.p.standV) {
+          new GLTFLoader().loadAsync(`models/ciclista_pie_${kind}.glb?v=${this.p.standV}`).then((st) => {
+            if (this.riderKind !== kind || !this.mixer || !st.animations[0]) return;
+            this.standAct = this.mixer.clipAction(st.animations[0]);
+            this.standAct.play(); this.standAct.setEffectiveWeight(0);
+            this._pose();
+          }).catch((e) => console.warn('Sin pedaleo de pie', e));
+        }
       }
       await applyKit(this.rider, equipped(), kind).catch((e) => console.warn('Equipación de la tienda', e));
       if (this.riderKind !== kind) return;
@@ -2803,6 +2814,7 @@ export class SceneCartoon {
     for (const w of ['wheel_rear', 'wheel_front']) { const n = this.nodes[w]; if (n) n.rotation.x = this.wheel; }
     if (this.mixer) {
       const f = ((this.crank % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI);
+      if (this.standAct) { this.standAct.setEffectiveWeight(this.standW); this.sitAct?.setEffectiveWeight(1 - this.standW); }
       this.mixer.setTime(this.clipT0 + f * this.clipLen * 0.9999);
     }
   }
@@ -2870,7 +2882,18 @@ export class SceneCartoon {
     this._lean = (this._lean || 0) + (leanT - (this._lean || 0)) * k(0.35);
     const g = this.riderGroup;
     g.position.set(x, y + 0.02, z);
-    g.rotation.set(-Math.atan((pos.grade || 0) / 100), Math.PI - this.bikeHeading, this._lean, 'YXZ');
+    // De pie: en rampas duras a ratos (más tiempo cuanto más dura) y en los arreones; la bici se mece con cada pedalada
+    if (anim) {
+      const gr = pos.grade || 0, cad = anim.cadence || 0, ftp = anim.ftp || 250;
+      this._standClock = ((this._standClock || 0) + dt) % 50;
+      const share = gr >= 12 ? 0.5 : gr >= 8 ? 0.3 : 0;        // parte de cada 50 s que va de pie
+      let want = share > 0 && this._standClock < 50 * share;
+      if ((anim.power || 0) > 1.6 * ftp && v > 3) want = true;  // arrancada o esprint
+      if (cad < 35 || cad > 115 || v < 1) want = false;
+      this.standW += ((want ? 1 : 0) - this.standW) * k(0.45);
+    }
+    const rock = this.standAct ? -STAND_ROCK * Math.sin(this.crank) * this.standW : 0;
+    g.rotation.set(-Math.atan((pos.grade || 0) / 100), Math.PI - this.bikeHeading, this._lean + rock, 'YXZ');
     this.shadow.position.set(x, y + 0.05, z);
     this.shadow.rotation.z = -this.bikeHeading;
     if (anim && this.p) {

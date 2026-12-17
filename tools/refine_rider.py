@@ -287,13 +287,16 @@ for f in range(FR + 1):
         pb.location = loc; pb.rotation_quaternion = rq; pb.scale = scl
         pb.keyframe_insert('location', frame=f); pb.keyframe_insert('rotation_quaternion', frame=f)
 # dedos algo menos cerrados: rodean la maneta o el puño en vez de cerrar un puño
-for n in names:
-    if n.split('_')[0] in ('index', 'middle', 'ring', 'pinky'):
-        pb = PB[n]
-        for f in range(FR + 1):
-            sc.frame_set(f)
-            pb.rotation_quaternion = Quaternion().slerp(pb.rotation_quaternion, P['finger_curl'])
-            pb.keyframe_insert('rotation_quaternion', frame=f)
+# (se leen todos los fotogramas antes de escribir: si no, cada clave nueva cambia la interpolación de las siguientes)
+fing = [n for n in names if n.split('_')[0] in ('index', 'middle', 'ring', 'pinky')]
+orig = {}
+for f in range(FR + 1):
+    sc.frame_set(f)
+    for n in fing: orig[n, f] = PB[n].rotation_quaternion.copy()
+for f in range(FR + 1):
+    for n in fing:
+        PB[n].rotation_quaternion = Quaternion().slerp(orig[n, f], P['finger_curl'])
+        PB[n].keyframe_insert('rotation_quaternion', frame=f)
 # continuidad de cuaterniones (sin saltos de signo)
 cb = act.layers[0].strips[0].channelbag(rig.animation_data.action_slot)
 for n in NEW[0]:
