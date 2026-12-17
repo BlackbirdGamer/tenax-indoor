@@ -1,4 +1,4 @@
-# Rodillo 3D (prototipo v0.1)
+# TENAX Indoor
 
 App web para pedalear rutas GPX reales en un rodillo inteligente viendo el terreno real en 3D.
 
@@ -48,3 +48,5 @@ App web para pedalear rutas GPX reales en un rodillo inteligente viendo el terre
 - iPad/iPhone: Safari no tiene Web Bluetooth; usar el navegador Bluefy, y la app tiene que estar
   publicada en una dirección HTTPS (no vale la IP del PC).
 - Las teselas de Google no se pueden guardar para uso sin conexión.
+
+Web: https://blackbirdgamer.github.io/tenax-indoor/
