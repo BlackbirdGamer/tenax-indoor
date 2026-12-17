@@ -143,11 +143,15 @@ async function main() {
       for (const t of Object.keys(TYPES)) if (e[t] != null) found.push({ t, f4, v: e[t], k: t === 'obstaculo' ? e.obsKind : '', st: s.street[i] || '' });
     }
     const pct = Math.round(((Math.min(D1, d + WIN) - D0) / (D1 - D0)) * 100);
+    if (Q.get('out')) fetch('/__out?' + Q.get('out') + '.prog', { method: 'POST', body: `${pct} % km ${(Math.min(D1, d + WIN) / 1000).toFixed(1)} · ${Math.round((performance.now() - t0) / 1000)} s` }).catch(() => {});
     log(report(found, route, `Revisando… ${pct} % (km ${(Math.min(D1, d + WIN) / 1000).toFixed(1)}) · ${Math.round((performance.now() - t0) / 1000)} s`));
   }
-  if (dbg.length) { log(dbg.join('\n')); document.title = 'FIN revisor'; return; }
+  const OUT = Q.get('out'); // con un servidor de pruebas que admite POST (/__out?nombre), el informe se guarda en un archivo
+  const save = async (txt) => { if (OUT) await fetch('/__out?' + OUT, { method: 'POST', body: txt }).catch(() => {}); };
+  if (dbg.length) { log(dbg.join('\n')); await save(dbg.join('\n')); document.title = 'FIN revisor'; return; }
   log(report(found, route, `FIN · ${Math.round((performance.now() - t0) / 1000)} s`));
   W.found = found;
+  await save(out.textContent);
   document.title = 'FIN revisor';
 }
 
@@ -195,4 +199,7 @@ function report(found, route, head) {
   return lines.join('\n');
 }
 
-main().catch((e) => { log('ERROR ' + (e.stack || e)); console.error(e); });
+main().catch((e) => {
+  log('ERROR ' + (e.stack || e)); console.error(e);
+  if (Q.get('out')) fetch('/__out?' + Q.get('out'), { method: 'POST', body: 'ERROR ' + (e.stack || e) });
+});

@@ -42,6 +42,28 @@ function projPoly(p, x, z) {
   }
   return [Math.sqrt(best), bx, bz];
 }
+// Como projPoly, pero también da la distancia recorrida sobre la polilínea hasta ese punto: [d, x, z, s]
+function projPolyS(p, x, z) {
+  let best = Infinity, bx = p[0], bz = p[1], bs = 0, acc = 0;
+  for (let k = 0; k + 3 < p.length; k += 2) {
+    const ax = p[k], az = p[k + 1], ex = p[k + 2] - ax, ez = p[k + 3] - az, L = Math.hypot(ex, ez);
+    const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (L * L || 1)));
+    const qx = ax + ex * t, qz = az + ez * t, d = (x - qx) ** 2 + (z - qz) ** 2;
+    if (d < best) { best = d; bx = qx; bz = qz; bs = acc + L * t; }
+    acc += L;
+  }
+  return [Math.sqrt(best), bx, bz, bs];
+}
+// Punto de la polilínea a la distancia s de su inicio
+function polyAt(p, s) {
+  let acc = 0;
+  for (let k = 0; k + 3 < p.length; k += 2) {
+    const ex = p[k + 2] - p[k], ez = p[k + 3] - p[k + 1], L = Math.hypot(ex, ez);
+    if (acc + L >= s || k + 4 >= p.length) { const t = L ? Math.max(0, Math.min(1, (s - acc) / L)) : 0; return [p[k] + ex * t, p[k + 1] + ez * t]; }
+    acc += L;
+  }
+  return [p[0], p[1]];
+}
 const lon2x = (lon) => ((lon + 180) / 360) * 2 ** Z;
 const lat2y = (lat) => { const r = (lat * Math.PI) / 180; return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 2 ** Z; };
 const x2lon = (x) => (x / 2 ** Z) * 360 - 180;
@@ -534,7 +556,7 @@ export class SceneCartoon {
     const pc = this._pathCells?.(), key = gi * 8388608 + gj;
     if (pc?.has(key)) {
       let py = pc.get(key);
-      if (py === null) { py = this._pathY(x, z, 14); pc.set(key, py); }
+      if (py === null) { py = this._pathY(x, z, 14, true); pc.set(key, py); }
       if (!isNaN(py)) h = py - 0.05;
     }
     return h;
@@ -656,9 +678,20 @@ export class SceneCartoon {
     const on = (k) => this.surf[k] && !(this.flag[k] === 1 && this.spans?.some((p) => k >= p.i0 && k <= p.i1));
     const ra = on(a) ? this._mroad?.get(a) : null, rb = on(a + 1) ? this._mroad?.get(a + 1) : null;
     if (!ra || !rb) return out(mx, mz);
-    if (ra === rb || ra.src === rb.src) {
+    if (ra !== rb && ra.src === rb.src) { // dos trozos de la misma calle (en el borde de una zona)
       const [, qmx, qmz] = projPoly(ra.pts, mx, mz), [, qax, qaz] = projPoly(ra.pts, ax, az), [, qbx, qbz] = projPoly(ra.pts, bx, bz);
       const cx = qmx - (qax + (qbx - qax) * t), cz = qmz - (qaz + (qbz - qaz) * t);
+      return Math.hypot(cx, cz) < 6 ? out(mx + cx, mz + cz) : out(mx, mz);
+    }
+    if (ra === rb) {
+      // Regla de las curvas cerradas (cualquier ruta): el punto intermedio se toma A LO LARGO de la calle, entre
+      // donde caen los dos puntos del GPS (por la distancia recorrida sobre ella), no proyectándolo sobre toda la
+      // calle: en los caminos en zigzag y las curvas de herradura la otra rama de la misma calle queda a 3-6 m y el
+      // ciclista saltaba de una rama a otra (10 m de lado en 2,5 m, con 1 m de escalón).
+      const pa = projPolyS(ra.pts, ax, az), pb = projPolyS(ra.pts, bx, bz), ch = Math.hypot(bx - ax, bz - az);
+      if (Math.abs(pb[3] - pa[3]) > 1.5 * ch + 3) return out(mx, mz);
+      const [qmx, qmz] = polyAt(ra.pts, pa[3] + (pb[3] - pa[3]) * t);
+      const cx = qmx - (pa[1] + (pb[1] - pa[1]) * t), cz = qmz - (pa[2] + (pb[2] - pa[2]) * t);
       return Math.hypot(cx, cz) < 6 ? out(mx + cx, mz + cz) : out(mx, mz);
     }
     this._junc ||= new Map();
@@ -732,26 +765,42 @@ export class SceneCartoon {
   // Regla del perfil (vale para cualquier ruta): donde pasa el ciclista, la calzada, la acera o el camino van a la
   // altura del perfil de la ruta (el del GPX, suave), no a la del relieve de 30 m. Si no, la calle subía y bajaba
   // 40–70 cm cada pocos metros y el ciclista daba saltos. Devuelve esa altura, o NaN si (x, z) no está en su camino.
-  _pathY(x, z, r) {
+  // low: regla de las ramas cercanas (caminos en zigzag, herraduras, calles a dos niveles). Si otra rama de la
+  // trayectoria pasa a menos de 5 m (más cerca que una celda del relieve), se devuelve la altura de la rama MÁS BAJA:
+  // un vértice del relieve no puede estar a la vez a la altura de las dos y, a la de la alta, su triángulo tapaba
+  // la rama baja (tierra encima del camino). Así el relieve queda debajo de las dos y cada camino se ve sobre él.
+  _pathY(x, z, r, low = false) {
     const n = this.route.n;
     let best = r, bf = -1;
+    const legs = low ? [] : null;
     for (const qi of this._passesNear(x, z, r + 12 + (this._snapBig ? 25 : 0))) {
-      let prev = null;
+      let prev = null, dPrev = Infinity, fPrev = -1, falling = true;
       for (let f4 = Math.max(0, qi - 8) * 4; f4 <= Math.min(n - 1, qi + 8) * 4; f4++) {
         const P = this._pathXZ(f4);
         if (prev) {
           const bx = P[0] - prev[0], bz = P[1] - prev[1], L = bx * bx + bz * bz || 1;
           const t = Math.max(0, Math.min(1, ((x - prev[0]) * bx + (z - prev[1]) * bz) / L));
-          const d = Math.hypot(x - prev[0] - bx * t, z - prev[1] - bz * t);
-          if (d < best) { best = d; bf = (f4 - 1 + t) / 4; }
+          const d = Math.hypot(x - prev[0] - bx * t, z - prev[1] - bz * t), f = (f4 - 1 + t) / 4;
+          if (d < best) { best = d; bf = f; }
+          if (legs) { // mínimos locales de la distancia a lo largo de la trayectoria: cada uno es una rama
+            if (d > dPrev + 0.01 && falling && dPrev < 5) legs.push(fPrev);
+            falling = d <= dPrev + 0.01;
+          }
+          dPrev = d; fPrev = f;
         }
         prev = P;
       }
+      if (legs && falling && dPrev < 5) legs.push(fPrev);
     }
     if (bf < 0) return NaN;
-    const k = Math.min(n - 2, Math.floor(bf)), t = bf - k;
-    if (this.flag[k] === 2 || this.flag[k + 1] === 2 || isNaN(this.relev[k]) || isNaN(this.relev[k + 1])) return NaN; // túneles: lo de encima no baja
-    return this.relev[k] + (this.relev[k + 1] - this.relev[k]) * t;
+    const yAt = (f) => {
+      const k = Math.min(n - 2, Math.floor(f)), t = f - k;
+      if (this.flag[k] === 2 || this.flag[k + 1] === 2 || isNaN(this.relev[k]) || isNaN(this.relev[k + 1])) return NaN; // túneles: lo de encima no baja
+      return this.relev[k] + (this.relev[k + 1] - this.relev[k]) * t;
+    };
+    let y = yAt(bf);
+    if (legs && !isNaN(y)) for (const f of legs) { const yl = yAt(f); if (yl < y) y = yl; }
+    return y;
   }
 
   // Posición absoluta del ciclista en el punto f4/4 de la ruta (cada 2,5 m), guardada
@@ -877,44 +926,8 @@ export class SceneCartoon {
         const c = cnt[b] - cnt[a];
         this.relev[i] = route.ele[i] + (c ? (diff[b] - diff[a]) / c : 0);
       }
-      // Tramos que la ruta repite (salida y llegada por las mismas calles): una calle solo tiene una altura.
-      // La segunda pasada toma la altura de la primera, con una transición suave de ±80 m al entrar y salir.
-      {
-        const corr = new Float64Array(n), w = new Float64Array(n);
-        const gap = Math.round(300 / route.step);
-        for (let i = 0; i < n; i++) {
-          const cx = Math.floor(this.rx[i] / 40), cz = Math.floor(this.rz[i] / 40);
-          // distancia al TRAMO de la pasada anterior (no solo a sus puntos, que van cada 10 m): en un cruce en
-          // ángulo recto los puntos de las dos pasadas pueden quedar a más de 8 m aunque las calles se toquen
-          let by = NaN, bd = 64;
-          for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-            for (const j of this.grid.get((cx + a) * 100000 + cz + b) || []) {
-              if (j >= i - gap) continue; // solo pasadas anteriores
-              for (const j2 of [j - 1, j + 1]) {
-                if (j2 < 0 || j2 >= n || j2 >= i - gap) continue;
-                const ex = this.rx[j2] - this.rx[j], ez = this.rz[j2] - this.rz[j];
-                const t = Math.max(0, Math.min(1, ((this.rx[i] - this.rx[j]) * ex + (this.rz[i] - this.rz[j]) * ez) / (ex * ex + ez * ez || 1)));
-                const d = (this.rx[j] + ex * t - this.rx[i]) ** 2 + (this.rz[j] + ez * t - this.rz[i]) ** 2;
-                if (d < bd) { bd = d; by = this.relev[j] + (this.relev[j2] - this.relev[j]) * t; }
-              }
-            }
-          }
-          if (!isNaN(by) && !this.flag[i]) { corr[i] = by - this.relev[i]; w[i] = 1; }
-        }
-        const K = Math.max(2, Math.round(80 / route.step));
-        const fixed = Float64Array.from(this.relev);
-        for (let i = 0; i < n; i++) {
-          if (w[i]) { fixed[i] = this.relev[i] + corr[i]; continue; }
-          // fuera del tramo repetido: rampa hacia la corrección del tramo más cercano
-          let best = 0, bk = Infinity;
-          for (let k = 1; k <= K; k++) {
-            if (i - k >= 0 && w[i - k]) { best = corr[i - k]; bk = k; break; }
-            if (i + k < n && w[i + k]) { best = corr[i + k]; bk = k; break; }
-          }
-          if (bk <= K) fixed[i] = this.relev[i] + best * (1 - bk / (K + 1));
-        }
-        this.relev.set(fixed);
-      }
+      this.relevBase = Float64Array.from(this.relev);
+      this._repeatPasses();
       // Donde el relieve queda más de 6 m por DEBAJO de la carretera (barranco bajo un puente, tajo, terraplén),
       // el terreno no se sube hasta la calzada: así no salen montículos falsos en mitad del barranco.
       this.over = new Uint8Array(n);
@@ -940,6 +953,77 @@ export class SceneCartoon {
       this.routeReady = true;
     })();
     return this.routeDem;
+  }
+
+  // Tramos que la ruta repite (salida y llegada por las mismas calles, ida y vuelta, cruces): una calle solo tiene
+  // una altura. La segunda pasada toma la altura de la primera, con una transición suave de ±80 m al entrar y salir.
+  // Se mide sobre la trayectoria real (el GPS ya llevado a su calle) en cuanto se conoce: con el GPS desviado 10-30 m
+  // (calles estrechas bajo la roca, gargantas) las dos pasadas por la misma calle quedaban a más de 8 m en el GPS y
+  // cada una con su altura (3 m de diferencia en Setenil: escalones, rampas y calzadas colgadas al cruzarse).
+  // «Otra pasada» es la que la ruta dejó atrás alejándose más de 20 m de ese sitio (no solo la de hace 300 m): así
+  // también cuentan las idas y vueltas cortas por la misma calle. Y dos calles distintas del mapa a más de 3 m
+  // (calles a distinto nivel en los pueblos de ladera) no se igualan.
+  _repeatPasses() {
+    const base = this.relevBase, n = this.route.n;
+    if (!base || base.length !== n) return;
+    const sx = this.snapX, sz = this.snapZ, mr = this._mroad;
+    const px = (k) => this.rx[k] + (sx?.[k] || 0), pz = (k) => this.rz[k] + (sz?.[k] || 0);
+    // back[i]: el último punto anterior desde el que la ruta ya estaba a más de 20 m de i
+    const back = new Int32Array(n).fill(-1), gap = Math.round(300 / this.route.step);
+    for (let i = 0; i < n; i++) {
+      for (let k = i - 1; k >= 0; k--) if ((px(k) - px(i)) ** 2 + (pz(k) - pz(i)) ** 2 > 400) { back[i] = k; break; }
+    }
+    const rel = Float64Array.from(base), corr = new Float64Array(n), w = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      const lim = back[i];
+      if (lim < 1) continue;
+      const xi = px(i), zi = pz(i), cx = Math.floor(this.rx[i] / 40), cz = Math.floor(this.rz[i] / 40);
+      const ri = mr?.get(i);
+      // distancia al TRAMO de la pasada anterior (no solo a sus puntos, que van cada 10 m): en un cruce en
+      // ángulo recto los puntos de las dos pasadas pueden quedar a más de 8 m aunque las calles se toquen
+      let by = NaN, bd = 64;
+      for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
+        for (const j of this.grid.get((cx + a) * 100000 + cz + b) || []) {
+          if (j >= lim) continue; // solo pasadas anteriores
+          for (const j2 of [j - 1, j + 1]) {
+            if (j2 < 0 || j2 >= n || j2 >= lim) continue;
+            const ex = px(j2) - px(j), ez = pz(j2) - pz(j);
+            const t = Math.max(0, Math.min(1, ((xi - px(j)) * ex + (zi - pz(j)) * ez) / (ex * ex + ez * ez || 1)));
+            const d = (px(j) + ex * t - xi) ** 2 + (pz(j) + ez * t - zi) ** 2;
+            if (d >= bd) continue;
+            const rj = mr?.get(t < 0.5 ? j : j2);
+            if (d > 9 && ri && rj && ri.src !== rj.src) continue; // otra calle del mapa, a otro nivel
+            // vuelta corta (menos de 300 m de ruta entre las dos pasadas): solo si van por la misma calle del mapa y
+            // casi por el mismo sitio; las dos ramas de una curva de herradura no se tocan (tienen otra altura)
+            if (j2 >= i - gap && (d > 6.25 || !ri || !rj || ri.src !== rj.src)) continue;
+            // en puentes y túneles solo la otra pasada por el MISMO puente o túnel (no la calle de debajo o de encima)
+            if ((this.flag[i] || this.flag[j] || this.flag[j2]) && (this.flag[i] !== this.flag[j] || d > 16 || (ri && rj && ri.src !== rj.src))) continue;
+            bd = d; by = rel[j] + (rel[j2] - rel[j]) * t;
+          }
+        }
+      }
+      // la pasada anterior ya puede venir corregida (tercera pasada por la misma calle): se usa su altura final
+      if (!isNaN(by)) { corr[i] = by - base[i]; w[i] = 1; rel[i] = by; }
+    }
+    const K = Math.max(2, Math.round(80 / this.route.step));
+    // lo ya construido no cambia de altura (si no, la calzada ya hecha y el perfil del ciclista dejarían de coincidir)
+    const route = this.route, built = (i) => this.chunks?.get(Math.floor(lon2x(route.lon[i]) * SUB) + ',' + Math.floor(lat2y(route.lat[i]) * SUB))?.built;
+    for (let i = 0; i < n; i++) {
+      if (built(i)) continue;
+      if (w[i]) { this.relev[i] = base[i] + corr[i]; continue; }
+      // fuera del tramo repetido: rampa hacia la corrección de los tramos de alrededor. Con tramos corregidos a los
+      // dos lados (un puente que la ruta cruza dos veces, con la segunda pasada corregida antes y después) se
+      // interpola entre los dos; si no, la rampa tomaba la de un lado hasta la mitad y la del otro después
+      // (escalón de 1,6 m en mitad del Puente Nuevo de Ronda)
+      let kl = 0, kr = 0;
+      for (let k = 1; k <= K && !kl; k++) if (i - k >= 0 && w[i - k]) kl = k;
+      for (let k = 1; k <= K && !kr; k++) if (i + k < n && w[i + k]) kr = k;
+      let c = 0;
+      if (kl && kr) c = (corr[i - kl] * kr + corr[i + kr] * kl) / (kl + kr);
+      else if (kl) c = corr[i - kl] * (1 - kl / (K + 1));
+      else if (kr) c = corr[i + kr] * (1 - kr / (K + 1));
+      this.relev[i] = base[i] + c;
+    }
   }
 
   // ---------- Reglas estrictas: detalles exactos del mapa ----------
@@ -1758,6 +1842,8 @@ export class SceneCartoon {
     // Regla: ningún edificio puede tapar la ruta. Si el mapa pone uno encima del recorrido (calle cubierta,
     // soportal, error del mapa o del GPS), no se levanta y se anota.
     for (const per of data.per) this._markOnRoute(per.buildings);
+    // ya se sabe por qué calle va cada punto de esta zona: las pasadas repetidas se miden sobre la trayectoria real
+    this._repeatPasses();
     // Puentes y túneles: el perfil viene del GPX; aquí solo se marcan para no aplanar el terreno debajo
   }
 
@@ -2254,9 +2340,12 @@ export class SceneCartoon {
           }
         }
         const fixedY = (k, n, x, z) => {
-          // por donde pasa la ruta, el tablero sigue exactamente su altura (sin escalones al entrar y salir)
-          const q = x != null && this._nearestFlat(x, z, w / 2 + 1.5);
-          return q && !isNaN(this.relev[q.i]) ? this.relev[q.i] : ya + ((yb - ya) * k) / Math.max(1, n);
+          // por donde pasa la ruta, el tablero sigue exactamente su altura (sin escalones al entrar y salir).
+          // Regla del tablero (cualquier ruta): la altura del perfil EN ESE PUNTO (interpolada sobre la trayectoria,
+          // como la calzada), no la del punto del GPS más cercano, que va a saltos de 10 m (1 m de escalón en las
+          // bajadas); y el firme del tablero queda a la altura del de la calzada que llega (no 35 cm más arriba)
+          const py = x != null ? this._pathY(x, z, w / 2 + 1.5) : NaN;
+          return !isNaN(py) ? py + 0.06 - 0.35 : ya + ((yb - ya) * k) / Math.max(1, n);
         };
         const { L, R } = ribbon(roads, rd.pts, w, 0.35, color, fixedY);
         ribbon(solid, rd.pts, w + 1.2, 0.05, C('#c9c3b8'), fixedY);
