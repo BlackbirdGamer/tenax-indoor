@@ -39,8 +39,12 @@ export default {
       if (path.startsWith('/garmin/')) {
         if (!env.GARMIN_API_KEY) return reply({ error: 'Falta GARMIN_API_KEY en el Worker' }, 400);
         const get = async (p, accept = '*/*') => {
-          const tok = await garminAccess(env);
-          return fetch(GARMIN + p, { headers: { Authorization: 'Bearer ' + tok, Accept: accept } });
+          let r = await fetch(GARMIN + p, { headers: { Authorization: 'Bearer ' + (await garminAccess(env)), Accept: accept } });
+          if (r.status === 401) { // token caducado antes de tiempo: se pide otro y se repite
+            garminToken = null;
+            r = await fetch(GARMIN + p, { headers: { Authorization: 'Bearer ' + (await garminAccess(env)), Accept: accept } });
+          }
+          return r;
         };
         if (path === '/garmin/activities') {
           const q = new URLSearchParams({ start: url.searchParams.get('start') || '0', limit: String(Math.min(100, Number(url.searchParams.get('limit')) || 50)), sortOrder: 'desc', excludeChildren: 'true' });
@@ -56,11 +60,6 @@ export default {
         if (path === '/garmin/hrzones') {
           const r = await get('/biometric-service/heartRateZones/v2');
           return reply(await r.text(), r.ok ? 200 : r.status);
-        }
-        if (path === '/garmin/vo2max') {
-          const to = new Date().toISOString().slice(0, 10), from = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
-          const r = await get(`/metrics-service/metrics/maxmet/daily/${from}/${to}`);
-          return reply(r.status === 204 ? '[]' : await r.text(), r.ok ? 200 : r.status);
         }
         return reply({ error: 'Ruta desconocida' }, 404);
       }
@@ -97,7 +96,7 @@ export default {
 };
 
 async function garminAccess(env) {
-  if (garminToken && garminToken.exp > Date.now() + 60000) return garminToken.token;
+  if (garminToken && garminToken.exp > Date.now() + 3600 * 1000) return garminToken.token;
   const r = await fetch(GARMIN + '/personalapitoken-service/personal-api/personal-api-key/token', {
     method: 'POST',
     headers: { Authorization: 'ApiKey ' + env.GARMIN_API_KEY },
@@ -106,6 +105,12 @@ async function garminAccess(env) {
   if (!r.ok) throw new Error('Garmin rechazó la clave (' + r.status + '). ¿Ha caducado?');
   let token = text;
   try { const j = JSON.parse(text); token = j.access_token || j.accessToken || j.token || text; } catch { /* JWT en texto */ }
-  garminToken = { token: token.replace(/^"|"$/g, ''), exp: Date.now() + 23 * 3600 * 1000 };
+  token = token.replace(/^"|"$/g, '');
+  let exp = Date.now() + 20 * 3600 * 1000;
+  try { // el token es un JWT: su caducidad real va dentro
+    const p = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (p.exp) exp = p.exp * 1000;
+  } catch { /* se queda la estimación */ }
+  garminToken = { token, exp };
   return garminToken.token;
 }

@@ -42,7 +42,9 @@ Tus claves se pegan solo en Cloudflare. No van en la web ni en GitHub.
 4. Pulsa **Conectar con Strava** y acepta los permisos. Deja marcado el de subir actividades.
 5. En **Datos personales** pulsa **Traer salidas de Garmin**.
 
-Para Garmin no hace falta conectar nada más. Al terminar cada sesión de rodillo aparece el botón **Subir a Strava**.
+Para Garmin no hace falta conectar nada más. Al terminar cada sesión de rodillo aparece el botón **Subir a Strava** (o marca *Subir a Strava automáticamente* en Conexiones).
+
+**Llevar las sesiones a Garmin Connect:** Garmin no deja que ninguna app suba actividades por ti con la clave personal (solo lectura). Al terminar pulsa **Subir a Garmin Connect**: se descarga el archivo FIT y se abre la página de importar de Garmin, donde lo arrastras. Si tienes Strava conectado a Garmin, no hace falta: no se cruzan en ese sentido, Strava no envía actividades a Garmin.
 
 ## Cuando caduque la clave de Garmin
 Garmin avisa por correo una semana antes. Crea otra clave (paso 1) y cámbiala en Cloudflare, en `GARMIN_API_KEY`.

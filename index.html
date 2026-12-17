@@ -298,8 +298,9 @@
           <p class="mut small"><b>Necesitas Strava de pago (suscripción)</b>: desde 2026 Strava solo deja crear la app de conexión a suscriptores. Con ella, al terminar cada sesión puedes subirla a Strava con un botón.</p>
           <div class="rbtns"><button id="btn-strava" class="ghost">Conectar con Strava</button></div>
           <p id="strava-state" class="mut small"></p>
+          <label class="chk wide"><input id="set-autoStrava" type="checkbox" /> <span>Subir a Strava automáticamente al terminar cada sesión</span></label>
           <h3 class="sub">Garmin Connect</h3>
-          <p class="mut small">Gratis. Con la clave personal de Garmin en el puente, en <i>Datos personales</i> aparece el botón <b>Traer salidas de Garmin</b>: importa tus salidas en bici, tu FC máxima y tu VO2 máx.</p>
+          <p class="mut small">Gratis. Con la clave personal de Garmin en el puente, en <i>Datos personales</i> aparece el botón <b>Traer salidas de Garmin</b>: importa tus salidas en bici, tu FC máxima y tu VO2 máx. Para llevar a Garmin tus sesiones de rodillo usa <b>Subir a Garmin Connect</b> al terminar: Garmin no deja que ninguna app suba actividades por ti, así que se descarga el FIT y se abre su página de importar.</p>
         </div>
         <div class="block">
           <h3>Copia de seguridad</h3>
@@ -472,14 +473,15 @@
       <p id="strava-up" class="small"></p>
       <div class="row">
         <button id="btn-upload-strava" class="primary" hidden>Subir a Strava</button>
-        <button id="btn-export" class="primary">Descargar actividad (TCX)</button>
+        <button id="btn-garmin-up" class="primary">Subir a Garmin Connect</button>
+        <button id="btn-export">Descargar (FIT)</button>
         <button id="btn-again">Volver al inicio</button>
       </div>
-      <p class="muted small">Para subirlo a Strava: descarga el archivo y ábrelo en <a href="https://www.strava.com/upload/select" target="_blank" rel="noopener">strava.com/upload</a> (Subir actividad › Archivo). Se sube con potencia, cadencia, pulso y la ruta. También vale para Garmin Connect.</p>
+      <p class="muted small"><b>Garmin Connect</b>: el botón descarga la sesión en FIT y abre la página de importar de Garmin; arrastra ahí el archivo. Garmin no deja que otras apps suban actividades por ti. <b>Strava</b> sin conexión: descarga el FIT y súbelo en <a href="https://www.strava.com/upload/select" target="_blank" rel="noopener">strava.com/upload</a>. Va con potencia, cadencia, pulso y la ruta, como ciclismo virtual.</p>
     </div>
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=101"></script>
+  <script type="module" src="js/app.js?v=102"></script>
 </body>
 </html>

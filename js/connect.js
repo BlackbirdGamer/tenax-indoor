@@ -51,15 +51,13 @@ export class Bridge {
     return pick?.maxHeartRateUsed || null;
   }
 
+  // La API personal no da la serie de VO2 máx; se toma de la actividad más reciente que lo traiga (mejor si es en bici)
   async garminVo2() {
-    const v = await this.call('/garmin/vo2max');
-    const list = Array.isArray(v) ? v : [];
-    for (let i = list.length - 1; i >= 0; i--) {
-      const c = list[i]?.cycling?.vo2MaxPreciseValue ?? list[i]?.cycling?.vo2MaxValue;
-      const g = list[i]?.generic?.vo2MaxPreciseValue ?? list[i]?.generic?.vo2MaxValue;
-      if (c || g) return { value: Math.round((c || g) * 10) / 10, cycling: !!c };
-    }
-    return null;
+    const list = await this.call('/garmin/activities?start=0&limit=50');
+    if (!Array.isArray(list)) return null;
+    const bike = list.find((a) => a.vO2MaxValue && /cycl|bik/i.test(a.activityType?.typeKey || ''));
+    const any = bike || list.find((a) => a.vO2MaxValue);
+    return any ? { value: Math.round(any.vO2MaxValue * 10) / 10, cycling: !!bike } : null;
   }
 
   // ---------- Strava ----------
@@ -93,15 +91,16 @@ export class Bridge {
     return j.access_token;
   }
 
-  // Sube la sesión (TCX) y espera a que Strava la procese. Devuelve el id de la actividad.
-  async stravaUpload(tcx, { name, description, externalId, onStatus } = {}) {
+  // Sube la sesión (FIT) y espera a que Strava la procese. Devuelve el id de la actividad.
+  async stravaUpload(fit, { name, description, externalId, onStatus } = {}) {
     const tok = await this.stravaAccess();
     const fd = new FormData();
-    fd.append('file', new Blob([tcx], { type: 'application/xml' }), 'tenax-indoor.tcx');
-    fd.append('data_type', 'tcx');
+    fd.append('file', new Blob([fit], { type: 'application/octet-stream' }), 'tenax-indoor.fit');
+    fd.append('data_type', 'fit');
     fd.append('name', name || 'TENAX Indoor');
     if (description) fd.append('description', description);
     fd.append('trainer', '1');
+    fd.append('sport_type', 'VirtualRide');
     if (externalId) fd.append('external_id', externalId);
     let up = await this.call('/strava/api/uploads', { method: 'POST', body: fd, headers: { 'X-Strava-Token': tok } });
     for (let i = 0; i < 20 && !up.activity_id && !up.error; i++) {

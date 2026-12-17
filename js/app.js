@@ -7,8 +7,9 @@ import { myRoutes, history, records, saveSession, importSessions, estimateFtp, e
 import { readActivityFiles } from './activity.js?v=101';
 import { Scene3D } from './scene.js?v=101';
 import { Hud, toast } from './hud.js?v=101';
-import { buildTcx, download } from './tcx.js?v=101';
-import { Bridge } from './connect.js?v=101';
+import { download } from './tcx.js?v=101';
+import { buildFit } from './fit.js?v=102';
+import { Bridge } from './connect.js?v=102';
 import { PlaceNamer } from './places.js?v=101';
 import { ViewerSim } from './viewsim.js?v=101';
 import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, blockStars } from './workouts.js?v=101';
@@ -36,7 +37,7 @@ function miniTick(now) {
 }
 const namer = new PlaceNamer();
 
-const APP_VERSION = 'v0.9.22';
+const APP_VERSION = 'v0.9.23';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -47,7 +48,7 @@ const SAMPLES = [
 const DEFAULTS = {
   riderKg: 75, bikeKg: 9, ftp: 220, difficulty: 100, googleKey: '', ionToken: '', mlyToken: '', bikeType: 'auto',
   name: '', heightCm: '', birthYear: '', hrMax: '', autoFtp: true, graphics: 'toon',
-  workerUrl: '', workerKey: '', descent: 'real',
+  workerUrl: '', workerKey: '', descent: 'real', autoStrava: false,
 };
 const settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}') };
 const SETTING_FIELDS = Object.keys(DEFAULTS);
@@ -1093,12 +1094,21 @@ function finish(completed) {
   $('strava-up').textContent = '';
   $('btn-upload-strava').disabled = false;
   $('summary').hidden = false;
+  if (settings.autoStrava && bridge.strava && mode === 'ride' && stats.elapsed >= 60) $('btn-upload-strava').click();
   scene.flyOverview(route);
 }
+const sessionFit = () => buildFit(stats.sec, { startTime, kcal: stats.kcal, ascent: stats.ascent });
+const fitName = () => `tenax-indoor-${new Date(startTime).toISOString().slice(0, 16).replace(/[:T]/g, '-')}.fit`;
 $('btn-export').onclick = () => {
   if (!stats.sec.length) return toast('No hay datos que exportar todavía');
-  const stamp = new Date(startTime).toISOString().slice(0, 16).replace(/[:T]/g, '-');
-  download(`tenax-indoor-${stamp}.tcx`, buildTcx(stats.sec, { name: route.name, startTime }));
+  download(fitName(), sessionFit(), 'application/octet-stream');
+};
+// Garmin no permite a otras apps subir actividades: se descarga el FIT y se abre su página de importar
+$('btn-garmin-up').onclick = () => {
+  if (!stats.sec.length) return toast('No hay datos que subir todavía');
+  download(fitName(), sessionFit(), 'application/octet-stream');
+  window.open('https://connect.garmin.com/modern/import-data', '_blank', 'noopener');
+  toast('Arrastra el archivo .fit descargado a la página de Garmin Connect', 7000);
 };
 $('btn-again').onclick = () => {
   running = false;
@@ -1212,7 +1222,7 @@ $('btn-upload-strava').onclick = async () => {
   const st = $('strava-up');
   st.textContent = 'Subiendo a Strava…';
   try {
-    const id = await bridge.stravaUpload(buildTcx(stats.sec, { name: route.name, startTime }), {
+    const id = await bridge.stravaUpload(sessionFit(), {
       name: `TENAX Indoor · ${route.name}`,
       description: 'Entrenamiento en rodillo con TENAX Indoor',
       externalId: 'tenax-' + startTime,
