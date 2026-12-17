@@ -127,8 +127,6 @@ function ensureMap() {
   });
   map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
   map.once('idle', () => document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
-  map.once('load', () => { map.loaded_ = true; if (cur) setRouteLine(); });
-  window.tenaxMap = map;
   map.on('dragstart', () => { if (cam !== 'all') setCam('free'); });
   const el = document.createElement('div');
   el.innerHTML = '<div class="rmark"></div><div class="rlabel"></div>';
@@ -171,8 +169,7 @@ function startWatch(m) {
   marker.getElement().querySelector('.rmark').innerHTML = jerseySvg({ m: '#ffffff', a: m.kit?.a });
   marker.getElement().querySelector('.rlabel').textContent = m.name;
   marker.addTo(map);
-  lastDone = -1;
-  if (map.loaded_) setRouteLine();
+  lastDone = -1; routeSet = false;
   const b = new maplibregl.LngLatBounds(); for (const p of pts) b.extend([p[1], p[0]]);
   if (pts.length) map.fitBounds(b, { padding: 60, duration: 0 });
   drawProfile();
@@ -193,7 +190,11 @@ function liveState(s) {
   setState(s.pause ? 'pause' : 'live', s.pause ? 'EN PAUSA' : 'EN DIRECTO');
 }
 
+// La línea se pone en cuanto el estilo del mapa está listo (el evento «load» no llega mientras la cámara se mueve)
+let routeSet = false;
 function setRouteLine() {
+  if (!map.getSource('route')) return;
+  routeSet = true;
   map.getSource('route').setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: cur.pts.map((p) => [p[1], p[0]]) } });
   lastDone = -1;
 }
@@ -220,7 +221,9 @@ function viewPad() {
 let lastDone = -1, lastProf = 0;
 function loop(now) {
   raf = requestAnimationFrame(loop);
-  if (!cur || !last || $('watch').hidden) return;
+  if (!cur || $('watch').hidden) return;
+  if (!routeSet) setRouteLine();
+  if (!last) return;
   const dt = Math.min(0.25, (now - (loop.t || now)) / 1000); loop.t = now;
   // Entre mensajes se avanza con la velocidad; se corrige suave hacia el dato real
   const target = last.d + (last.pause ? 0 : last.v * Math.min(3, (now - lastAt) / 1000));
