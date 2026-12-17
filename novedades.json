@@ -1,6 +1,9 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.105", "fecha": "2026-12-18", "novedades": [
+      "En Inicio, los botones «De calle» y «Equipar» van más abajo, en una fila y casi transparentes, para que luzca el ciclista."
+    ] },
     { "version": "v0.9.104", "fecha": "2026-12-17", "novedades": [
       "Ropa de calle sin traspasos: ya no asoman calcetines en los tobillos ni manchas en la espalda o en la rodilla.",
       "Las zapatillas de calle quedan por debajo del puño del pantalón, con un corte limpio."

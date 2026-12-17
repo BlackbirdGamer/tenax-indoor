@@ -108,12 +108,22 @@ html.m #setup .hs-pw b { font-size: 21px; }
 #setup .ftp-test p { flex: 1 1 280px; margin: 0; font-size: 14px; line-height: 1.45; color: rgba(255,255,255,.9); }
 #setup .ftp-test .ftp-imp { border: 0; }
 html.m #setup .hs-mes, html.m #setup .hs-best { grid-column: 1 / -1; }
-/* Botón «De calle / De ciclista» bajo el ciclista del Inicio */
-#setup .home-3d .h3d-row { position: absolute; left: 50%; transform: translateX(-50%); bottom: 4px; display: flex; gap: 6px; white-space: nowrap; }
-#setup .home-3d .h3d-look, #setup .home-3d .h3d-glasses { min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35);
-  background: rgba(20, 24, 8, .55); color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; backdrop-filter: blur(4px); }
+/* Botones bajo el ciclista del Inicio («De calle / De ciclista», gafas, «Equipar»): abajo del todo, en una fila, casi transparentes */
+#setup .home-3d .h3d-row { position: absolute; right: 2px; bottom: -6px; display: flex; gap: 4px; white-space: nowrap; z-index: 2; }
+#setup .home-3d .h3d-row button, #setup .rg-stage .home-3d .h3d-row .h3d-go { position: static; min-height: 26px; padding: 0 9px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: rgba(255,255,255,.62); font-size: 12px; font-weight: 500;
+  white-space: nowrap; cursor: pointer; backdrop-filter: none; box-shadow: none; opacity: .85; transition: opacity .15s, background .15s; }
+#setup .home-3d .h3d-row button:hover, #setup .home-3d .h3d-row button:focus-visible { opacity: 1; background: rgba(255,255,255,.12); color: #fff; }
 #setup .home-3d .h3d-glasses[hidden] { display: none; }
-#setup .home-3d .h3d-glasses[aria-pressed=true] { background: rgba(255, 106, 19, .85); border-color: transparent; }
-html.m #setup .home-3d .h3d-glasses { width: 34px; padding: 0; font-size: 0; } html.m #setup .home-3d .h3d-glasses::before { content: '🕶️'; font-size: 16px; }
-html.m #setup .home-3d .h3d-look { padding: 0 10px; font-size: 12.5px; }
-#setup .rg-stage .h3d-go { bottom: 44px; }
+#setup .home-3d .h3d-glasses[aria-pressed=true] { color: #ffb27a; border-color: rgba(255,106,19,.45); }
+html.m #setup .home-3d .h3d-glasses { width: 26px; padding: 0; font-size: 0; } html.m #setup .home-3d .h3d-glasses::before { content: '🕶️'; font-size: 13px; }
+#setup .home-3d .h3d-ico { font-style: normal; opacity: .8; }
+html.m #setup .home-3d .h3d-row { gap: 3px; right: 0; }
+html.m #setup .home-3d .h3d-row button { min-height: 24px; padding: 0 7px; font-size: 11px; }
+html.m #setup .home-3d .h3d-ico { display: none; }
+@media (max-width: 600px) {
+  #setup .home-3d .h3d-row { gap: 3px; right: 0; }
+  #setup .home-3d .h3d-row button, #setup .rg-stage .home-3d .h3d-row .h3d-go { min-height: 24px; padding: 0 7px; font-size: 11px; }
+  #setup .home-3d .h3d-ico { display: none; }
+  #setup .home-3d .h3d-row .h3d-glasses { width: 24px; padding: 0; font-size: 0; } #setup .home-3d .h3d-row .h3d-glasses::before { content: '🕶️'; font-size: 12px; }
+}

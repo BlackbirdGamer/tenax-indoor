@@ -31,11 +31,11 @@ export function releaseHome3D() { try { stage?.release(); } catch (e) { /* nada 
 async function makeStage(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=179');
-  const { applyKit } = await import('./kit.js?v=179');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=180');
+  const { applyKit } = await import('./kit.js?v=180');
   const ac = new AbortController(); // para quitar sus escuchas al liberarlo
-  const { ITEM } = await import('./shop-data.js?v=179');
-  const { streetOn, streetLook, dressStreet: dressStreetM } = await import('./street.js?v=179');
+  const { ITEM } = await import('./shop-data.js?v=180');
+  const { streetOn, streetLook, dressStreet: dressStreetM } = await import('./street.js?v=180');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -122,7 +122,7 @@ async function makeStage(box) {
   const lookBtn = box.querySelector('.h3d-look');
   const glassBtn = box.querySelector('.h3d-glasses');
   const paintBtn = () => {
-    if (lookBtn) lookBtn.textContent = homeLook() === 'calle' ? '🚴 De ciclista' : '👕 De calle';
+    if (lookBtn) lookBtn.innerHTML = homeLook() === 'calle' ? '<i class="h3d-ico">🚴</i> De ciclista' : '<i class="h3d-ico">👕</i> De calle';
     if (glassBtn) { glassBtn.hidden = homeLook() !== 'calle'; const g = localStorage.getItem(GLASSES_KEY) === '1'; glassBtn.textContent = '🕶️ Gafas'; glassBtn.title = g ? 'Quitar las gafas' : 'Ponerle las gafas'; glassBtn.setAttribute('aria-pressed', g); }
   };
   glassBtn?.addEventListener('click', (e) => {
