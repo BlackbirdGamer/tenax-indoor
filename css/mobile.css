@@ -41,7 +41,7 @@
 .m-tabs, .m-more, .m-drawer, .m-scrim { display: none; }
 
 /* ---------- Pantallas de la app en móvil ---------- */
-html.m #setup .wrap { max-width: 560px; padding: 0 14px; }
+html.m #setup .wrap { max-width: 560px; padding-left: 14px; padding-right: 14px; }
 html.m #setup .ahead { position: sticky; top: 0; z-index: 4; box-shadow: 0 2px 10px rgba(0,0,0,.18); }
 html.m #setup .ahead .wrap { flex-direction: row; justify-content: flex-start; text-align: left; gap: 10px;
   padding-top: calc(env(safe-area-inset-top) + 8px); padding-bottom: 8px; }

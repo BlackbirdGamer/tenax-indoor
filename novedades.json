@@ -1,6 +1,9 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.65", "fecha": "2026-12-17", "novedades": [
+      "En el móvil, el último botón de cada pantalla ya no queda tapado por las pestañas de abajo."
+    ] },
     { "version": "v0.9.64", "fecha": "2026-12-17", "novedades": [
       "Live: guía de 4 pasos y botones de descarga de Traccar Client, la forma recomendada de que te sigan en directo con el móvil en el bolsillo.",
       "Aviso para Garmin antiguos (Fenix 6, Edge 530/830…): Garmin solo les deja enviar datos cada 5 minutos; con ellos, usa Traccar en el móvil."
