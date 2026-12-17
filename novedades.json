@@ -1,6 +1,10 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.66", "fecha": "2026-12-17", "novedades": [
+      "Live: Traccar se configura solo. Desde el ordenador escaneas un código QR con Traccar; en el móvil basta un toque. Ya no hay que escribir nada.",
+      "Live: TENAX te avisa en cuanto llega tu posición («¡Funciona!»), para que sepas que ya estás en directo antes de salir."
+    ] },
     { "version": "v0.9.65", "fecha": "2026-12-17", "novedades": [
       "En el móvil, el último botón de cada pantalla ya no queda tapado por las pestañas de abajo."
     ] },
