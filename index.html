@@ -13,7 +13,7 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=139" rel="stylesheet" />
+  <link href="css/style.css?v=140" rel="stylesheet" />
   <link href="css/mobile.css?v=4" rel="stylesheet" />
   <link href="css/update.css?v=3" rel="stylesheet" />
   <link href="css/achv.css?v=1" rel="stylesheet" />
@@ -94,7 +94,7 @@
             <b>Bluefy</b>. Sin dispositivos puedes probar en modo simulación.
           </p>
           <p class="mut small">Reloj Garmin: mantén MENU en el widget de frecuencia cardiaca › Opciones › Emitir frecuencia cardiaca, y pulsa «Conectar pulso». El reloj tiene que estar cerca.</p>
-          <p class="small"><a href="#" id="go-diag">Comprobar el rodillo: datos en directo y pruebas de pendiente y ERG ›</a></p>
+          <p class="small"><a href="#" id="go-diag">Comprobar el rodillo: pruebas que detectan fallos que otras apps no ven ›</a></p>
           <p class="small"><a href="#" id="trainer-all" hidden>¿No aparece el rodillo? Buscar todos los dispositivos Bluetooth</a></p>
           <p class="small"><a href="#" id="hr-all" hidden>¿No aparece tu reloj? Buscar todos los dispositivos Bluetooth</a></p>
         </div>
@@ -150,7 +150,7 @@
       <div id="pg-diag" class="page" hidden>
         <button class="back" data-go="home">‹ Inicio</button>
         <h2 class="ptitle">Comprobar el rodillo</h2>
-        <p class="mut small">Aquí ves en directo lo que llega del rodillo y lo que la app le manda, con la confirmación del propio rodillo y cuánto tarda. Las pruebas automáticas dicen si la dureza cambia de verdad.</p>
+        <p class="mut small">Aquí ves en directo lo que llega del rodillo y lo que la app le manda, con la confirmación del propio rodillo y cuánto tarda. Las pruebas automáticas dicen si la dureza cambia de verdad: miden la fuerza en el pedal, así que detectan fallos del rodillo que otras apps no notan (por ejemplo, un freno que confirma las órdenes pero no endurece).</p>
         <div class="devrow"><button id="dg-connect" class="pill">Conectar rodillo</button><span id="dg-state" class="status"></span></div>
         <div class="kpis dg-kpis" id="dg-live"></div>
         <div class="block">
@@ -772,7 +772,7 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=139"></script>
+  <script type="module" src="js/app.js?v=140"></script>
   <script src="js/update.js?v=3" defer></script>
   <script src="js/shell.js?v=1" defer></script>
 </body>
