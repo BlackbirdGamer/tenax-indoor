@@ -1,7 +1,8 @@
 // Tienda: puntos TENAX, compras y lo equipado (todo en este dispositivo), y su pantalla con vista previa 3D.
-import { history } from './store.js?v=127';
-import { BRANDS } from './shop-brands.js?v=127';
-import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS } from './shop-data.js?v=127';
+import { history } from './store.js?v=128';
+import { BRANDS } from './shop-brands.js?v=128';
+import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS, GROUPS, BRAND_INFO, PATTERN_NAME } from './shop-data.js?v=128';
+import { itemIcon } from './shop-icons.js?v=128';
 
 const KEY = 'rodillo3d.shop';
 export const WELCOME_POINTS = 300;
@@ -38,45 +39,69 @@ export function equipped() {
 }
 
 // ---------- pantalla ----------
+// Como un garaje: arriba los grupos (Ropa, Equipo, Bicis), debajo una pestaña por prenda; a la izquierda el ciclista
+// en 3D y la ficha del producto elegido; a la derecha la cuadrícula con el dibujo de cada producto en sus colores.
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n).toLocaleString('es-ES');
+const SLOT_NAME = Object.fromEntries(SLOTS.map((s) => [s.id, s.name]));
+const ONE = { maillot: 'Maillot', culote: 'Culote', casco: 'Casco', gafas: 'Gafas', zapatillas: 'Zapatillas', guantes: 'Guantes', calcetines: 'Calcetines', bici_carretera: 'Bici de carretera', bici_montana: 'Bici de montaña' };
+const RANK = { comun: 0, rara: 1, epica: 2, legendaria: 3 };
+const ORDER = Object.fromEntries(ITEMS.map((it, i) => [it.id, i]));
+let group = 'ropa';
 let slot = 'maillot';
-let brandF = '';
-let tryOn = null; // producto que se está probando (sin comprar)
+let brandF = '', showF = '', sortF = 'price';
+let sel = null; // producto elegido (se prueba sin comprar)
 let confirmId = null;
 let preview = null;
 
+const groupOf = (sl) => GROUPS.find((g) => g.slots.includes(sl)) || GROUPS[0];
+
 export function initShop() {
-  $('shop-tabs').innerHTML = SLOTS.map((s) => `<button data-slot="${s.id}" aria-pressed="${s.id === slot}">${s.name}</button>`).join('');
+  $('shop-groups').innerHTML = GROUPS.map((g) => `<button role="tab" data-group="${g.id}">${g.name}</button>`).join('');
+  $('shop-groups').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-group]');
+    if (!b) return;
+    group = b.dataset.group; slot = GROUPS.find((g) => g.id === group).slots[0];
+    sel = null; confirmId = null; $('shop-msg').textContent = '';
+    renderShop();
+  });
   $('shop-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-slot]');
     if (!b) return;
-    slot = b.dataset.slot; tryOn = null; confirmId = null;
+    slot = b.dataset.slot; sel = null; confirmId = null; $('shop-msg').textContent = '';
     renderShop();
   });
-  $('shop-brand').innerHTML = '<option value="">Todas las marcas</option><option value="__mine">Lo que ya tengo</option>' + BRANDS.map((b) => `<option value="${b.id}">${b.name}</option>`).join('');
+  $('shop-brand').innerHTML = '<option value="">Todas</option>' + BRANDS.map((b) => `<option value="${b.id}">${b.name}</option>`).join('');
   $('shop-brand').addEventListener('change', (e) => { brandF = e.target.value; renderShop(); });
+  $('shop-show').addEventListener('change', (e) => { showF = e.target.value; renderShop(); });
+  $('shop-sort').addEventListener('change', (e) => { sortF = e.target.value; renderShop(); });
   $('shop-grid').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-item]')) e.target.click(); });
   $('shop-grid').addEventListener('click', (e) => {
     const card = e.target.closest('[data-item]');
     if (!card) return;
-    const it = ITEM[card.dataset.item];
+    sel = sel === card.dataset.item ? null : card.dataset.item; confirmId = null;
+    $('shop-msg').textContent = '';
+    renderShop();
+  });
+  $('shop-detail').addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
+    const it = ITEM[e.target.closest('[data-id]')?.dataset.id];
+    if (!act || !it) return;
     const s = shopState();
     if (act === 'buy') {
-      if (confirmId !== it.id) { confirmId = it.id; tryOn = it.id; return renderShop(); }
+      if (confirmId !== it.id) { confirmId = it.id; sel = it.id; return renderShop(); }
       if (points() < it.price) return renderShop();
-      s.owned.push(it.id); s.spent += it.price; s.equip[it.slot] = it.id; saveState(s);
-      confirmId = null; tryOn = null;
+      if (!s.owned.includes(it.id)) { s.owned.push(it.id); s.spent += it.price; }
+      s.equip[it.slot] = it.id; saveState(s);
+      confirmId = null; sel = null;
       $('shop-msg').textContent = `¡Comprado! ${it.name} ya está equipado.`;
     } else if (act === 'equip') {
-      s.equip[it.slot] = it.id; saveState(s); tryOn = null; confirmId = null;
+      s.equip[it.slot] = it.id; saveState(s); sel = null; confirmId = null;
       $('shop-msg').textContent = `${it.name} equipado.`;
     } else if (act === 'cancel') {
       confirmId = null;
-    } else {
-      tryOn = tryOn === it.id ? null : it.id; confirmId = null;
-      $('shop-msg').textContent = '';
+    } else if (act === 'undo') {
+      sel = null; confirmId = null;
     }
     renderShop();
   });
@@ -86,48 +111,92 @@ function swatches(it) {
   const c = it.colors || DEFAULT_COLORS[it.slot] || {};
   const vals = Object.entries(c).filter(([k, v]) => k !== 'logo' && typeof v === 'string' && v[0] === '#').map(([, v]) => v);
   if (c.p?.c) vals.splice(1, 0, c.p.c); // color del dibujo del maillot
-  return [...new Set(vals)].slice(0, 4).map((h) => `<i style="background:${h}"></i>`).join('');
+  return [...new Set(vals)].slice(0, 5).map((h) => `<i style="background:${h}"></i>`).join('');
+}
+
+function sorter(a, b) {
+  switch (sortF) {
+    case '-price': return b.price - a.price || ORDER[a.id] - ORDER[b.id];
+    case 'rarity': return RANK[b.rarity] - RANK[a.rarity] || a.price - b.price;
+    case 'name': return a.name.localeCompare(b.name, 'es');
+    case 'brand': return BRAND[a.brand].name.localeCompare(BRAND[b.brand].name, 'es') || a.price - b.price;
+    default: return a.price - b.price || ORDER[a.id] - ORDER[b.id];
+  }
+}
+
+function describe(it) {
+  const c = it.colors || {};
+  const bits = [BRAND_INFO[it.brand] || ''];
+  if (c.p) bits.push(`Dibujo de ${PATTERN_NAME[c.p.type] || c.p.type}.`);
+  else if (it.slot === 'maillot' && c.m && c.m === c.s && c.m === c.w) bits.push('Liso, de un solo color.');
+  if (c.shape === 'aero') bits.push('Casco de contrarreloj: carcasa lisa y cola larga.');
+  if (it.slot.startsWith('bici')) bits.push('Lleva el nombre de la marca en el cuadro y en las ruedas.');
+  else if (it.slot === 'maillot') bits.push('Con el símbolo de la marca en el pecho y su nombre en la espalda.');
+  bits.push('Solo estético: no cambia la potencia ni la velocidad.');
+  return bits.join(' ');
+}
+
+function renderDetail(s, eq, pts) {
+  const it = ITEM[sel] || ITEM[eq[slot]];
+  if (!it) { $('shop-detail').innerHTML = ''; return; }
+  const br = BRAND[it.brand];
+  const have = owns(s, it), on = eq[it.slot] === it.id;
+  let act;
+  if (on) act = '<span class="sh-on">✓ Equipado</span>';
+  else if (have) act = '<button data-act="equip" class="go">Equipar</button>';
+  else if (confirmId === it.id) {
+    act = pts >= it.price
+      ? `<button data-act="buy" class="buy ok">Confirmar compra: ${fmt(it.price)} pts</button><button data-act="cancel" class="ghost">No</button>`
+      : `<span class="sh-need">Te faltan ${fmt(it.price - pts)} pts</span><button data-act="cancel" class="ghost">Vale</button>`;
+  } else act = `<button data-act="buy" class="buy">Comprar · ${fmt(it.price)} pts</button>`;
+  if (sel && !on) act += '<button data-act="undo" class="ghost">Quitar prueba</button>';
+  $('shop-detail').innerHTML = `<div class="sh-dt" data-id="${it.id}">
+    <div class="sh-dt-top"><span class="sh-logo">${br.svg}</span>
+      <span class="sh-tx"><small>${br.name} · ${ONE[it.slot]}</small><b>${it.name}</b></span>
+      <em class="rar r-${it.rarity}">${RARITY[it.rarity].name}</em></div>
+    <p class="sh-desc">${sel && !on ? '<b>Probando.</b> ' : ''}${describe(it)}</p>
+    <div class="sh-dt-bot"><span class="sh-sw">${swatches(it)}</span><span class="sh-act">${act}</span></div></div>`;
 }
 
 export function renderShop() {
   const s = shopState();
   const pts = points();
-  $('shop-points').textContent = fmt(pts);
-  for (const b of $('shop-tabs').children) b.setAttribute('aria-pressed', b.dataset.slot === slot);
   const eq = equipped();
-  const list = ITEMS.filter((i) => i.slot === slot && (!brandF || (brandF === '__mine' ? owns(s, i) : i.brand === brandF))).sort((a, b) => a.price - b.price);
+  $('shop-points').textContent = fmt(pts);
+  group = groupOf(slot).id;
+  for (const b of $('shop-groups').children) b.setAttribute('aria-selected', b.dataset.group === group);
+  const g = GROUPS.find((x) => x.id === group);
+  $('shop-tabs').innerHTML = g.slots.map((sl) => {
+    const all = ITEMS.filter((i) => i.slot === sl), mine = all.filter((i) => owns(s, i)).length;
+    return `<button data-slot="${sl}" aria-pressed="${sl === slot}">${SLOT_NAME[sl]} <small>${mine}/${all.length}</small></button>`;
+  }).join('');
+  const list = ITEMS.filter((i) => i.slot === slot && (!brandF || i.brand === brandF)
+    && (!showF || (showF === 'mine' ? owns(s, i) : !owns(s, i)))).sort(sorter);
   $('shop-empty').hidden = list.length > 0;
-  $('shop-empty').textContent = brandF === '__mine' ? 'Aún no tienes nada de este tipo. Lo gratis de TENAX ya es tuyo.' : 'Esta marca no tiene productos de este tipo. Prueba con otra o con todas.';
+  $('shop-empty').textContent = showF === 'buy' ? '¡Ya lo tienes todo de este tipo!' : 'No hay productos con estos filtros. Prueba con otra marca o con «Todas».';
   $('shop-grid').innerHTML = list.map((it) => {
     const br = BRAND[it.brand];
-    const have = owns(s, it);
-    const on = eq[it.slot] === it.id;
-    let btn;
-    if (on) btn = '<span class="sh-on">Equipado</span>';
-    else if (have) btn = '<button data-act="equip" class="go">Equipar</button>';
-    else if (confirmId === it.id) {
-      btn = pts >= it.price
-        ? `<button data-act="buy" class="buy ok">Confirmar ${fmt(it.price)} pts</button><button data-act="cancel" class="ghost">No</button>`
-        : `<span class="sh-need">Te faltan ${fmt(it.price - pts)} pts</span><button data-act="cancel" class="ghost">Vale</button>`;
-    } else btn = `<button data-act="buy" class="buy">${fmt(it.price)} pts</button>`;
-    return `<div class="sh-card${tryOn === it.id ? ' try' : ''}${on ? ' on' : ''}" data-item="${it.id}" role="button" tabindex="0">
-      <span class="sh-logo">${br.svg}</span>
-      <span class="sh-tx"><small>${br.name}</small><b>${it.name}</b><span class="sh-sw">${swatches(it)}</span></span>
-      <em class="rar r-${it.rarity}">${RARITY[it.rarity].name}</em>
-      <span class="sh-act">${btn}</span></div>`;
+    const have = owns(s, it), on = eq[it.slot] === it.id;
+    const tag = on ? '<span class="sh-tag on">✓ Equipado</span>' : have ? '<span class="sh-tag own">Tuyo</span>'
+      : `<span class="sh-tag pr${pts < it.price ? ' far' : ''}">${fmt(it.price)} pts</span>`;
+    return `<div class="sh-card r-b-${it.rarity}${sel === it.id ? ' try' : ''}${on ? ' on' : ''}${have ? '' : ' lock'}" data-item="${it.id}" role="button" tabindex="0" aria-label="${it.name}">
+      <span class="sh-ico">${itemIcon(it)}<span class="sh-mini">${br.svg}</span></span>
+      <span class="sh-nm"><small>${br.name}</small><b>${it.name}</b></span>
+      ${tag}</div>`;
   }).join('');
+  renderDetail(s, eq, pts);
   const look = { ...eq };
-  if (tryOn) look[ITEM[tryOn].slot] = tryOn;
+  if (sel) look[ITEM[sel].slot] = sel;
   const kind = slot === 'bici_montana' ? 'montana' : slot === 'bici_carretera' ? 'carretera' : (preview?.kind || 'carretera');
-  $('shop-try').textContent = tryOn ? `Probando: ${ITEM[tryOn].name}` : 'Tu ciclista';
-  showPreview(look, kind);
+  showPreview(look, kind, slot);
 }
 
 // ---------- vista previa 3D (three.js, solo mientras la tienda está abierta) ----------
-async function showPreview(look, kind) {
+async function showPreview(look, kind, focus) {
   const box = $('shop-3d');
   try {
     if (!preview) preview = await makePreview(box);
+    preview.focus?.(focus);
     await preview.show(look, kind);
   } catch (e) {
     console.warn('Vista previa de la tienda', e);
@@ -139,8 +208,8 @@ export function stopShopPreview() { preview?.stop(); }
 async function makePreview(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=127');
-  const { applyKit } = await import('./kit.js?v=127');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=128');
+  const { applyKit } = await import('./kit.js?v=128');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -152,7 +221,11 @@ async function makePreview(box) {
   const floor = new THREE.Mesh(new THREE.CircleGeometry(1.15, 48), new THREE.MeshBasicMaterial({ color: 0x4b5320, transparent: true, opacity: 0.08 }));
   floor.rotation.x = -Math.PI / 2; scene.add(floor);
   const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-  cam.position.set(0, 1.25, 4.6); cam.lookAt(0, 0.72, 0);
+  // encuadre según lo que se mira: cabeza para cascos y gafas, pies para zapatillas y calcetines
+  const VIEWS = { all: [0, 1.25, 4.6, 0.72], head: [0, 1.55, 2.5, 1.25], feet: [0, 0.75, 2.7, 0.4] };
+  const camNow = [...VIEWS.all], camTo = [...VIEWS.all];
+  const place = () => { cam.position.set(camNow[0], camNow[1], camNow[2]); cam.lookAt(0, camNow[3], 0); };
+  place();
   const turn = new THREE.Group(); scene.add(turn);
   const models = {};
   let cur = null, raf = 0, last = 0, ang = 0.9, drag = null;
@@ -188,11 +261,18 @@ async function makePreview(box) {
     const dt = last ? Math.min(0.1, (t - last) / 1000) : 0; last = t;
     if (drag == null && !reduce) ang += dt * 0.35;
     turn.rotation.y = ang;
+    const k = reduce ? 1 : Math.min(1, dt * 4);
+    for (let i = 0; i < 4; i++) camNow[i] += (camTo[i] - camNow[i]) * k;
+    place();
     renderer.render(scene, cam);
   }
   function stop() { cancelAnimationFrame(raf); raf = 0; last = 0; }
   return {
     get kind() { return cur?.kind; },
+    focus(sl) {
+      const v = VIEWS[sl === 'casco' || sl === 'gafas' ? 'head' : sl === 'zapatillas' || sl === 'calcetines' ? 'feet' : 'all'];
+      camTo.splice(0, 4, ...v);
+    },
     async show(look, kind) {
       const m = await get(kind);
       if (cur?.m !== m) { if (cur) turn.remove(cur.m); turn.add(m); }

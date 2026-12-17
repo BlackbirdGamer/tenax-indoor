@@ -133,3 +133,26 @@ export const DEFAULT_COLORS = {
   bici_carretera: { frame: '#16181c', c1: '#4b5320', c2: '#ff6a13', wh: '#f0f0ee' },
   bici_montana: { frame: '#16181c', c1: '#4b5320', c2: '#ff6a13', wh: '#f0f0ee' },
 };
+
+// Grupos de la tienda (pestañas grandes) y sus huecos
+export const GROUPS = [
+  { id: 'ropa', name: 'Ropa', slots: ['maillot', 'culote', 'calcetines', 'guantes'] },
+  { id: 'equipo', name: 'Equipo', slots: ['casco', 'gafas', 'zapatillas'] },
+  { id: 'bicis', name: 'Bicis', slots: ['bici_carretera', 'bici_montana'] },
+];
+
+// Lo que cuenta la ficha de cada marca (todas inventadas)
+export const BRAND_INFO = {
+  tenax: 'La equipación de la casa. Oliva, blanco y naranja, la misma de la app.',
+  velanima: 'Ropa de competición de corte italiano: burdeos, marfil y detalles dorados.',
+  solano: 'Club de ciudad y salidas de domingo. Colores de tierra y atardecer.',
+  gelida: 'Ropa técnica de invierno para los días de hielo y niebla.',
+  nimbo: 'Cascos ligeros y ventilados, y cascos de contrarreloj para ir rápido.',
+  lucerna: 'Gafas de pantalla envolvente con lentes de espejo de color.',
+  passeri: 'Zapatillas hechas a mano con suela de carbono y detalles dorados.',
+  ferrovento: 'Bicis clásicas de acero con alma italiana: azul, oro y rojo.',
+  windkant: 'Bicis aerodinámicas de ingeniería alemana. Negro y cian.',
+  montaraz: 'Bicis de montaña y gravel para salir del asfalto.',
+  ruedaloca: 'Calcetines, guantes y maillots divertidos de colores chillones.',
+};
+export const PATTERN_NAME = { bandas: 'rayas', degradado: 'degradado', diagonal: 'banda diagonal', lunares: 'lunares', pecho: 'franja en el pecho' };

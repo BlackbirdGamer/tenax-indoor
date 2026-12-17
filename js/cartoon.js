@@ -7,19 +7,19 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=127';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=128';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS, coastCrank } from './rider-params.js?v=127';
+import { RIDER_PARAMS, coastCrank } from './rider-params.js?v=128';
 const STAND_ROCK = 6 * Math.PI / 180; // vaivén de la bici de pie (el mismo que tools/build_stand_pose.py)
-import { applyKit } from './kit.js?v=127';
-import { equipped } from './shop.js?v=127';
-import { decodeMvt } from './mvt.js?v=127';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=127';
-import { Ortho, orthoCovers } from './ortho.js?v=127';
-import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=127';
-import { Facades } from './facades.js?v=127';
-import { ToonWeather } from './weather-toon.js?v=127';
+import { applyKit } from './kit.js?v=128';
+import { equipped } from './shop.js?v=128';
+import { decodeMvt } from './mvt.js?v=128';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=128';
+import { Ortho, orthoCovers } from './ortho.js?v=128';
+import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=128';
+import { Facades } from './facades.js?v=128';
+import { ToonWeather } from './weather-toon.js?v=128';
 // Suelo del campo según la ortofoto (ver soilClass): verde, verde amarillento, rastrojo, arado, descampado, monte, roca
 const SOIL = ['#9cc56b', '#b2c274', '#d6c57c', '#c9a77c', '#d9cba6', '#8fae60', '#c6bfae'].map((h) => new THREE.Color(h));
 

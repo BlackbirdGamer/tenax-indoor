@@ -102,10 +102,15 @@ html.m #setup .sh-main { grid-template-columns: minmax(0,1fr); gap: 12px; }
 html.m #setup .sh-main > * { min-width: 0; }
 html.m #setup .sh-view { overflow: hidden; }
 html.m #setup { overflow-x: hidden; }
-html.m #setup .sh-view { position: static; }
+html.m #setup .sh-side { position: static; }
 html.m #setup .sh-3d { height: 280px; }
 html.m #setup .sh-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 html.m #setup .sh-tabs button { flex: none; }
+html.m #setup .sh-groups { display: flex; }
+html.m #setup .sh-groups button { flex: 1; padding: 0 8px; }
+html.m #setup .sh-tools { grid-template-columns: 1fr 1fr; }
+html.m #setup .sh-tools .fld:last-child { grid-column: 1 / -1; }
+html.m #setup .sh-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
 
 /* Pestañas abajo */
 html.m .m-tabs { display: grid; grid-template-columns: repeat(6, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
