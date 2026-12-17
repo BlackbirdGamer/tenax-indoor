@@ -332,3 +332,34 @@ html.m #setup .wk-tc { font-size: 24px; }
 html.m #setup .wk-td { font-size: 11.5px; }
 html.m #setup .wk-cards { grid-template-columns: 1fr; }
 html.m #setup .wk-filters:has(#wk-lvl) { grid-template-columns: 1fr 1fr 1fr; }
+
+/* v0.9.53: minimapa grande arriba a la derecha y pendiente como pastilla de color a la izquierda */
+html.m #hud .panel.right, html.m #hud:not(.viewer) .panel.right { width: 164px; }
+html.m #hud .panel.right > .box:has(#minimap) { padding: 5px; }
+html.m #hud .panel.right > .box:has(#minimap) .label { font-size: 9.5px; padding-right: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.m #hud #minimap { height: 136px; }
+html.m #hud .minimap3d { height: 140px; }
+html.m #hud #grade-tile { --gc: #6ee08f; align-self: flex-start; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; width: auto; max-width: 100%;
+  padding: 4px 12px 5px !important; border: 0 !important; border-radius: 999px; background: var(--gc); color: #10131a;
+  box-shadow: 0 2px 8px rgba(0,0,0,.3); transition: background .4s; }
+html.m #hud #grade-tile .label { font-size: 9.5px; font-weight: 800; color: rgba(16,19,26,.72); letter-spacing: .06em; }
+html.m #hud #grade-tile .grade { font-size: 20px; font-weight: 900; line-height: 1.1; color: #10131a; }
+html.m #hud #grade-tile .tr-state { font-size: 9.5px; color: #10131a; margin-top: 0; }
+html.m .live-badge { top: calc(env(safe-area-inset-top) + var(--toph, 120px) + 12px); transform: translateX(-50%) scale(.82); transform-origin: top center; }
+@media (orientation: landscape) {
+  html.m #hud .panel.right, html.m #hud:not(.viewer) .panel.right { width: 152px; }
+  html.m #hud #minimap { height: 92px; }
+  html.m #hud .minimap3d { height: 96px; }
+  html.m #hud #grade-tile .grade { font-size: 18px; }
+  html.m .live-badge { top: calc(env(safe-area-inset-top) + var(--toph, 80px) + 8px); }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  html.m #hud #minimap { height: 64px; }
+  html.m #hud .minimap3d { height: 68px; }
+}
+html.m #hud #grade-tile > .label { padding-right: 0 !important; white-space: nowrap; }
+html.m #hud #grade-tile .grade { white-space: nowrap; }
+html.m #hud #grade-tile { width: max-content !important; max-width: none; align-self: flex-start !important; flex-wrap: nowrap; }
+html.m #hud #grade-tile:not(.is-min) { display: grid !important; grid-template-columns: auto auto; align-items: baseline; column-gap: 6px; }
+html.m #hud #grade-tile .tr-state:not([hidden]) { display: block; grid-column: 1 / -1; font-weight: 700; }
+html.m #hud #grade-tile .tr-state.bad { color: #7a0d00; }

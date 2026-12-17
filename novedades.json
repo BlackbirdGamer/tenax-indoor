@@ -1,6 +1,10 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.53", "fecha": "2026-12-17", "novedades": [
+      "En el móvil, el minimapa pasa arriba a la derecha y más grande.",
+      "La pendiente es ahora una pastilla pequeña que cambia de color según lo dura que sea la cuesta."
+    ] },
     { "version": "v0.9.52", "fecha": "2026-12-17", "novedades": [
       "Antes de actualizar ves qué trae cada versión nueva: en el aviso de Inicio y en Configuración."
     ] },

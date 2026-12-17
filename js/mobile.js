@@ -184,8 +184,21 @@
     const vb = document.querySelector('#hud .vw-btns');
     if (vb) vb.insertBefore(mkBtn(), $('vw-exit'));
 
+    // Minimapa arriba a la derecha (más grande) y la pendiente como pastilla de color bajo el lugar, a la izquierda.
+    const mapBox = $('minimap') && $('minimap').closest('.box');
+    const right = document.querySelector('#hud .panel.right'), left = document.querySelector('#hud .panel.left');
+    if (mapBox && right) right.prepend(mapBox);
+    const gt = $('grade-tile');
+    if (gt && left) {
+      const pt = $('place-tag');
+      if (pt && pt.parentNode === left) pt.after(gt); else left.prepend(gt);
+      const paint = () => { if (gt.style.borderColor) gt.style.setProperty('--gc', gt.style.borderColor); };
+      new MutationObserver(paint).observe(gt, { attributes: true, attributeFilter: ['style'] });
+      paint();
+    }
+
     // La franja de datos y el perfil siempre a la vista en móvil (si venían minimizados del PC).
-    for (const b of hud.querySelectorAll('.hudtop.is-min > .minbtn, .bottom.is-min > .minbtn')) b.click();
+    for (const b of hud.querySelectorAll('.hudtop.is-min > .minbtn, .bottom.is-min > .minbtn, #grade-tile.is-min > .minbtn')) b.click();
 
     // Ancho real de la barra de botones, para que en horizontal el perfil quede a su izquierda.
     const ro = new ResizeObserver(() => {
