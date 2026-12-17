@@ -7,18 +7,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=110';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=112';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS } from './rider-params.js?v=110';
-import { applyKit } from './kit.js?v=110';
-import { equipped } from './shop.js?v=110';
-import { decodeMvt } from './mvt.js?v=110';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=110';
-import { Ortho, orthoCovers } from './ortho.js?v=110';
-import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=110';
-import { Facades } from './facades.js?v=110';
-import { ToonWeather } from './weather-toon.js?v=110';
+import { RIDER_PARAMS } from './rider-params.js?v=112';
+import { applyKit } from './kit.js?v=112';
+import { equipped } from './shop.js?v=112';
+import { decodeMvt } from './mvt.js?v=112';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=112';
+import { Ortho, orthoCovers } from './ortho.js?v=112';
+import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=112';
+import { Facades } from './facades.js?v=112';
+import { ToonWeather } from './weather-toon.js?v=112';
 // Suelo del campo según la ortofoto (ver soilClass): verde, verde amarillento, rastrojo, arado, descampado, monte, roca
 const SOIL = ['#9cc56b', '#b2c274', '#d6c57c', '#c9a77c', '#d9cba6', '#8fae60', '#c6bfae'].map((h) => new THREE.Color(h));
 

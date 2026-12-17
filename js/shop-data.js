@@ -34,18 +34,18 @@ const RAW = [
   ['tenax-calcetines', 'tenax', 'calcetines', 'Calcetines TENAX', 'comun', 0, null],
   ['tenax-carretera', 'tenax', 'bici_carretera', 'TENAX Aero Negra', 'comun', 0, null],
   ['tenax-montana', 'tenax', 'bici_montana', 'TENAX Trail Negra', 'comun', 0, null],
-  ['tenax-arena', 'tenax', 'maillot', 'Maillot TENAX Arena', 'rara', 600, { m: '#c8b48a', s: '#a8946a', w: '#4b5320', a: '#ff6a13', t: '#4b5320' }],
+  ['tenax-arena', 'tenax', 'maillot', 'Maillot TENAX Arena', 'rara', 600, { m: '#c8b48a', s: '#a8946a', w: '#4b5320', a: '#ff6a13', t: '#4b5320', logo: '#4b5320' }],
 
-  ['velanima-corsa', 'velanima', 'maillot', 'Maillot Velánima Corsa', 'epica', 1500, { m: '#6d1a2a', s: '#4a0f1c', w: '#efe6d2', a: '#b8924a', t: '#2a0d13' }],
+  ['velanima-corsa', 'velanima', 'maillot', 'Maillot Velánima Corsa', 'epica', 1500, { m: '#6d1a2a', s: '#4a0f1c', w: '#efe6d2', a: '#b8924a', t: '#2a0d13', logo: '#b8924a' }],
   ['velanima-culote', 'velanima', 'culote', 'Culote Velánima Corsa', 'rara', 700, { b: '#2a0d13', h: '#b8924a' }],
-  ['velanima-campione', 'velanima', 'maillot', 'Maillot Velánima Campione', 'legendaria', 4000, { m: '#f4efe4', s: '#e6dcc6', w: '#b8924a', a: '#6d1a2a', t: '#b8924a' }],
+  ['velanima-campione', 'velanima', 'maillot', 'Maillot Velánima Campione', 'legendaria', 4000, { m: '#f4efe4', s: '#e6dcc6', w: '#b8924a', a: '#6d1a2a', t: '#b8924a', logo: '#6d1a2a' }],
   ['velanima-guantes', 'velanima', 'guantes', 'Guantes Velánima', 'comun', 250, { g: '#efe6d2', ga: '#6d1a2a' }],
 
-  ['solano-atardecer', 'solano', 'maillot', 'Maillot Solano Atardecer', 'rara', 600, { m: '#c4572e', s: '#a8431f', w: '#e9d8b8', a: '#2a1f1a', t: '#2a1f1a' }],
+  ['solano-atardecer', 'solano', 'maillot', 'Maillot Solano Atardecer', 'rara', 600, { m: '#c4572e', s: '#a8431f', w: '#e9d8b8', a: '#2a1f1a', t: '#2a1f1a', logo: '#e9d8b8' }],
   ['solano-culote', 'solano', 'culote', 'Culote Solano Arena', 'comun', 300, { b: '#cdb994', h: '#c4572e' }],
   ['solano-calcetines', 'solano', 'calcetines', 'Calcetines Solano Club', 'comun', 150, { k: '#e9d8b8', kb: '#c4572e' }],
 
-  ['gelida-artica', 'gelida', 'maillot', 'Chaqueta Gélida Ártica', 'epica', 1400, { m: '#1f2a33', s: '#2c3a46', w: '#8fd3f4', a: '#ffffff', t: '#8fd3f4' }],
+  ['gelida-artica', 'gelida', 'maillot', 'Chaqueta Gélida Ártica', 'epica', 1400, { m: '#1f2a33', s: '#2c3a46', w: '#8fd3f4', a: '#ffffff', t: '#8fd3f4', logo: '#8fd3f4' }],
   ['gelida-culote', 'gelida', 'culote', 'Culote Gélida Térmico', 'rara', 650, { b: '#1f2a33', h: '#8fd3f4' }],
   ['gelida-guantes', 'gelida', 'guantes', 'Guantes Gélida Thermo', 'comun', 250, { g: '#1f2a33', ga: '#8fd3f4' }],
 
@@ -61,19 +61,40 @@ const RAW = [
   ['passeri-rosso', 'passeri', 'zapatillas', 'Zapatillas Passeri Rosso', 'rara', 700, { up: '#9e1b22', sole: '#16161a' }],
   ['passeri-bianco', 'passeri', 'zapatillas', 'Zapatillas Passeri Bianco Oro', 'epica', 1600, { up: '#f7f4ec', sole: '#c9a24a' }],
 
-  ['ferrovento-classica', 'ferrovento', 'bici_carretera', 'Ferrovento Classica', 'epica', 2500, { frame: '#12355b', c1: '#d4a64a', c2: '#b3262e', wh: '#f2ead8', tape: '#f2ead8', saddle: '#12355b' }],
-  ['ferrovento-corona', 'ferrovento', 'bici_carretera', 'Ferrovento Corona', 'legendaria', 6000, { frame: '#f2ead8', c1: '#12355b', c2: '#d4a64a', wh: '#d4a64a', tape: '#12355b', saddle: '#12355b' }],
-  ['windkant-strom', 'windkant', 'bici_carretera', 'Windkant Strom', 'epica', 2800, { frame: '#f4f6f8', c1: '#111418', c2: '#00d2c4', wh: '#111418', tape: '#111418', saddle: '#111418' }],
-  ['windkant-klinge', 'windkant', 'bici_carretera', 'Windkant Klinge', 'legendaria', 5500, { frame: '#111418', c1: '#00d2c4', c2: '#00d2c4', wh: '#2a2f36', tape: '#111418' }],
+  ['ferrovento-classica', 'ferrovento', 'bici_carretera', 'Ferrovento Classica', 'epica', 2500, { frame: '#12355b', c1: '#d4a64a', c2: '#b3262e', wh: '#f2ead8', tape: '#f2ead8', saddle: '#12355b', logo: '#d4a64a' }],
+  ['ferrovento-corona', 'ferrovento', 'bici_carretera', 'Ferrovento Corona', 'legendaria', 6000, { frame: '#f2ead8', c1: '#12355b', c2: '#d4a64a', wh: '#d4a64a', tape: '#12355b', saddle: '#12355b', logo: '#12355b' }],
+  ['windkant-strom', 'windkant', 'bici_carretera', 'Windkant Strom', 'epica', 2800, { frame: '#f4f6f8', c1: '#111418', c2: '#00d2c4', wh: '#111418', tape: '#111418', saddle: '#111418', logo: '#111418' }],
+  ['windkant-klinge', 'windkant', 'bici_carretera', 'Windkant Klinge', 'legendaria', 5500, { frame: '#111418', c1: '#00d2c4', c2: '#00d2c4', wh: '#2a2f36', tape: '#111418', logo: '#00d2c4' }],
 
-  ['montaraz-senda', 'montaraz', 'bici_montana', 'Montaraz Senda', 'rara', 1800, { frame: '#8a6b4a', c1: '#f4efe2', c2: '#e0a526' }],
-  ['montaraz-jabali', 'montaraz', 'bici_montana', 'Montaraz Jabalí', 'epica', 2600, { frame: '#e0a526', c1: '#23442e', c2: '#23442e', wh: '#f4efe2' }],
-  ['montaraz-lince', 'montaraz', 'bici_montana', 'Montaraz Lince', 'legendaria', 5000, { frame: '#23442e', c1: '#e0a526', c2: '#f4efe2' }],
+  ['montaraz-senda', 'montaraz', 'bici_montana', 'Montaraz Senda', 'rara', 1800, { frame: '#8a6b4a', c1: '#f4efe2', c2: '#e0a526', logo: '#f4efe2' }],
+  ['montaraz-jabali', 'montaraz', 'bici_montana', 'Montaraz Jabalí', 'epica', 2600, { frame: '#e0a526', c1: '#23442e', c2: '#23442e', wh: '#f4efe2', logo: '#23442e' }],
+  ['montaraz-lince', 'montaraz', 'bici_montana', 'Montaraz Lince', 'legendaria', 5000, { frame: '#23442e', c1: '#e0a526', c2: '#f4efe2', logo: '#e0a526' }],
 
   ['ruedaloca-sonrisa', 'ruedaloca', 'calcetines', 'Calcetines Ruedaloca Sonrisa', 'comun', 100, { k: '#ffd23f', kb: '#ff4f8b' }],
   ['ruedaloca-rayas', 'ruedaloca', 'calcetines', 'Calcetines Ruedaloca Rayas', 'comun', 100, { k: '#ff4f8b', kb: '#2a2140' }],
   ['ruedaloca-guantes', 'ruedaloca', 'guantes', 'Guantes Ruedaloca Chillones', 'comun', 150, { g: '#ff4f8b', ga: '#ffd23f' }],
 ];
+
+// Maillots y culotes lisos: un solo color en toda la prenda (el nombre de la marca, en la espalda, en otro)
+const liso = (c, logo) => ({ m: c, s: c, w: c, a: c, t: c, logo });
+const PLAIN = [
+  // marca, [nombre del color, color, color del rótulo] x2, culote [nombre, color]
+  ['tenax', 'TENAX', [['Oliva', '#4b5320', '#ff6a13'], ['Naranja', '#ff6a13', '#1b1e12']], ['Oliva', '#4b5320']],
+  ['velanima', 'Velánima', [['Burdeos', '#6d1a2a', '#b8924a'], ['Marfil', '#efe6d2', '#6d1a2a']], ['Burdeos', '#4a0f1c']],
+  ['solano', 'Solano', [['Terracota', '#c4572e', '#e9d8b8'], ['Arena', '#e9d8b8', '#c4572e']], ['Terracota', '#a8431f']],
+  ['gelida', 'Gélida', [['Hielo', '#8fd3f4', '#1f2a33'], ['Grafito', '#1f2a33', '#8fd3f4']], ['Grafito', '#1f2a33']],
+  ['nimbo', 'Nimbo', [['Lima', '#c6f432', '#2b2f36'], ['Grafito', '#2b2f36', '#c6f432']], ['Grafito', '#2b2f36']],
+  ['lucerna', 'Lucerna', [['Índigo', '#2d1e6b', '#ffd23f'], ['Coral', '#ff5a5f', '#2d1e6b']], ['Índigo', '#2d1e6b']],
+  ['passeri', 'Passeri', [['Nero', '#16161a', '#c9a24a'], ['Oro', '#c9a24a', '#16161a']], ['Nero', '#16161a']],
+  ['ferrovento', 'Ferrovento', [['Azul', '#12355b', '#d4a64a'], ['Rojo', '#b3262e', '#f2ead8']], ['Azul', '#12355b']],
+  ['windkant', 'Windkant', [['Negro', '#111418', '#00d2c4'], ['Cian', '#00d2c4', '#111418']], ['Negro', '#111418']],
+  ['montaraz', 'Montaraz', [['Bosque', '#23442e', '#e0a526'], ['Mostaza', '#e0a526', '#23442e']], ['Bosque', '#23442e']],
+  ['ruedaloca', 'Ruedaloca', [['Rosa', '#ff4f8b', '#ffd23f'], ['Amarillo', '#ffd23f', '#2a2140']], ['Rosa', '#ff4f8b']],
+];
+for (const [brand, bn, jerseys, [cn, cc]] of PLAIN) {
+  for (const [n, c, logo] of jerseys) RAW.push([`${brand}-liso-${n.toLowerCase()}`, brand, 'maillot', `Maillot ${bn} ${n} liso`, 'comun', 300, liso(c, logo)]);
+  RAW.push([`${brand}-culote-liso`, brand, 'culote', `Culote ${bn} ${cn} liso`, 'comun', 200, { b: cc, h: cc }]);
+}
 
 export const ITEMS = RAW.map(([id, brand, slot, name, rarity, price, colors]) => ({ id, brand, slot, name, rarity, price, colors }));
 export const ITEM = Object.fromEntries(ITEMS.map((i) => [i.id, i]));

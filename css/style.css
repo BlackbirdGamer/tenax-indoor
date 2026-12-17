@@ -705,3 +705,4 @@ html.touch .box > .label, html.touch #grade-tile, html.touch .vw-info, html.touc
 #setup .ftp-st { margin: 8px 0 0; font-size: 13px; font-weight: 600; }
 #setup .ftp-st:empty { display: none; }
 @media (max-width: 560px) { #setup .ftp-top { grid-template-columns: 1fr; gap: 8px; } #setup .ftp-big b { font-size: 56px; } }
+#setup .sh-brand { margin: 0 0 8px; max-width: 320px; }

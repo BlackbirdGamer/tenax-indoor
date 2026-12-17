@@ -13,7 +13,7 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=111" rel="stylesheet" />
+  <link href="css/style.css?v=112" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -321,12 +321,14 @@
           <div class="sh-view">
             <div id="shop-3d" class="sh-3d wait"></div>
             <p id="shop-try" class="sh-try">Tu ciclista</p>
-            <p class="mut small">Toca un producto para probártelo. Arrastra para girar.</p>
+            <p class="mut small">Toca un producto para probártelo. Arrastra para girar el ciclista y ver la espalda.</p>
           </div>
           <div class="sh-list">
             <div id="shop-tabs" class="sh-tabs"></div>
+            <label class="fld sh-brand">Marca<select id="shop-brand"></select></label>
             <p id="shop-msg" class="sh-msg" role="status"></p>
             <div id="shop-grid" class="sh-grid"></div>
+            <p id="shop-empty" class="mut" hidden>Esta marca no tiene productos de este tipo. Prueba con otra o con todas.</p>
           </div>
         </div>
       </div>
@@ -574,6 +576,6 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/app.js?v=111"></script>
+  <script type="module" src="js/app.js?v=112"></script>
 </body>
 </html>

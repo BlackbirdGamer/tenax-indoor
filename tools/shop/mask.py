@@ -37,20 +37,49 @@ R[ok&(nm=='orange')&up&(ax<0.45)]=4;R[ok&(nm=='orange')&up&(ax>=0.45)]=9;R[ok&(n
 dark=ok&np.isin(nm,['black','glove','grey'])
 R[dark&up&(ax>=0.42)]=8
 R[dark&up&(ax<0.42)]=6
-R[dark&up&(ax<0.42)&((h>1.44)|(ax<0.012))]=5
+zz=pos[...,2].ravel()
+R[dark&up&(ax<0.42)&(h>1.05)]=0
+R[dark&up&(ax<0.42)&((h>1.44)|((ax<0.012)&(zz>-0.12)))]=5
 R[dark&~up&(h>0.35)]=6
 R[ok&(nm=='grey')&~up&(h>0.35)]=7
 R[(R==5)&(h<1.05)]=6
 R[~inside]=0
 R=R.reshape(S,S)
+# cierre morfológico: los píxeles de borde entre dos colores de la equipación (mezcla del JPEG) pasan a la región más cercana
+kit=R>0
+closed=ndimage.binary_closing(kit,structure=np.ones((3,3)),iterations=5)&inside.reshape(S,S)
+holes=ndimage.binary_fill_holes(kit)&~kit
+lb,n=ndimage.label(holes);sz=ndimage.sum(holes,lb,range(1,n+1))
+small=np.isin(lb,np.nonzero(sz<60)[0]+1)
+gap=(closed|small)&~kit
+ii=ndimage.distance_transform_edt(~kit,return_distances=False,return_indices=True)
+R[gap]=R[ii[0][gap],ii[1][gap]]
+print('relleno',gap.sum())
+# bordes con la piel: píxeles de mezcla (franja naranja junto a la piel, etc.) a la región vecina si no parecen piel
+img2=img.reshape(S,S,3)
+kit=R>0
+skin=inside.reshape(S,S)&~kit&~ndimage.binary_dilation(kit,iterations=4)
+skinmed=np.median(img2[skin],0)
+near=ndimage.binary_dilation(kit,iterations=2)&~kit&inside.reshape(S,S)
+cand=near&(np.abs(img2-skinmed).max(2)>0.13)
+ii=ndimage.distance_transform_edt(~kit,return_distances=False,return_indices=True)
+R[cand]=R[ii[0][cand],ii[1][cand]]
+print('borde',cand.sum())
+# suavizado de los límites entre prendas (dientes del pintado original): mayoría en 5x5
+kit=R>0
+cnt=np.stack([ndimage.uniform_filter((R==r).astype(np.float32),5) for r in range(12)])
+maj=cnt[1:].argmax(0)+1;share=cnt[1:].max(0)
+fix=kit&(share>0.55)&(maj!=R)
+R[fix]=maj[fix];print('suavizado',fix.sum())
 # expand into padding (non-inside) pixels
 ins=inside.reshape(S,S)
 lab=R.copy()
 idx=ndimage.distance_transform_edt(lab==0,return_distances=False,return_indices=True)
 near=lab[idx[0],idx[1]]
 dist=ndimage.distance_transform_edt(lab==0)
-fill=(~ins)&(dist<=4)
+fill=(~ins)&(dist<=8)
 lab[fill]=near[fill]
+gapfull0=~ins
 # shade: luminance ratio vs region's original palette color
 reg2pal={1:'olive',2:'olive2',3:'white',4:'orange',5:'black',6:'black',7:'grey',8:'glove',9:'orange',10:'sock',11:'orange'}
 sh=np.zeros((S,S),np.float32)
@@ -60,14 +89,19 @@ for r,pn in reg2pal.items():
 # for dark regions shade from absolute luminance relative to the palette is noisy -> clamp
 for r in (5,6,7,8): sh[lab==r]=np.clip(sh[lab==r],0.6,1.4)
 for r in (1,2,3,4,9,10,11): sh[lab==r]=np.clip(sh[lab==r],0.55,1.2)
+sh_raw=sh
 
+gapfull=gapfull0.copy();gapfull[gap]=True
+# también los bordes de cada región (mezclas del JPEG)
+for r in range(1,12):
+    e=(lab==r);gapfull|=e&~ndimage.binary_erosion(e,iterations=1)
 sm=np.zeros_like(sh)
 for r in range(1,12):
-    m=(lab==r).astype(np.float32)
+    m=((lab==r)&~gapfull).astype(np.float32)
     if m.sum()==0: continue
-    num=ndimage.gaussian_filter(sh*m,1.5);den=ndimage.gaussian_filter(m,1.5)
+    num=ndimage.gaussian_filter(sh*m,6);den=ndimage.gaussian_filter(m,6)
     sm[lab==r]=(num/np.maximum(den,1e-4))[lab==r]
-sh=sm
+sh=np.clip(sm,0.82,1.12)
 out=np.zeros((S,S,3),np.uint8);out[...,0]=lab*16;out[...,1]=np.clip(sh/2*255,0,255).astype(np.uint8)
 Image.fromarray(out).save('kit_mask.png')
 for r in range(12): print(r,(lab==r).sum())

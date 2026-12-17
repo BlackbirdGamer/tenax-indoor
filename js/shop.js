@@ -1,7 +1,7 @@
 // Tienda: puntos TENAX, compras y lo equipado (todo en este dispositivo), y su pantalla con vista previa 3D.
-import { history } from './store.js?v=110';
-import { BRANDS } from './shop-brands.js?v=110';
-import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS } from './shop-data.js?v=110';
+import { history } from './store.js?v=112';
+import { BRANDS } from './shop-brands.js?v=112';
+import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS } from './shop-data.js?v=112';
 
 const KEY = 'rodillo3d.shop';
 export const WELCOME_POINTS = 300;
@@ -41,6 +41,7 @@ export function equipped() {
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n).toLocaleString('es-ES');
 let slot = 'maillot';
+let brandF = '';
 let tryOn = null; // producto que se está probando (sin comprar)
 let confirmId = null;
 let preview = null;
@@ -53,6 +54,9 @@ export function initShop() {
     slot = b.dataset.slot; tryOn = null; confirmId = null;
     renderShop();
   });
+  $('shop-brand').innerHTML = '<option value="">Todas las marcas</option>' + BRANDS.map((b) => `<option value="${b.id}">${b.name}</option>`).join('');
+  $('shop-brand').addEventListener('change', (e) => { brandF = e.target.value; renderShop(); });
+  $('shop-grid').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-item]')) e.target.click(); });
   $('shop-grid').addEventListener('click', (e) => {
     const card = e.target.closest('[data-item]');
     if (!card) return;
@@ -80,7 +84,7 @@ export function initShop() {
 
 function swatches(it) {
   const c = it.colors || DEFAULT_COLORS[it.slot] || {};
-  return Object.values(c).slice(0, 4).map((h) => `<i style="background:${h}"></i>`).join('');
+  return [...new Set(Object.entries(c).filter(([k]) => k !== 'logo').map(([, v]) => v))].slice(0, 4).map((h) => `<i style="background:${h}"></i>`).join('');
 }
 
 export function renderShop() {
@@ -89,7 +93,8 @@ export function renderShop() {
   $('shop-points').textContent = fmt(pts);
   for (const b of $('shop-tabs').children) b.setAttribute('aria-pressed', b.dataset.slot === slot);
   const eq = equipped();
-  const list = ITEMS.filter((i) => i.slot === slot).sort((a, b) => a.price - b.price);
+  const list = ITEMS.filter((i) => i.slot === slot && (!brandF || i.brand === brandF)).sort((a, b) => a.price - b.price);
+  $('shop-empty').hidden = list.length > 0;
   $('shop-grid').innerHTML = list.map((it) => {
     const br = BRAND[it.brand];
     const have = owns(s, it);
@@ -131,8 +136,8 @@ export function stopShopPreview() { preview?.stop(); }
 async function makePreview(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=110');
-  const { applyKit } = await import('./kit.js?v=110');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=112');
+  const { applyKit } = await import('./kit.js?v=112');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
