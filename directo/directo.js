@@ -125,8 +125,9 @@ function ensureMap() {
     },
     center: [-4, 40], zoom: 5, pitch: 0, maxPitch: 80, attributionControl: false,
   });
-  map.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-left');
-  map.once('load', () => document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
+  map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
+  map.once('idle', () => document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
+  map.once('load', () => { map.loaded_ = true; if (cur) setRouteLine(); });
   map.on('dragstart', () => { if (cam !== 'all') setCam('free'); });
   const el = document.createElement('div');
   el.innerHTML = '<div class="rmark"></div><div class="rlabel"></div>';
@@ -169,9 +170,8 @@ function startWatch(m) {
   marker.getElement().querySelector('.rmark').innerHTML = jerseySvg({ m: '#ffffff', a: m.kit?.a });
   marker.getElement().querySelector('.rlabel').textContent = m.name;
   marker.addTo(map);
-  const line = { type: 'Feature', geometry: { type: 'LineString', coordinates: pts.map((p) => [p[1], p[0]]) } };
-  const setData = () => { map.getSource('route').setData(line); };
-  if (map.isStyleLoaded()) setData(); else map.once('load', setData);
+  lastDone = -1;
+  if (map.loaded_) setRouteLine();
   const b = new maplibregl.LngLatBounds(); for (const p of pts) b.extend([p[1], p[0]]);
   if (pts.length) map.fitBounds(b, { padding: 60, duration: 0 });
   drawProfile();
@@ -192,6 +192,11 @@ function liveState(s) {
   setState(s.pause ? 'pause' : 'live', s.pause ? 'EN PAUSA' : 'EN DIRECTO');
 }
 
+function setRouteLine() {
+  map.getSource('route').setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: cur.pts.map((p) => [p[1], p[0]]) } });
+  lastDone = -1;
+}
+
 // Punto de la ruta a una distancia (los puntos llevan [lat, lon, ele, d])
 function at(d) {
   const p = cur.pts;
@@ -208,6 +213,7 @@ const heading = (a, b) => (Math.atan2((b.lon - a.lon) * Math.cos((a.lat * Math.P
 // El ciclista se centra en la parte del mapa que no tapan la barra de arriba y el panel de datos
 function viewPad() {
   const pr = $('watch').querySelector('.panel').getBoundingClientRect(), side = pr.top < 80;
+  document.documentElement.style.setProperty('--ph', (side ? 0 : Math.max(0, innerHeight - pr.top)) + 'px');
   return side ? { top: 60, bottom: 0, left: 0, right: pr.width } : { top: 80, bottom: Math.max(0, innerHeight - pr.top), left: 0, right: 0 };
 }
 let lastDone = -1, lastProf = 0;

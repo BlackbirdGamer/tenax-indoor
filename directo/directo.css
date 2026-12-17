@@ -71,7 +71,7 @@ main { max-width: 720px; margin: 0 auto; padding: 16px; }
 .demo-tag { background: #2f6fd6 !important; }
 .rlabel { position: absolute; left: 50%; bottom: 36px; transform: translateX(-50%); background: rgba(20,24,12,.85); color: #fff; font: 700 13px/1 'Barlow Condensed', sans-serif; padding: 4px 7px; border-radius: 6px; white-space: nowrap; }
 .maplibregl-ctrl-attrib { font-size: 10px; }
-.maplibregl-ctrl-top-left { top: calc(64px + env(safe-area-inset-top)); }
+.maplibregl-ctrl-bottom-left { bottom: var(--ph, 200px); }
 
 @media (orientation: landscape) and (max-height: 520px) {
   .panel { left: auto; top: 0; width: 300px; padding-top: calc(70px + env(safe-area-inset-top)); background: linear-gradient(90deg, rgba(20,24,12,0), rgba(20,24,12,.88) 14%); }
