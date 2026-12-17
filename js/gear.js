@@ -9,8 +9,45 @@ const HEAD_TOP = 1.8641536;
 const HC = { x: 0, y: 1.772, z: -0.108 }; // centro del casco
 const HR = { x: 0.111, y: 0.108, z: 0.142 }; // semiejes de la carcasa (alargada, de carretera)
 const THETA = Math.PI * 0.67; // la carcasa baja algo por debajo del ecuador (nuca y sienes)
-const TILT = -0.40; // rad: la parte delantera sube (frente despejada), la trasera baja hacia la nuca
-const EYE = { y: 1.737, z: -0.09, r: 0.112, h: 0.043, arc: 2.6 }; // pantalla de las gafas
+const TILT = -0.47; // rad: la parte delantera sube (frente despejada), la trasera baja hacia la nuca
+// Gafas (medidas de la cara en reposo: cejas a 1,755-1,765 m, ojos ~1,737, puente de la nariz z ≈ 0, punta z 0,02,
+// sienes a ±0,068 m en z -0,05, orejas en x ±0,09, z -0,12). La pantalla rodea la cara a 1,5-2 cm de la piel,
+// como unas gafas envolventes de verdad, en vez de un cilindro grande que sobresalía como una visera.
+const EYE = {
+  y: 1.734, // centro vertical de la pantalla (altura de los ojos)
+  zc: -0.058, a: 0.083, b: 0.078, // óvalo de la pantalla visto desde arriba: centro z, semieje lateral y frontal
+  t: 1.36, // ángulo hasta el borde exterior (rad): llega a las sienes
+  h: 0.05, // alto en el centro
+  hSide: 0.034, // alto en el borde exterior
+  tiltBack: 0.007, // la parte de abajo algo más pegada a las mejillas (inclinación natural)
+};
+// punto de la pantalla: t ángulo (0 = centro), v -0.5..0.5 de abajo arriba
+function lensPt(t, v) {
+  const k = Math.abs(t) / EYE.t;
+  const h = EYE.h + (EYE.hSide - EYE.h) * k * k;
+  const yc = EYE.y + 0.004 * k * k; // los bordes exteriores suben un poco, hacia las sienes
+  const bulge = 1 - 0.18 * v * v; // ligera curva vertical
+  return [Math.sin(t) * EYE.a * (0.98 + 0.02 * bulge), yc + v * h, EYE.zc + Math.cos(t) * EYE.b * bulge + EYE.tiltBack * v];
+}
+function lensGeometry() {
+  const NU = 48, NV = 8, pos = [], uv = [], idx = [];
+  for (let j = 0; j <= NV; j++) {
+    for (let i = 0; i <= NU; i++) {
+      const u = i / NU, v = j / NV;
+      pos.push(...lensPt(-EYE.t + 2 * EYE.t * u, v - 0.5));
+      uv.push(u, v);
+    }
+  }
+  for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) {
+    const a = j * (NU + 1) + i, b = a + 1, c = a + NU + 1, d = c + 1;
+    idx.push(a, b, d, a, d, c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
 
 function headBone(root) {
   let skinned = null;
@@ -157,20 +194,20 @@ export function buildGear(root) {
   const mtex = new THREE.CanvasTexture(mc); mtex.colorSpace = THREE.SRGBColorSpace;
   const lensMat = new THREE.MeshPhysicalMaterial({ map: mtex, alphaMap: ltex, alphaTest: 0.5, transparent: false, side: THREE.DoubleSide,
     metalness: 0.75, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.2 });
-  const lens = new THREE.Mesh(new THREE.CylinderGeometry(EYE.r, EYE.r, EYE.h, 48, 1, true, -EYE.arc / 2, EYE.arc), lensMat);
-  lens.position.set(0, EYE.y, EYE.z);
-  lens.scale.set(0.93, 1, 1);
+  const lens = new THREE.Mesh(lensGeometry(), lensMat);
   grp.add(lens);
   const frameMat = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.1 });
-  const arc = [];
-  for (let k = 0; k <= 16; k++) {
-    const t = -EYE.arc / 2 + (EYE.arc * k) / 16;
-    arc.push([Math.sin(t) * (EYE.r + 0.002) * 0.93, EYE.y + EYE.h * 0.46, EYE.z + Math.cos(t) * (EYE.r + 0.002)]);
+  // montura superior: sigue el borde de arriba de la pantalla, algo más gruesa en el centro
+  const top = [];
+  for (let k = 0; k <= 20; k++) {
+    const t = -EYE.t + (2 * EYE.t * k) / 20, p = lensPt(t, 0.5);
+    top.push([p[0] * 1.01, p[1] + 0.0015, p[2] + 0.001]);
   }
-  grp.add(tube(arc, 0.0032, frameMat)); // puente superior
-  const ex = Math.sin(EYE.arc / 2) * EYE.r * 0.93, ez = EYE.z + Math.cos(EYE.arc / 2) * EYE.r;
-  for (const s of [-1, 1]) { // patillas hasta encima de las orejas
-    grp.add(tube([[s * ex, EYE.y + 0.012, ez], [s * 0.096, EYE.y + 0.004, ez - 0.04], [s * 0.093, EYE.y - 0.006, -0.15], [s * 0.086, EYE.y - 0.02, -0.18]], 0.0024, frameMat));
+  grp.add(tube(top, 0.0034, frameMat));
+  // patillas: salen del borde de la montura, van rectas por encima de las orejas (bajo las correas) y bajan detrás
+  for (const s of [-1, 1]) {
+    const e = lensPt(s * EYE.t, 0.4);
+    grp.add(tube([[e[0], e[1], e[2]], [s * 0.086, EYE.y + 0.012, -0.075], [s * 0.093, EYE.y + 0.01, -0.118], [s * 0.088, EYE.y - 0.004, -0.148], [s * 0.078, EYE.y - 0.022, -0.162]], 0.0026, frameMat));
   }
   grp.traverse((o) => { o.frustumCulled = false; });
   return (root.userData.gear = { sc, stex, mc, mtex, lensMat, frameMat, tail, tailMat, key: '' });

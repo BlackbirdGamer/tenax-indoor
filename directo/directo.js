@@ -2,7 +2,7 @@
 // el ciclista avanzando por su ruta en un mapa 3D (satélite + relieve real) con sus datos del rodillo.
 // No hay vídeo: el ciclista emite datos ligeros una vez por segundo y aquí se reconstruye la vista.
 // Mapa: MapLibre GL + satélite de Esri + relieve Terrarium (AWS Open Data). Nada de esto necesita claves.
-import { TENAX_BRIDGE } from '../js/connect.js?v=142';
+import { TENAX_BRIDGE } from '../js/connect.js?v=143';
 import { PlaceNamer } from '../js/places.js?v=126';
 
 const LIVE_VERSION = 'v1.4'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada

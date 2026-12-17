@@ -1,6 +1,10 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.76", "fecha": "2026-12-17", "novedades": [
+      "Gafas nuevas para tu ciclista: ahora van pegadas a la cara, a la altura de los ojos y apoyadas en la nariz, con la montura arriba y las patillas por encima de las orejas.",
+      "El casco deja la frente algo más despejada, así se ven bien las gafas en Inicio y en marcha."
+    ] },
     { "version": "v0.9.75", "fecha": "2026-12-17", "novedades": [
       "Live: para salir a la calle sin TENAX abierto, todo se hace con Traccar en el móvil. Pasos más cortos y sin apartados que confundían."
     ] },
