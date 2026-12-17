@@ -1,6 +1,9 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.71", "fecha": "2026-12-17", "novedades": [
+      "Configuración más limpia: quitado el apartado de directos que sobraba; todo lo de TENAX Live está en su pestaña Live."
+    ] },
     { "version": "v0.9.70", "fecha": "2026-12-17", "novedades": [
       "Strava se conecta desde un recuadro naranja nuevo en Configuración › Conexiones, más claro y fácil de encontrar.",
       "Se ve de un vistazo si tu Strava está conectado, y desde ahí mismo activas la subida automática de tus sesiones."
