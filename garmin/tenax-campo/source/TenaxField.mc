@@ -84,7 +84,7 @@ class TenaxField extends WatchUi.DataField {
     private var _url as String = "";
     private var _ftp as Number = 220;
     private var _big as Number = 15;
-    private var _slots as Array<Number> = [1, 2, 11, 12, 7, 8] as Array<Number>;
+    private var _slots as Array<Number> = [3, 1, 2, 11, 7, 8] as Array<Number>;
 
     function initialize() {
         DataField.initialize();
@@ -765,7 +765,7 @@ class TenaxField extends WatchUi.DataField {
     // 0 nada · 1 km que quedan · 2 hora de llegada · 3 km hechos · 4 tiempo · 5 velocidad · 6 velocidad media
     // 7 pulso · 8 cadencia · 9 pendiente · 10 desnivel acumulado · 11 tiempo de vuelta/bloque · 12 vatios de la vuelta
     // 13 vatios medios · 14 altitud · 15 vatios (3 s). Y un dato grande arriba (por defecto 15, con su zona).
-    const SLOT_DEFAULTS = [1, 2, 11, 12, 7, 8] as Array<Number>;
+    const SLOT_DEFAULTS = [3, 1, 2, 11, 7, 8] as Array<Number>;
     private function gridCells() as Array<Array> {
         var out = [] as Array<Array>;
         for (var i = 0; i < 6; i++) {
@@ -783,7 +783,7 @@ class TenaxField extends WatchUi.DataField {
             var mins = t.hour * 60 + t.min + (left / _avgSpeed / 60.0).toNumber();
             return [((mins / 60) % 24).toString() + ":" + (mins % 60).format("%02d"), "LLEGADA"];
         }
-        if (k == 3) { return [km(_dist), "KM"]; }
+        if (k == 3) { return [km(_dist), "KM HECHOS"]; }
         if (k == 4) { return [clock(_timer / 1000), "TIEMPO"]; }
         if (k == 5) { return [(_speed * 3.6).format("%.1f"), "KM/H"]; }
         if (k == 6) { return [(_avgSpeed * 3.6).format("%.1f"), "KM/H MEDIA"]; }
