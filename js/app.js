@@ -2185,7 +2185,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) trcSt
 function raceForDevices() {
   const r = loadRace();
   if (!r?.pts?.length || (r.start && Date.now() > r.start + 24 * 3600e3)) return null;
-  return r ? { name: r.name || '', event: r.event || '', bib: r.bib || '', start: r.start || 0, track: r.track, total: r.total, pts: r.pts } : null;
+  return r ? { name: r.name || '', event: r.event || '', bib: r.bib || '', start: r.start || 0, track: r.track, total: r.total, pts: r.pts, wpts: r.wpts || [] } : null;
 }
 const raceUI = initRaceUI({
   $, toast, defaultName: () => settings.liveName || settings.name || '',

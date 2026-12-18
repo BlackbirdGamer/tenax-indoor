@@ -27,16 +27,46 @@ export function activeRace(now = Date.now()) {
   return r;
 }
 
+// Puntos señalados del archivo (waypoints del GPX o puntos de recorrido del TCX): avituallamientos, cimas, cruces…
+// Solo lo que el archivo trae: nombre, posición y tipo (<type> o <sym>; en TCX, <PointType>). Con ellos el
+// comentarista del directo puede hablar de un avituallamiento sin inventárselo. `d` = metros del recorrido en que
+// queda el punto (el más cercano del track, si está a menos de 250 m; si no, no se pone).
+const WPT_MAX = 80;
+export function readWaypoints(text, pts) {
+  let doc; try { doc = new DOMParser().parseFromString(text, 'application/xml'); } catch { return []; }
+  if (!doc || doc.querySelector('parsererror')) return [];
+  const tx = (n, tag) => { for (const c of n.children) if (c.localName === tag) return c.textContent.trim(); return ''; };
+  const raw = [];
+  for (const n of doc.getElementsByTagName('wpt')) raw.push({ lat: parseFloat(n.getAttribute('lat')), lon: parseFloat(n.getAttribute('lon')), name: tx(n, 'name') || tx(n, 'desc') || tx(n, 'cmt'), type: tx(n, 'type') || tx(n, 'sym') });
+  for (const n of doc.getElementsByTagName('CoursePoint')) {
+    const pos = [...n.children].find((c) => c.localName === 'Position');
+    if (pos) raw.push({ lat: parseFloat(tx(pos, 'LatitudeDegrees')), lon: parseFloat(tx(pos, 'LongitudeDegrees')), name: tx(n, 'Name') || tx(n, 'Notes'), type: tx(n, 'PointType') });
+  }
+  const out = [];
+  for (const w of raw) {
+    if (!Number.isFinite(w.lat) || !Number.isFinite(w.lon) || Math.abs(w.lat) > 90 || Math.abs(w.lon) > 180) continue;
+    const o = { name: w.name.replace(/\s+/g, ' ').slice(0, 60), lat: Math.round(w.lat * 1e5) / 1e5, lon: Math.round(w.lon * 1e5) / 1e5, type: w.type.replace(/\s+/g, ' ').slice(0, 30) };
+    if (!o.name && !o.type) continue;
+    const kx = Math.cos((w.lat * Math.PI) / 180) * 111320, ky = 110540;
+    let best = Infinity, bd = null;
+    for (const q of pts || []) { const dx = (q[1] - w.lon) * kx, dy = (q[0] - w.lat) * ky, m = dx * dx + dy * dy; if (m < best) { best = m; bd = q[3]; } }
+    if (best < 250 * 250 && bd != null) o.d = Math.round(bd);
+    out.push(o);
+  }
+  out.sort((a, b) => (a.d ?? Infinity) - (b.d ?? Infinity));
+  return out.slice(0, WPT_MAX);
+}
+
 // Lee el track (GPX, FIT o TCX) y lo deja como lo usa el directo: [lat, lon, ele, d] cada ~25 m
 export async function readTrack(file, onProgress) {
   const isFit = /\.fit$/i.test(file.name);
-  let name = '', pts;
+  let name = '', pts, text = '';
   if (isFit) {
     const a = parseFit(await file.arrayBuffer());
     pts = a.points.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon)).map((p) => ({ lat: p.lat, lon: p.lon, ele: Number.isFinite(p.ele) ? p.ele : NaN }));
     name = a.name || '';
   } else {
-    const text = await file.text();
+    text = await file.text();
     if (/<TrainingCenterDatabase/i.test(text)) {
       const a = parseTcxActivity(text);
       pts = a.points.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon)).map((p) => ({ lat: p.lat, lon: p.lon, ele: Number.isFinite(p.ele) ? p.ele : NaN }));
@@ -46,7 +76,9 @@ export async function readTrack(file, onProgress) {
   if (!pts || pts.length < 2) throw new Error('el archivo no trae un recorrido con posiciones GPS');
   await fillMissingElevation(pts, onProgress);
   const r = buildRoute(name && name !== 'Ruta' ? name : file.name.replace(/\.(gpx|fit|tcx)$/i, ''), pts);
-  return { track: r.name.slice(0, 80), total: Math.round(r.total), gain: Math.round(r.gain), pts: routePoints(r) };
+  const rp = routePoints(r);
+  let wpts = []; try { if (text) wpts = readWaypoints(text, rp); } catch (e) { console.warn('Puntos señalados', e); }
+  return { track: r.name.slice(0, 80), total: Math.round(r.total), gain: Math.round(r.gain), pts: rp, wpts };
 }
 
 const fmt1 = (n) => n.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -79,7 +111,7 @@ export function initRaceUI({ $, toast = () => {}, defaultName = () => '', onChan
     card.hidden = false;
     const when = r.start ? new Date(r.start).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
     card.innerHTML = `<div><b>🏁 ${esc(r.event || 'Carrera o evento')}</b>${r.bib ? ` <i class="race-bib">Dorsal ${esc(r.bib)}</i>` : ''}</div>` +
-      `<span>${esc(r.track)} · ${fmt1(r.total / 1000)} km · +${Math.round(r.gain || 0).toLocaleString('es-ES')} m${when ? ' · salida ' + esc(when) : ''}</span>`;
+      `<span>${esc(r.track)} · ${fmt1(r.total / 1000)} km · +${Math.round(r.gain || 0).toLocaleString('es-ES')} m${when ? ' · salida ' + esc(when) : ''}${r.wpts?.length ? ` · 📍 ${r.wpts.length} punto${r.wpts.length > 1 ? 's' : ''} señalado${r.wpts.length > 1 ? 's' : ''} en el track` : ''}</span>`;
     $('race-state').textContent = act
       ? 'Lista: al empezar un directo en exterior (botón de arriba o tu GPS o reloj) te verán sobre este recorrido. En carrera no hay zona privada.'
       : r.start && Date.now() < r.start ? 'Guardada. Se activará sola 12 horas antes de la salida; hasta entonces tus salidas se emiten como siempre.'

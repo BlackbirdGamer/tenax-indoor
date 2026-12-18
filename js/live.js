@@ -66,7 +66,7 @@ export class LiveCast {
           ? { name: `${route.world.name} · ${route.name}`.slice(0, 80), total: Math.round(route.total), pts: routePoints(route, hide).map(([la, lo, e, d]) => [Math.round((la / route.world.k) * 1e5) / 1e5, Math.round((lo / route.world.k) * 1e5) / 1e5, e, d]), hide }
           : { name: route.name, total: Math.round(route.total), pts: routePoints(route, hide), hide },
     };
-    if (outdoor && race) this.hello.race = { event: race.event || '', bib: race.bib || '', start: race.start || 0 };
+    if (outdoor && race) this.hello.race = { event: race.event || '', bib: race.bib || '', start: race.start || 0, wpts: race.wpts || [] };
     this.on = true; this.retry = 0;
     this.connect();
     return true;
