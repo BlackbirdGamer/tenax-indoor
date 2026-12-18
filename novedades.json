@@ -1,6 +1,10 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.118", "fecha": "2026-12-18", "novedades": [
+      "Ya puedes ser ciclista mujer: elige el sexo en Perfil › Datos personales y tu personaje cambia en Inicio, la tienda y las rutas",
+      "La ciclista tiene su propia postura en la bici, casco y gafas a su medida, coleta y su ropa de calle"
+    ] },
     { "version": "v0.9.117", "fecha": "2026-12-18", "novedades": [
       "Inicio enseña siempre la bici equipada en la tienda, también la de serie (antes podía salir la de montaña)."
     ] },

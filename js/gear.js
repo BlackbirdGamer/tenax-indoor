@@ -13,6 +13,7 @@ import * as THREE from 'three';
 // Coronilla 1,864; cejas 1,755-1,765; ojos ~1,737; puente de la nariz z ≈ 0, punta z 0,02 a 1,71; frente z ≈ 0 a 1,79;
 // sienes ±0,068 en z -0,05; orejas x ±0,09, y 1,704-1,758, z -0,125..-0,099; nuca z -0,206.
 const HEAD_TOP = 1.8641536;
+const HEAD_HW = 0.085; // medio ancho de la cabeza 10 cm por debajo de HEAD_TOP (ver headBone)
 
 // ---- casco
 const HC = { x: 0, y: 1.775, z: -0.108 }; // centro de la carcasa
@@ -52,7 +53,20 @@ function headBone(root) {
   const pos = skinned.geometry.attributes.position;
   let top = -Infinity;
   for (let i = 0; i < pos.count; i++) top = Math.max(top, pos.getY(i));
-  return { bone, skinned, m: new THREE.Matrix4().multiplyMatrices(inv, skinned.bindMatrix), dy: top - HEAD_TOP };
+  // tamaño de la cabeza: ancho de la piel 10 cm por debajo de lo más alto (la mujer la tiene algo más pequeña);
+  // casco, correas y gafas se escalan con él desde la coronilla
+  let hw = 0;
+  const g = skinned.geometry, I = g.index, groups = g.groups.length ? g.groups : [{ start: 0, count: I ? I.count : pos.count, materialIndex: 0 }];
+  for (const gr of groups) {
+    const mat = Array.isArray(skinned.material) ? skinned.material[gr.materialIndex] : skinned.material;
+    if (mat?.name !== 'rider_skin') continue;
+    for (let t = gr.start; t < gr.start + gr.count; t++) {
+      const i = I ? I.getX(t) : t;
+      if (Math.abs(pos.getY(i) - (top - 0.1)) < 0.006) hw = Math.max(hw, Math.abs(pos.getX(i)));
+    }
+  }
+  const s = hw ? THREE.MathUtils.clamp(hw / HEAD_HW, 0.85, 1.1) : 1;
+  return { bone, skinned, m: new THREE.Matrix4().multiplyMatrices(inv, skinned.bindMatrix), dy: top - HEAD_TOP, s };
 }
 
 // ---------------------------------------------------------------- casco
@@ -231,11 +245,18 @@ function hairline(x, z) {
   const ear = smooth(0.068, 0.076, Math.abs(x)) * smooth(0.084, 0.092, -z) * (1 - smooth(0.128, 0.136, -z));
   return y + ear * 0.05;
 }
-function hairMesh(skinned, dy) {
+function hairMesh(skinned, dy, s = 1, long = false) {
   const g = skinned.geometry, P = g.attributes.position, N = g.attributes.normal, I = g.index;
   if (!N) return null;
   const map = new Map(), pos = [], col = [], idx = [];
-  const amt = (i) => { const y = P.getY(i) - dy; return y < 1.64 ? 0 : smooth(-0.006, 0.006, y - hairline(P.getX(i), P.getZ(i))); };
+  // en coordenadas de la cabeza del hombre (se deshace la escala desde la coronilla)
+  const amt = (i) => {
+    const x = P.getX(i) / s, y = HEAD_TOP + (P.getY(i) - dy - HEAD_TOP) / s, z = HC.z + (P.getZ(i) - HC.z) / s;
+    if (y < 1.64) return 0;
+    let h = hairline(x, z);
+    if (long && z < -0.13) h -= Math.min(1, (-0.13 - z) / 0.05) * 0.03; // melena: el pelo baja más en la nuca
+    return smooth(-0.006, 0.006, y - h);
+  };
   const take = (i) => {
     let k = map.get(i);
     if (k !== undefined) return k;
@@ -265,6 +286,27 @@ function hairMesh(skinned, dy) {
   return m;
 }
 
+// Coleta (pelo largo recogido) que sale por debajo del casco, por detrás
+function ponytail(mat) {
+  const m = mat || new THREE.MeshStandardMaterial({ color: 0x2b1e15, roughness: 0.95 });
+  const pts = [[0, 1.725, -0.205], [0, 1.705, -0.228], [0, 1.67, -0.24], [0, 1.625, -0.236], [0, 1.585, -0.222]].map(V);
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const g = new THREE.TubeGeometry(curve, 24, 1, 12);
+  const P = g.attributes.position, n = 25;
+  // grosor: ancha bajo la goma y fina en la punta
+  for (let i = 0; i < P.count; i++) {
+    const k = Math.floor(i / 13) / (n - 1), c = curve.getPointAt(Math.min(1, k));
+    const r = k < 0.08 ? 0.014 : 0.024 * Math.sin(Math.PI * Math.min(1, (k - 0.04) / 0.98)) + 0.004;
+    P.setXYZ(i, c.x + (P.getX(i) - c.x) * r, c.y + (P.getY(i) - c.y) * r, c.z + (P.getZ(i) - c.z) * r * 0.8);
+  }
+  g.computeVertexNormals();
+  const tail = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: m.color, roughness: 0.95 }));
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.0125, 0.004, 8, 20), new THREE.MeshStandardMaterial({ color: 0x1a1b1e, roughness: 0.7 }));
+  band.position.copy(curve.getPointAt(0.1)); band.lookAt(curve.getPointAt(0.16));
+  const grp = new THREE.Group(); grp.add(tail, band);
+  return grp;
+}
+
 export function buildGear(root) {
   if (root.userData.gear) return root.userData.gear;
   const hb = headBone(root);
@@ -272,11 +314,22 @@ export function buildGear(root) {
   const grp = new THREE.Group();
   grp.name = 'gear';
   grp.matrixAutoUpdate = false;
-  grp.matrix.copy(hb.m).multiply(new THREE.Matrix4().makeTranslation(0, hb.dy, 0));
+  // escala de la cabeza alrededor de la coronilla (todo lo de abajo está medido en la cabeza del hombre)
+  const piv = new THREE.Vector3(0, HEAD_TOP, HC.z);
+  const fit = new THREE.Matrix4().makeTranslation(piv.x, piv.y, piv.z).multiply(new THREE.Matrix4().makeScale(hb.s, hb.s, hb.s))
+    .multiply(new THREE.Matrix4().makeTranslation(-piv.x, -piv.y, -piv.z));
+  grp.matrix.copy(hb.m).multiply(new THREE.Matrix4().makeTranslation(0, hb.dy, 0)).multiply(fit);
   hb.bone.add(grp);
+  const unfit = fit.clone().invert();
 
-  // ---- pelo corto (asoma bajo el casco: nuca, sienes, patillas)
-  try { const hair = hairMesh(hb.skinned, hb.dy); if (hair) { hair.userData.part = 'pelo'; grp.add(hair); } } catch (e) { console.warn('Pelo', e); }
+  // ---- pelo (asoma bajo el casco: nuca, sienes, patillas). Sale de la piel real: se deshace la escala.
+  // Cabeza pequeña (mujer): pelo largo recogido en coleta.
+  const long = hb.s < 0.975;
+  try {
+    const hair = hairMesh(hb.skinned, hb.dy, hb.s, long);
+    if (hair) { hair.geometry.applyMatrix4(unfit); hair.userData.part = 'pelo'; grp.add(hair); }
+    if (long) { const pt = ponytail(hair?.material); pt.userData.part = 'pelo'; grp.add(pt); }
+  } catch (e) { console.warn('Pelo', e); }
 
   // ---- casco (se construye con la forma de serie; paintGear la cambia si el casco elegido tiene otra)
   G = { ...SHAPES.carretera, s: 1 };

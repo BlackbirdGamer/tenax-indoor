@@ -1,6 +1,6 @@
 // Ciclista 3D: carga el modelo (carretera o montaña) y anima pedaleo, piernas y ruedas.
 /* global Cesium */
-import { RIDER_PARAMS, coastCrank } from './rider-params.js?v=192';
+import { RIDER_PARAMS, riderSet, coastCrank } from './rider-params.js?v=193';
 
 const NODES = ['wheel_front', 'wheel_rear'];
 
@@ -17,10 +17,11 @@ export class Rider {
   }
 
   async load(kind) {
-    if (this.kind === kind && this.model) return;
+    const set = riderSet(kind);
+    if (this.kind === kind && this.model && this.p?.key === set.key) return;
     if (this.model) { this.viewer.scene.primitives.remove(this.model); this.model = null; }
     this.kind = kind;
-    this.p = RIDER_PARAMS[kind];
+    this.p = set;
     let model;
     this.busy = true;
     try {
@@ -28,7 +29,7 @@ export class Rider {
         try {
           model = await Promise.race([
             Cesium.Model.fromGltfAsync({
-              url: `models/${this.p.model}?v=${this.p.v}`,
+              url: this.p.url,
               modelMatrix: Cesium.Matrix4.IDENTITY.clone(),
               shadows: Cesium.ShadowMode.DISABLED,
               backFaceCulling: true,

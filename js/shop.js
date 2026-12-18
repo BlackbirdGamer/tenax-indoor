@@ -1,10 +1,10 @@
 // Tienda: puntos TENAX, compras y lo equipado (todo en este dispositivo), y su pantalla con vista previa 3D.
-import { history } from './store.js?v=192';
-import { achvPoints } from './achievements.js?v=192';
-import { BRANDS } from './shop-brands.js?v=192';
-import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS, GROUPS, BRAND_INFO, PATTERN_NAME } from './shop-data.js?v=192';
-import { itemIcon } from './shop-icons.js?v=192';
-import { streetOn, streetLook, dressStreet } from './street.js?v=192';
+import { history } from './store.js?v=193';
+import { achvPoints } from './achievements.js?v=193';
+import { BRANDS } from './shop-brands.js?v=193';
+import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS, GROUPS, BRAND_INFO, PATTERN_NAME } from './shop-data.js?v=193';
+import { itemIcon } from './shop-icons.js?v=193';
+import { streetOn, streetLook, dressStreet } from './street.js?v=193';
 
 const KEY = 'rodillo3d.shop';
 export const WELCOME_POINTS = 300;
@@ -246,8 +246,8 @@ export function releaseShopPreview() { try { preview?.release(); } catch (e) { /
 async function makePreview(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=192');
-  const { applyKit } = await import('./kit.js?v=192');
+  const { RIDER_PARAMS, riderSet } = await import('./rider-params.js?v=193');
+  const { applyKit } = await import('./kit.js?v=193');
   const ac = new AbortController(); // para quitar sus escuchas al liberarlo
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
@@ -270,8 +270,9 @@ async function makePreview(box) {
   let cur = null, raf = 0, last = 0, ang = 0.9, drag = null;
   const loader = new GLTFLoader();
   async function get(kind) {
-    if (!models[kind]) {
-      models[kind] = loader.loadAsync(`models/${RIDER_PARAMS[kind].model}?v=${RIDER_PARAMS[kind].v}`).then((gl) => {
+    const rs = riderSet(kind);
+    if (!models[rs.key]) {
+      models[rs.key] = loader.loadAsync(rs.url).then((gl) => {
         const m = gl.scene;
         m.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
         if (gl.animations.length) { // pose de pedaleo fija
@@ -283,16 +284,16 @@ async function makePreview(box) {
         return m;
       });
     }
-    return models[kind];
+    return models[rs.key];
   }
   // bici de contrarreloj: el ciclista va acoplado (postura del DEPARTAMENTO de Diseño, models/ciclista_tt_*.glb)
   // postura: 'tt' acoplado en la bici de contrarreloj (DEPARTAMENTO de Diseño, models/ciclista_tt_*.glb),
   // 'menu' de pie junto a la bici como en Inicio (para ver la ropa de calle), o pedaleando normal
   async function setPose(m, kind, mode) {
-    const ps = m.userData.pose, P = RIDER_PARAMS[kind];
+    const ps = m.userData.pose, P = riderSet(kind);
     if (!ps || !P) return;
     ps.x ||= {};
-    const file = { tt: P.ttV && `models/ciclista_tt_${kind}.glb?v=${P.ttV}`, menu: `models/ciclista_menu_${kind}.glb?v=${P.menuV || 1}` }[mode];
+    const file = { tt: P.ttUrl, menu: P.menuUrl }[mode];
     if (file && !ps.x[mode]) {
       try {
         const g = await loader.loadAsync(file);

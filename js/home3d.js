@@ -31,11 +31,11 @@ export function releaseHome3D() { try { stage?.release(); } catch (e) { /* nada 
 async function makeStage(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=192');
-  const { applyKit } = await import('./kit.js?v=192');
+  const { RIDER_PARAMS, riderSet } = await import('./rider-params.js?v=193');
+  const { applyKit } = await import('./kit.js?v=193');
   const ac = new AbortController(); // para quitar sus escuchas al liberarlo
-  const { ITEM } = await import('./shop-data.js?v=192');
-  const { streetOn, streetLook, dressStreet: dressStreetM } = await import('./street.js?v=192');
+  const { ITEM } = await import('./shop-data.js?v=193');
+  const { streetOn, streetLook, dressStreet: dressStreetM } = await import('./street.js?v=193');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -59,11 +59,11 @@ async function makeStage(box) {
   const models = {};
   let cur = null, raf = 0, last = 0, ang = 0, drag = null, vel = 0, narrow = false;
   async function get(kind) {
-    if (!models[kind]) {
-      const p = RIDER_PARAMS[kind];
-      models[kind] = Promise.all([
-        loader.loadAsync(`models/${p.model}?v=${p.v}`),
-        loader.loadAsync(`models/ciclista_menu_${kind}.glb?v=${p.menuV || 1}`),
+    const p = riderSet(kind);
+    if (!models[p.key]) {
+      models[p.key] = Promise.all([
+        loader.loadAsync(p.url),
+        loader.loadAsync(p.menuUrl),
       ]).then(([gl, menu]) => {
         const m = gl.scene;
         m.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
@@ -82,7 +82,7 @@ async function makeStage(box) {
         return { m, mixer };
       });
     }
-    return models[kind];
+    return models[p.key];
   }
   function size() {
     const w = box.clientWidth, h = box.clientHeight;

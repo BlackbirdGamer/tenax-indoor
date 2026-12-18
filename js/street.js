@@ -2,7 +2,8 @@
 // Mismo montaje que home3d.js (DEPARTAMENTO de Diseño): mallas de models/calle_<tipo>.glb enganchadas a los huesos del ciclista.
 // Lo usa la vista 3D de la tienda para enseñar la ropa de calle puesta.
 import * as THREE from 'three';
-import { ITEM } from './shop-data.js?v=192';
+import { ITEM } from './shop-data.js?v=193';
+import { riderSet } from './rider-params.js?v=193';
 
 export const STREET_V = 9;
 const GLASSES_KEY = 'rodillo3d.homeGlasses';
@@ -19,8 +20,9 @@ const GROUP = (n) => (/^street_(top|rib|cord)$/.test(n) ? 'hoodie' : /^street_(j
 
 export async function streetOn(m, kind, loader) {
   if (m.userData.street) return m.userData.street;
-  files[kind] ||= loader.loadAsync(`models/calle_${kind}.glb?v=${STREET_V}`);
-  const gl = await files[kind];
+  const rs = riderSet(kind), url = rs.sex === 'mujer' ? rs.streetUrl : `models/calle_${kind}.glb?v=${STREET_V}`;
+  files[url] ||= loader.loadAsync(url);
+  const gl = await files[url];
   let body = null;
   m.traverse((o) => { if (!body && o.isSkinnedMesh && [].concat(o.material).some((mm) => mm.name === 'rider_skin')) body = o; });
   if (!body) return null;

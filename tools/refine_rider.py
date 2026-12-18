@@ -93,6 +93,21 @@ bbz = 0.27 if ROAD else 0.31
 st_top = Vector((0, 0.165, 0.80)) if ROAD else Vector((0, 0.16, 0.78))
 st_dir = (st_top - Vector((0, 0, bbz))).normalized()
 R0 = math.hypot(hipY0, hipZ0 - bbz)
+# piernas más cortas que las del ciclista de referencia (muslo + pierna = 0,90 m): la cadera baja por el tubo de
+# sillín lo que les falta, para que la rodilla no se estire del todo (cuerpo de mujer, por ejemplo).
+_leg = lambda s: (rig.data.bones['thigh_' + s].length + rig.data.bones['calf_' + s].length)
+LEG = (_leg('l') + _leg('r')) / 2
+
+DROP = max(0.0, 0.90 - LEG) * 0.45
+print('LEG', round(LEG, 3), 'DROP', round(DROP, 3))
+R0 -= DROP
+# brazos y tronco más cortos: la cadera un poco más adelante y el manillar algo más cerca
+_arm = rig.data.bones['upperarm_r'].length + rig.data.bones['lowerarm_r'].length
+_tor = (rig.data.bones['neck_01'].head_local - rig.data.bones['pelvis'].head_local).length
+SHORT = max(0.0, 0.53 - _arm) + 0.5 * max(0.0, 0.569 - _tor)
+P['shift'] -= SHORT * 0.5
+P['stem'] -= SHORT * 0.4
+print('SHORT', round(SHORT, 3), 'shift', round(P['shift'], 3), 'stem', round(P['stem'], 3))
 hipY1 = hipY0 + P['shift']
 hipZ1 = bbz + math.sqrt(R0 * R0 - hipY1 * hipY1)
 SHIFT = Vector((0, hipY1 - hipY0, hipZ1 - hipZ0))

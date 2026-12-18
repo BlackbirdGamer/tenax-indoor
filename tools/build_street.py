@@ -7,7 +7,7 @@
 # home3d.js engancha estas mallas a los huesos del ciclista por nombre. kit.js (Tienda) pinta los materiales.
 #
 # Uso: python build_street.py -- models/ciclista2_carretera.glb models/calle_carretera.glb
-import bpy, bmesh, sys
+import bpy, bmesh, sys, os
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
@@ -17,6 +17,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=SRC)
 rig = bpy.data.objects['Human.rig']
 body = bpy.data.objects['rider_body']
+WOMAN = 'mujer' in os.path.basename(SRC)  # ciclista2_*_mujer.glb
 M = rig.matrix_world
 BH = {b.name: M @ b.head_local for b in rig.data.bones}
 for o in bpy.data.objects:
@@ -75,7 +76,7 @@ def garment(name, keep, offset, mats, assign, extra=None, min_off=lambda p: 0.01
         Wi = W.inverted()
         for v in bm.verts:
             p = W @ v.co
-            if v.is_boundary and p.z < z_hip + 0.03 and abs(p.x) < 0.26: v.co = Wi @ Vector((p.x, p.y, z_hip - 0.075))
+            if v.is_boundary and p.z < z_hip + 0.03 and abs(p.x) < 0.26: v.co = Wi @ Vector((p.x, p.y, Z_HEM))
     # suavizado suave para quitar arrugas de la piel
     # suavizado fuerte: la tela no marca los músculos (los bordes quedan quietos para no abrir huecos)
     inner = [v for v in bm.verts if not v.is_boundary]
@@ -84,7 +85,13 @@ def garment(name, keep, offset, mats, assign, extra=None, min_off=lambda p: 0.01
     if name != 'street_pants':
         # parte alta de la espalda: la piel trae un relieve en «^» (entre los omóplatos) que la tela copiaba. Se alisa fuerte.
         def in_up_back(p): return p.y > 0.05 and abs(p.x) < 0.17 and z_neck - 0.30 < p.z < z_neck - 0.03
-        ub = [v for v in inner if in_up_back(W @ v.co)]
+        # cuerpo de mujer: la tela tampoco marca el pecho (pezón) ni la raja de los glúteos
+        def in_soft(p):
+            if not WOMAN: return False
+            chest = p.y < YC - 0.02 and abs(p.x) < 0.17 and z_neck - 0.32 < p.z < z_neck - 0.08
+            seat = p.y > YC + 0.02 and abs(p.x) < 0.17 and Z_HEM - 0.01 < p.z < z_hip + 0.12
+            return chest or seat
+        ub = [v for v in inner if in_up_back(W @ v.co) or in_soft(W @ v.co)]
         for _ in range(40):
             bmesh.ops.smooth_vert(bm, verts=ub, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     # el suavizado encoge la tela: nada de la piel (ni las letras del maillot) puede asomar por encima
@@ -93,8 +100,8 @@ def garment(name, keep, offset, mats, assign, extra=None, min_off=lambda p: 0.01
             p = W @ v.co
             # en la espalda la piel tiene un relieve donde iban las letras TENAX: si se empuja contra ella, la tela hace un
             # pliegue en «^». Allí solo cuenta el cuerpo suavizado (el de debajo no se dibuja de calle: no puede asomar)
-            back_logo = name != 'street_pants' and p.y > 0.05 and z_hip + 0.1 < p.z < z_neck and abs(p.x) < 0.2
-            for bvh, m in ((BODY_BVH, min_off(p)),) + (() if back_logo else ((BODY_RAW, 0.006),)) + (((SHOE_BVH, 0.012),) if name == 'street_pants' and p.z < 0.3 else ()):  # suavizado con holgura, y nunca dentro de la piel real
+            back_logo = name != 'street_pants' and (p.y > 0.05 and z_hip + 0.1 < p.z < z_neck and abs(p.x) < 0.2 or in_soft(p))
+            for bvh, m in ((BODY_BVH, min_off(p)),) + (() if back_logo else ((BODY_RAW, 0.006),)) + (((SHOE_BVH, 0.012),) if name == 'street_pants' and p.z < LZ(0.3) else ()):  # suavizado con holgura, y nunca dentro de la piel real
                 loc, nrm, _, _ = bvh.find_nearest(p)
                 if loc is not None and ((p - loc).dot(nrm) < m): p = loc + nrm * m
             v.co = W.inverted() @ p
@@ -103,15 +110,30 @@ def garment(name, keep, offset, mats, assign, extra=None, min_off=lambda p: 0.01
         Wi = W.inverted()
         for v in bm.verts:
             p = W @ v.co
-            if p.z < 0.13: v.co = Wi @ Vector((p.x, p.y, 0.13))
+            if p.z < LZ(0.13): v.co = Wi @ Vector((p.x, p.y, LZ(0.13)))
+    if WOMAN and name != 'street_pants':
+        # la tela cae recta desde lo más saliente de los glúteos (y tapa la raja): sin esto, el bajo se metía por debajo
+        # de ellos, se doblaba sobre sí mismo al ponerlo recto y salían huecos
+        Wi = W.inverted()
+        seat = [(v, W @ v.co) for v in bm.verts]
+        seat = [(v, p) for v, p in seat if p.y > YC + 0.02 and abs(p.x) < 0.2 and Z_HEM - 0.01 < p.z < z_hip + 0.04]
+        for v, p in seat:
+            prof = max(q.y for _, q in seat if abs(q.x - p.x) < 0.03 and q.z >= p.z - 0.002)
+            if prof > p.y: v.co = Wi @ Vector((p.x, prof, p.z))
+        # delante igual: desde lo más saliente del vientre hacia abajo, recta
+        front = [(v, W @ v.co) for v in bm.verts]
+        front = [(v, p) for v, p in front if p.y < YC - 0.02 and abs(p.x) < 0.2 and Z_HEM - 0.01 < p.z < z_hip + 0.04]
+        for v, p in front:
+            prof = min(q.y for _, q in front if abs(q.x - p.x) < 0.03 and q.z >= p.z - 0.002)
+            if prof < p.y: v.co = Wi @ Vector((p.x, prof, p.z))
     if name != 'street_pants':  # nada por debajo del bajo (si no, salen picos al doblarse la tela)
         Wi = W.inverted()
         for v in bm.verts:
             p = W @ v.co
-            if p.z < z_hip - 0.075: v.co = Wi @ Vector((p.x, p.y, z_hip - 0.075))
+            if p.z < Z_HEM: v.co = Wi @ Vector((p.x, p.y, Z_HEM))
         # canalé del bajo con el borde recto (si se asigna por caras sale a dientes)
         Wi3 = W.inverted()
-        zc = z_hip - 0.075 + 0.055
+        zc = Z_HEM + 0.055
         bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=Wi3 @ Vector((0, 0, zc)),
                                plane_no=(Wi3.to_3x3() @ Vector((0, 0, 1))).normalized())
         for f in bm.faces:
@@ -121,6 +143,19 @@ def garment(name, keep, offset, mats, assign, extra=None, min_off=lambda p: 0.01
         # espalda entre los omóplatos: pesos suavizados. Con los de la piel, al echar los hombros atrás la tela se
         # pliega sobre sí misma y sale un hueco oscuro en forma de «^»
         zone = [v for v in bm.verts if (W @ v.co).y > 0.10 and z_hip + 0.08 < (W @ v.co).z < z_neck + 0.02 and abs((W @ v.co).x) < 0.2]
+        if WOMAN:
+            # mujer: pecho, glúteos y bajo con pesos suavizados; el bajo sigue a la cadera y no a los muslos (si no, al
+            # doblar las piernas se arruga y se abre)
+            band = lambda p: Z_HEM - 0.01 < p.z < z_hip + 0.06 and abs(p.x) < 0.26
+            zone = list({*zone, *[v for v in bm.verts if in_soft(W @ v.co) or band(W @ v.co)]})
+            for v in bm.verts:
+                if not band(W @ v.co): continue
+                tk = [k for k in v[dl].keys() if GN[k].startswith('thigh')]
+                th = sum(v[dl][k] for k in tk)
+                if not th: continue
+                for k in tk: v[dl][k] *= 0.0
+                pk = GN.index('pelvis')
+                v[dl][pk] = v[dl].get(pk, 0) + th
         for _ in range(12):
             new = {}
             for v in zone:
@@ -142,13 +177,26 @@ def ramp(x, a, b): return max(0.0, min(1.0, (x - a) / (b - a)))
 def dom(w, names):
     return sum(x for k, x in w.items() if any(k.startswith(n) for n in names))
 z_neck = BH['neck_01'].z; z_hip = BH['pelvis'].z
+YC = BH['pelvis'].y  # centro del cuerpo de delante a atrás (detrás es +y)
+# Las alturas de la pierna (puño, rodilla, zapatilla) se midieron en el ciclista hombre (suela a 0,047 m, cadera a
+# 1,044 m). LZ las lleva a este cuerpo: con piernas más cortas (mujer) la zapatilla queda más alta en reposo.
+_shoe = bpy.data.objects['Human.shoes06']
+FOOT0 = min((_shoe.matrix_world @ v.co).z for v in _shoe.data.vertices)
+# bajo de la sudadera/chaqueta: 7,5 cm bajo la cadera en el hombre; en un cuerpo con la entrepierna más alta (mujer) se
+# sube para que no quede a ras de la entrepierna (parecía un pantalón corto)
+_bp = [body.matrix_world @ v.co for v in body.data.vertices]
+CROTCH = min(p.z for p in _bp if abs(p.x) < 0.015 and 0.5 < p.z < 1.2)
+Z_HEM = z_hip - 0.075 + 2 * max(0.0, CROTCH - z_hip + 0.113)  # hombre (entrepierna 11,3 cm bajo la cadera): igual que antes
+print('YC', round(YC, 3), 'CROTCH', round(CROTCH, 3), 'HIP', round(z_hip, 3), 'Z_HEM', round(Z_HEM, 3))
+def LZ(z): return FOOT0 + (z - 0.047) * (z_hip - FOOT0) / (1.044 - 0.047)
+print('FOOT0', round(FOOT0, 3), 'LZ(0.13)', round(LZ(0.13), 3))
 HANDS = ('hand_', 'index', 'middle', 'pinky', 'ring', 'thumb')
 FRONT = -1  # en el ciclista, delante es -Y en Blender
 def wrist_d(p):
     return min((p - BH['hand_' + s]).length for s in 'lr')
 
 # ---- parte de arriba (sudadera / chaqueta): corte holgado, canalé en puños y bajo
-z_hem = z_hip - 0.075            # bajo de la sudadera/chaqueta
+z_hem = Z_HEM            # bajo de la sudadera/chaqueta
 def top_keep(p, w):
     if dom(w, HANDS + ('head',)) > 0.35: return False
     if p.z > z_neck + 0.01 and dom(w, ('neck',)) > 0.3: return False  # cuello alto: tapa el del maillot
@@ -181,20 +229,20 @@ jacket = garment('street_jacket', top_keep, lambda p, w: top_off(p, w) + 0.002, 
 
 # ---- pantalón jogger: pierna suelta, puño en el tobillo, cintura de canalé
 def pants_keep(p, w):
-    if dom(w, ('ball',)) > 0.2 or p.z < 0.115: return False  # baja hasta la zapatilla: no asoma el calcetín
-    if p.z > z_hip + 0.02: return False  # la cintura queda bajo la sudadera
+    if dom(w, ('ball',)) > 0.2 or p.z < LZ(0.115): return False  # baja hasta la zapatilla: no asoma el calcetín
+    if p.z > (Z_HEM + 0.04 if WOMAN else z_hip + 0.02): return False  # la cintura queda bajo la sudadera (mujer: justo por encima del bajo, que si no asoma al doblar las piernas)
     if dom(w, ('spine_02', 'spine_03', 'clavicle', 'upperarm', 'lowerarm') + HANDS) > 0.2: return False
     return True
 def pants_off(p, w):
-    if p.z < 0.225: return 0.014                       # puño del tobillo (tapa el calcetín al doblar)
+    if p.z < LZ(0.225): return 0.014                       # puño del tobillo (tapa el calcetín al doblar)
     a = 0.010 + 0.004 * min(1, dom(w, ('thigh', 'pelvis')))
-    if p.z < 0.34: a += 0.004 * (0.34 - p.z) / 0.115   # la pernera cae sobre el puño
+    if p.z < LZ(0.34): a += 0.004 * (LZ(0.34) - p.z) / 0.115   # la pernera cae sobre el puño
     w_ = max(0, min(1, (p.z - (z_hip - 0.13)) / 0.07))  # cintura: se ciñe (queda bajo la sudadera)
     return a * (1 - w_) + 0.012 * w_
-def pants_assign(c, n, w): return 1 if (c.z < 0.225 or c.z > z_hip - 0.03) else 0
+def pants_assign(c, n, w): return 1 if (c.z < LZ(0.225) or c.z > z_hip - 0.03) else 0
 pants_m = [mat('street_pants', (0.06, 0.09, 0.2)), mat('street_prib', (0.05, 0.07, 0.16)),
            mat('street_stripe', (0.95, 0.95, 0.95)), mat('street_stripe2', (0.95, 0.95, 0.95))]
-pants = garment('street_pants', pants_keep, pants_off, pants_m, pants_assign, min_off=lambda p: 0.013 if p.z < 0.30 else 0.02 if 0.45 < p.z < 0.68 else 0.014 if p.z > z_hip - 0.16 else 0.011)  # rodilla: al doblarla no asoma
+pants = garment('street_pants', pants_keep, pants_off, pants_m, pants_assign, min_off=lambda p: 0.013 if p.z < LZ(0.30) else 0.02 if LZ(0.45) < p.z < LZ(0.68) else 0.014 if p.z > z_hip - 0.16 else 0.011)  # rodilla: al doblarla no asoma
 
 
 def ribbon(o, rays, width, side_dir, mat_index=1, lift=0.0025):
@@ -383,7 +431,7 @@ def leg_center(s, z):
 for s_, sx in (('l', 1), ('r', -1)):
     for m_i, off in ((2, -0.0105), (3, 0.0105)):
         rays = []
-        for z in range(26, int((z_hip - 0.09) * 100)):
+        for z in range(int(LZ(0.26) * 100), int((z_hip - 0.09) * 100)):
             cpt = leg_center(s_, z / 100)
             rays.append((Vector((cpt.x + sx * 0.6, cpt.y + off, z / 100)), Vector((-sx, 0, 0))))
         ribbon(pants, rays, 0.0085, lambda p: Vector((0, 1, 0)), mat_index=m_i)
@@ -397,7 +445,7 @@ for m in (mat('street_shoes', (0.95, 0.95, 0.94)), mat('street_sole', (0.88, 0.8
 bm = bmesh.new(); bm.from_mesh(shoes.data); bm.normal_update()
 Ws = shoes.matrix_world; Wsi = Ws.inverted()
 # zapatilla baja: el cuello queda por debajo del puño del pantalón (que baja hasta 0,115 m), así nunca lo atraviesa
-bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=Wsi @ Vector((0, 0, 0.12)),
+bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=Wsi @ Vector((0, 0, LZ(0.12))),
                        plane_no=(Wsi.to_3x3() @ Vector((0, 0, 1))).normalized(), clear_outer=True)  # corte limpio, no a dientes
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
 bm.normal_update()
