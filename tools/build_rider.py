@@ -1,5 +1,7 @@
 # Construye el ciclista realista de TENAX Indoor en Blender (con MPFB) y lo exporta a glTF.
-# Uso: blender --background --python build_rider.py -- carretera|montana [preview]
+# Uso: blender --background --python build_rider.py -- carretera|montana [preview] [mujer]
+#   mujer: ciclista mujer (MPFB gender 0), mismo esqueleto «game_engine», UV y materiales que el hombre (la tienda vale igual).
+#          Sale ciclista2_<tipo>_mujer.glb.
 # Después: tools/refine_rider.py (postura, sillín, manetas y balanceo) sobre el GLB que sale de aquí.
 # Ejes Blender: x lateral (+x = izquierda del ciclista), y hacia atrás (+y), z arriba. Delante = -y.
 import bpy, bmesh, math, os, sys, importlib, json
@@ -8,6 +10,8 @@ from mathutils import Vector, Matrix, Euler
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ['carretera']
 KIND = ARGS[0]
 PREVIEW = 'preview' in ARGS
+WOMAN = 'mujer' in ARGS
+SUF = '_mujer' if WOMAN else ''
 DIAG = 'diag' in ARGS
 OUT = r"C:\Users\scham\OneDrive\Escritorio\Rodillo 3D\models"
 WORK = r"C:\Users\scham\Tools\rider"
@@ -358,11 +362,13 @@ def build_bike():
 
 # ---------------------------------------------------------------- ciclista
 def build_human():
-    macro = {"gender": 1.0, "age": 0.45, "muscle": 0.72, "weight": 0.35, "proportions": 0.75, "height": 0.6,
+    macro = {"gender": 0.0 if WOMAN else 1.0, "age": 0.45, "muscle": 0.6 if WOMAN else 0.72, "weight": 0.35, "proportions": 0.75,
+             "height": 0.6,
              "cupsize": 0.5, "firmness": 0.5, "race": {"asian": 0.0, "caucasian": 1.0, "african": 0.0}}
     bm = HS.create_human(macro_detail_dict=macro, scale=0.1)
     rig = HS.add_builtin_rig(bm, "game_engine")
-    HS.set_character_skin(os.path.join(D, "skins", "young_caucasian_male", "young_caucasian_male.mhmat"), bm, skin_type="MAKESKIN")
+    sk = "young_caucasian_female" if WOMAN and os.path.exists(os.path.join(D, "skins", "young_caucasian_female")) else "young_caucasian_male"
+    HS.set_character_skin(os.path.join(D, "skins", sk, sk + ".mhmat"), bm, skin_type="MAKESKIN")
     eyebrows = HS.add_mhclo_asset(os.path.join(D, "eyebrows", "eyebrow001", "eyebrow001.mhclo"), bm, asset_type="Eyebrows", subdiv_levels=0)
     shoes = HS.add_mhclo_asset(os.path.join(D, 'clothes', 'shoes06', 'shoes06.mhclo'), bm, asset_type='Clothes', subdiv_levels=0)
     shoes.data.materials.clear(); shoes.data.materials.append(M['shoes'])
@@ -731,7 +737,7 @@ for o in bpy.data.objects:
 for img in bpy.data.images:
     if img.size[0] > 1024: img.scale(1024, 1024)
 
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(WORK, f"rider_{KIND}.blend"))
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(WORK, f"rider_{KIND}{SUF}.blend"))
 
 def render(name, loc, look, frame=1, lens=50):
     scene.frame_set(frame)
@@ -790,9 +796,9 @@ if PREVIEW:
 # exportar (sin el suelo, la cámara ni la luz de las vistas previas)
 for o in list(bpy.data.objects):
     if o.type in ('CAMERA', 'LIGHT') or o.name.startswith('ground'): bpy.data.objects.remove(o, do_unlink=True)
-bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, f"ciclista2_{KIND}.glb"), export_format='GLB', export_animations=True,
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, f"ciclista2_{KIND}{SUF}.glb"), export_format='GLB', export_animations=True,
                           export_animation_mode='SCENE', export_skins=True, export_image_format='JPEG', export_jpeg_quality=85,
                           export_apply=False, export_yup=True, export_def_bones=True, export_optimize_animation_size=True)
 params = dict(wheelR=G['wheelR'], frames=FRAMES, fps=24, bb=[0, G['bb'].z, -G['bb'].y])
-with open(os.path.join(WORK, f"params_{KIND}.json"), "w") as f: json.dump(params, f)
+with open(os.path.join(WORK, f"params_{KIND}{SUF}.json"), "w") as f: json.dump(params, f)
 print("DONE", KIND)
