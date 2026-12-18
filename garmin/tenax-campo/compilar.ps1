@@ -45,7 +45,7 @@ function JavaBueno {
 $java = JavaBueno
 if (-not $java) {
   Write-Host '   Tu Java es antiguo o no hay. Instalando Java 17 (Temurin JDK) con winget... (Windows puede pedir permiso)'
-  try { winget install --silent --accept-package-agreements --accept-source-agreements EclipseAdoptium.Temurin.17.JDK | Out-Null } catch {}
+  try { winget install --id EclipseAdoptium.Temurin.17.JDK -e --source winget --silent --accept-package-agreements --accept-source-agreements | Out-Null } catch {}
   $java = JavaBueno
 }
 if (-not $java) { Falta 'Java 17. Instálalo desde https://adoptium.net (Temurin 17, JDK, Windows x64 .msi) y vuelve a lanzar este comando.'; Start-Process 'https://adoptium.net/temurin/releases/?version=17&os=windows&arch=x64&package=jdk'; return }
