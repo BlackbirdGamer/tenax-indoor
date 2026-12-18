@@ -3,9 +3,9 @@
 // al pedalear (potencia, velocidad, tiempo, desnivel, pulso, cadencia, mejores marcas), junto con un
 // grupo de ciclistas simulados para la tabla de «Ciclistas cerca». Todo es inventado: solo sirve para
 // que el usuario vea cómo será la pantalla mientras entrena.
-import { BikePhysics } from './physics.js?v=188';
-import { SessionStats } from './metrics.js?v=188';
-import { sampleAt } from './gpx.js?v=188';
+import { BikePhysics } from './physics.js?v=189';
+import { SessionStats } from './metrics.js?v=189';
+import { sampleAt } from './gpx.js?v=189';
 
 const NAMES = [
   ['L. Ortega', '🇪🇸'], ['M. García', '🇪🇸'], ['A. Ruiz', '🇪🇸'], ['C. Navarro', '🇪🇸'], ['J. Molina', '🇪🇸'],
@@ -25,10 +25,11 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 
 export class ViewerSim {
   constructor() { this.route = null; }
 
-  reset(route, { ftp, riderKg, bikeKg }) {
+  reset(route, { ftp, riderKg, bikeKg, world }) {
     this.route = route;
     this.ftp = ftp; this.kg = riderKg;
     this.physics = new BikePhysics({ riderKg, bikeKg });
+    this.physics.setWorld(world || null);
     this.stats = new SessionStats();
     this.d = 0; this.t = 0; this.power = 0; this.cadence = 0; this.hr = 92;
     this.hrMax = 190;

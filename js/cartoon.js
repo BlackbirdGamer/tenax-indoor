@@ -7,24 +7,25 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=188';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=189';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS, coastCrank } from './rider-params.js?v=188';
+import { RIDER_PARAMS, coastCrank } from './rider-params.js?v=189';
 const STAND_ROCK = 6 * Math.PI / 180; // vaivén de la bici de pie (el mismo que tools/build_stand_pose.py)
-import { applyKit } from './kit.js?v=188';
-import { ITEM } from './shop-data.js?v=188';
-import { equipped } from './shop.js?v=188';
-import { decodeMvt } from './mvt.js?v=188';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=188';
-import { Ortho, orthoCovers } from './ortho.js?v=188';
-import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=188';
-import { mdtTile, mdtCovers } from './mdt.js?v=188';
-import { Facades } from './facades.js?v=188';
-import { ToonWeather } from './weather-toon.js?v=188';
-import { TenaxBrand } from './tenax-brand.js?v=188';
-import { Peloton3D } from './peloton3d.js?v=188';
-import { sigpacTile, sigpacCovers } from './sigpac.js?v=188';
+import { applyKit } from './kit.js?v=189';
+import { ITEM } from './shop-data.js?v=189';
+import { equipped } from './shop.js?v=189';
+import { decodeMvt } from './mvt.js?v=189';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=189';
+import { Ortho, orthoCovers } from './ortho.js?v=189';
+import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=189';
+import { mdtTile, mdtCovers } from './mdt.js?v=189';
+import { Facades } from './facades.js?v=189';
+import { ToonWeather } from './weather-toon.js?v=189';
+import { TenaxBrand } from './tenax-brand.js?v=189';
+import { Peloton3D } from './peloton3d.js?v=189';
+import { sigpacTile, sigpacCovers } from './sigpac.js?v=189';
+import { PLANETS, planetDemTile } from './planets.js?v=189';
 // Suelo del campo según la ortofoto (ver soilClass): verde, verde amarillento, rastrojo, arado, descampado, monte, roca
 const SOIL = ['#9cc56b', '#b2c274', '#d6c57c', '#c9a77c', '#d9cba6', '#8fae60', '#c6bfae'].map((h) => new THREE.Color(h));
 
@@ -143,7 +144,7 @@ function loadTex(url) {
 }
 
 function facadeMaterial(grad) {
-  const tex = loadTex('textures/facades.png?v=188');
+  const tex = loadTex('textures/facades.png?v=189');
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   const m = new THREE.MeshToonMaterial({ vertexColors: true, map: tex, gradientMap: grad });
@@ -173,7 +174,7 @@ function facadeMaterial(grad) {
 // Tejados: textura de teja árabe hecha en Blender (tools/build_roof_tiles.py), repetida cada 2 m.
 // v < -500: azotea lisa (sin teja).
 function roofMaterial(grad) {
-  const tex = loadTex('textures/roof_tiles.png?v=188');
+  const tex = loadTex('textures/roof_tiles.png?v=189');
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 8;
@@ -313,6 +314,7 @@ export class SceneCartoon {
     credit.className = 'toon-credit';
     credit.innerHTML = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · OpenMapTiles · OpenFreeMap · Relieve: Mapzen/AWS · En España: edificios © Dirección General del Catastro, ortofoto y alturas LiDAR PNOA © <a href="https://www.ign.es" target="_blank" rel="noopener">IGN</a> (CC BY 4.0)';
     el.appendChild(credit);
+    this._creditEl = credit; this._creditEarth = credit.innerHTML;
     // fachadas de Mapillary: su atribución se añade en cuanto se usa la primera foto
     this._credit = () => { if (!credit.querySelector('.mly')) credit.insertAdjacentHTML('beforeend', ' · <span class="mly">Fachadas: <a href="https://www.mapillary.com" target="_blank" rel="noopener"><img src="img/mapillary.png" alt="Mapillary" style="height:9px;vertical-align:-1px;opacity:.75"></a> (CC BY-SA)</span>'); };
 
@@ -366,7 +368,7 @@ export class SceneCartoon {
     // Farolas, bancos y árboles modelados en Blender (tools/build_props.py)
     this.props = {};
     try {
-      const gl = await new GLTFLoader().loadAsync('models/props.glb?v=188');
+      const gl = await new GLTFLoader().loadAsync('models/props.glb?v=189');
       gl.scene.traverse((o) => { if (o.isMesh) this.props[o.name] = o.geometry; });
       if (this.props.crown) this.treeGeo.crown = this.props.crown;
       if (this.props.trunk) this.treeGeo.trunk = this.props.trunk;
@@ -427,16 +429,26 @@ export class SceneCartoon {
   // ---------- Ruta ----------
   setRoute(route, bikeKind = 'carretera') {
     this.route = route;
+    // Marte y la Luna (ver planets.js): sin datos de la Tierra; relieve del planeta y suelo, rocas y cráteres
+    // por procedimiento, que nunca tocan la franja por la que va el ciclista
+    this.planet = PLANETS[route.planet] || null;
+    if (this._creditEl) this._creditEl.textContent = this.planet ? this.planet.credit + ' · rocas, cráteres y suelo: procedimiento TENAX' : '';
+    if (this._creditEl && !this.planet) this._creditEl.innerHTML = this._creditEarth;
+    const world = route.planet || 'earth'; // el relieve guardado de otro mundo no vale (las coordenadas se solapan)
+    if (this._world && this._world !== world) this.dems.clear();
+    this._world = world;
+    this._planetLook();
     this.lat0 = route.lat[0];
     this.lon0 = route.lon[0];
     // Regla 2 (ortofoto oficial): en España, PNOA del IGN para el suelo y los árboles junto a la ruta
-    this.ortho = !this.noOrtho && orthoCovers(route.lat[0], route.lon[0]) ? new Ortho() : null;
+    const earth = !this.planet;
+    this.ortho = earth && !this.noOrtho && orthoCovers(route.lat[0], route.lon[0]) ? new Ortho() : null;
     // y alturas LiDAR de los edificios (forma y altura reales)
-    this.lidar = !this.noLidar && lidarCovers(route.lat[0], route.lon[0]) ? new Lidar() : null;
-    this.mdt = !this.noMdt && mdtCovers(route.lat[0], route.lon[0]);
-    this.sigpac = !this.noSigpac && sigpacCovers(route.lat[0], route.lon[0]);
+    this.lidar = earth && !this.noLidar && lidarCovers(route.lat[0], route.lon[0]) ? new Lidar() : null;
+    this.mdt = earth && !this.noMdt && mdtCovers(route.lat[0], route.lon[0]);
+    this.sigpac = earth && !this.noSigpac && sigpacCovers(route.lat[0], route.lon[0]);
     // y color real de las fachadas desde las fotos a pie de calle de Mapillary (si el usuario puso su clave)
-    this.facades = this.mlyToken ? new Facades(this.mlyToken) : null;
+    this.facades = earth && this.mlyToken ? new Facades(this.mlyToken) : null;
     this.kx = 111320 * Math.cos((this.lat0 * Math.PI) / 180);
     this.ky = 110574;
     this.h0 = route.ele[0];
@@ -536,10 +548,146 @@ export class SceneCartoon {
   }
 
   // ---------- Relieve ----------
+  // ---------- Marte y la Luna ----------
+  // Cielo, niebla y luces de cada sitio. En la Tierra se deja todo como estaba (el clima lo vuelve a poner).
+  _planetLook() {
+    this._craters = null;
+    const P = this.planet;
+    if (P) {
+      // colores y dirección del sol (también sin pantalla, en el revisor)
+      const col = (h) => new THREE.Color(h);
+      this._pDirt = Object.fromEntries(Object.entries(P.dirt).map(([k, v]) => [k, col(v)]));
+      this._pGround = P.ground.map(col); this._pCliff = col(P.cliff); this._pDark = col(P.dark); this._pRock = P.rock.map(col);
+      this._sunDir = new THREE.Vector3(-0.55, P.id === 'moon' ? 0.45 : 0.7, 0.4).normalize();
+    }
+    if (!this.scene?.fog || !this.hemi) return;
+    if (!this._earthLook) this._earthLook = { near: this.scene.fog.near, far: this.scene.fog.far };
+    if (!P) {
+      if (this.pSky) { this.pSky.visible = false; this.sky.visible = true; this.pStars.visible = false; this.pEarth.visible = false; }
+      this.scene.fog.near = this._earthLook.near; this.scene.fog.far = this._earthLook.far;
+      return;
+    }
+    const S = P.sky;
+    if (!this.pSky) {
+      this.pSky = new THREE.Mesh(new THREE.SphereGeometry(1500, 24, 12), new THREE.ShaderMaterial({
+        side: THREE.BackSide, depthWrite: false, fog: false,
+        uniforms: { top: { value: new THREE.Color() }, bottom: { value: new THREE.Color() } },
+        vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+        fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying float h; void main(){ gl_FragColor = vec4(mix(bottom, top, smoothstep(0.0, 0.5, h)), 1.0); }',
+      }));
+      this.pSky.renderOrder = -1;
+      // estrellas (solo se ven en la Luna, donde no hay aire que las tape de día)
+      const sp = new Float32Array(1800 * 3);
+      for (let i = 0; i < 1800; i++) {
+        const u = hash(i, 7) * 2 - 1, t = hash(i, 13) * Math.PI * 2, r = Math.sqrt(1 - u * u);
+        sp[i * 3] = r * Math.cos(t) * 1400; sp[i * 3 + 1] = Math.abs(u) * 1400; sp[i * 3 + 2] = r * Math.sin(t) * 1400;
+      }
+      const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+      this.pStars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, fog: false, depthWrite: false }));
+      this.pStars.renderOrder = -1;
+      // la Tierra, azul y blanca, alta en el cielo lunar
+      const eg = new THREE.Group();
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(38, 24, 16), new THREE.MeshBasicMaterial({ color: '#3f78c8', fog: false }));
+      const clouds = new THREE.Mesh(new THREE.SphereGeometry(38.6, 24, 16), new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false, transparent: true, opacity: 0.35 }));
+      ball.position.set(-700, 900, -700); clouds.position.copy(ball.position);
+      eg.add(ball, clouds); eg.renderOrder = -1;
+      this.pEarth = eg;
+      this.scene.add(this.pSky, this.pStars, this.pEarth);
+    }
+    this.pSky.material.uniforms.top.value.set(S.top);
+    this.pSky.material.uniforms.bottom.value.set(S.bottom);
+    this.sky.visible = false; this.pSky.visible = true;
+    this.pStars.visible = this.pEarth.visible = P.id === 'moon';
+    this.scene.fog.color.set(S.fog);
+    if (this.scene.background?.isColor) this.scene.background.set(S.fog); else this.scene.background = new THREE.Color(S.fog);
+    // Marte tiene polvo en el aire (algo de bruma); en la Luna no hay aire: solo se difumina lo muy lejano
+    this.scene.fog.near = P.id === 'moon' ? 520 : 260; this.scene.fog.far = P.id === 'moon' ? 1150 : 760;
+    this.hemi.color.set(S.hemiTop); this.hemi.groundColor.set(S.hemiBottom); this.hemi.intensity = S.hemi;
+    this.sunLight.color.set(S.sun); this.sunLight.intensity = S.sunI; this.sunLight.position.copy(this._sunDir);
+  }
+
+  // Cráteres por procedimiento: uno como mucho por cada cuadro de 90 m (más en la Luna), de 6 a 46 m de radio,
+  // con su cuenco y su borde levantado. Regla: el cuenco nunca queda bajo la ruta (centro a más de R + 10 m) y, como
+  // todo el relieve, a menos de 16 m del camino se funde con la altura real de la ruta (ver vertexElev): el perfil
+  // por el que se rueda es siempre el del relieve real.
+  _craterAt(x, z) {
+    const P = this.planet, CELL = 90;
+    if (!this._craters) this._craters = new Map();
+    const ci = Math.floor(x / CELL), cj = Math.floor(z / CELL);
+    let off = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      const i = ci + a, j = cj + b, k = i * 1e6 + j;
+      let c = this._craters.get(k);
+      if (c === undefined) {
+        c = null;
+        if (hash(i * 31 + 7, j * 17 + 3) < P.craters) {
+          const r = hash(j * 13 + 1, i * 29 + 5), R = 6 + 40 * r * r;
+          const cx = (i + 0.25 + 0.5 * hash(i, j * 7 + 2)) * CELL, cz = (j + 0.25 + 0.5 * hash(j * 3, i + 9)) * CELL;
+          if (!this.nearestRoute(cx, cz, R + 10)) c = { cx, cz, R, d: (P.id === 'moon' ? 0.2 : 0.12) * R };
+        }
+        this._craters.set(k, c);
+      }
+      if (!c) continue;
+      const d = Math.hypot(x - c.cx, z - c.cz) / c.R;
+      if (d >= 1.8) continue;
+      const rim = c.d * 0.45;
+      off += d < 1 ? c.d * (d * d - 1) + rim * d ** 4 : rim * (1 - (d - 1) / 0.8) ** 2;
+    }
+    return off;
+  }
+
+  // Color del suelo: manchas grandes y suaves entre los tonos del sitio, más oscuro en las paredes empinadas
+  _planetGround(x, z, gi, gj, cm) {
+    const P = this._pGround, S = 160;
+    const fx = x / S, fz = z / S, x0 = Math.floor(fx), z0 = Math.floor(fz), tx = fx - x0, tz = fz - z0;
+    const sm = (t) => t * t * (3 - 2 * t), v = (i, j) => hash(i * 17 + 3, j * 31 + 11);
+    const n = (v(x0, z0) * (1 - sm(tx)) + v(x0 + 1, z0) * sm(tx)) * (1 - sm(tz)) + (v(x0, z0 + 1) * (1 - sm(tx)) + v(x0 + 1, z0 + 1) * sm(tx)) * sm(tz);
+    const f = n * (P.length - 1), k = Math.min(P.length - 2, Math.floor(f));
+    const c = TMP_C.copy(P[k]).lerp(P[k + 1], f - k);
+    const gx = (this.vertexElev(gi + 1, gj) - this.vertexElev(gi - 1, gj)) / (2 * cm), gz = (this.vertexElev(gi, gj + 1) - this.vertexElev(gi, gj - 1)) / (2 * cm);
+    const sl = Math.hypot(gx, gz);
+    if (sl > 0.45) c.lerp(sl > 0.9 ? this._pDark : this._pCliff, Math.min(1, (sl - 0.45) / 0.45));
+    // sombreado del relieve según el sol (sin aire, en la Luna las sombras son mucho más duras): así se ven los
+    // cráteres y las lomas, que con la luz difusa del cartoon quedaban planos
+    const D = this._sunDir, nl = Math.hypot(gx, 1, gz), lit = (-gx * D.x + D.y - gz * D.z) / nl - D.y;
+    c.offsetHSL(0, 0, Math.max(-0.3, Math.min(0.2, lit * (this.planet.id === 'moon' ? 0.9 : 0.55))));
+    return c;
+  }
+
+  // Piedras y rocas sueltas (piedras pequeñas casi todas, alguna roca grande), nunca a menos de 2,5 m del camino
+  _planetRocks(group, X0, Z0, X1, Z1) {
+    const P = this.planet, h0 = this.h0, list = [], dens = 0.07 * P.rocks;
+    for (let x = Math.ceil(X0 / 4) * 4; x < X1; x += 4) for (let z = Math.ceil(Z0 / 4) * 4; z < Z1; z += 4) {
+      const r = hash(Math.round(x * 3) + 11, Math.round(z * 5) + 7);
+      if (r > dens) continue;
+      const px = x + (hash(z, x) - 0.5) * 3.6, pz = z + (hash(x * 7, z) - 0.5) * 3.6;
+      const sz = 0.12 + 1.7 * Math.pow(hash(Math.round(px * 13), Math.round(pz * 17)), 7);
+      if (this._nearPath(px, pz, 2.5 + sz) || this.nearestRoute(px, pz, 3 + sz)) continue;
+      list.push([px, pz, sz, r / dens]);
+    }
+    if (!list.length) return;
+    this._rockGeo ||= new THREE.DodecahedronGeometry(1, 0);
+    this._rockMat ||= new THREE.MeshLambertMaterial({ flatShading: true });
+    const im = new THREE.InstancedMesh(this._rockGeo, this._rockMat, list.length);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
+    list.forEach(([x, z, s, u], k) => {
+      e.set(u * 6.28, hash(k, 3) * 6.28, hash(3, k) * 0.6);
+      m4.compose(p.set(x, this.surfaceAt(x, z) - h0 + s * 0.2, z), q.setFromEuler(e), sc.set(s * (0.8 + u * 0.5), s * (0.45 + hash(k, 9) * 0.35), s * (0.7 + hash(9, k) * 0.5)));
+      im.setMatrixAt(k, m4);
+      im.setColorAt(k, this._pRock[Math.floor(hash(k, 21) * this._pRock.length)]);
+    });
+    im.computeBoundingSphere();
+    group.add(im);
+  }
+
   _demTile(tx, ty) {
     const k = tx + '/' + ty;
     if (!this.dems.has(k)) {
       const p = (async () => {
+        if (this.planet) {
+          try { return await planetDemTile(this.planet, tx, ty, y2lat, x2lon); }
+          catch (e) { this.failed++; console.warn('Relieve del planeta no disponible', tx, ty, e); return null; }
+        }
         // En España, el relieve de 5 m del IGN (ver mdt.js); lo que falte (mar, frontera) se completa con Terrarium
         let mdt = null;
         if (this.mdt) {
@@ -594,6 +742,7 @@ export class SceneCartoon {
     let h = this.demAt(fx, fy);
     const lat = y2lat(fy), lon = x2lon(fx);
     const [x, z] = this.xz(lat, lon);
+    if (this.planet && !isNaN(h)) h += this._craterAt(x, z);
     let q = this._nearestFlat(x, z, 18);
     if (isNaN(h)) h = q && !isNaN(this.relev[q.i]) ? this.relev[q.i] : this.h0;
     // Calle muy por encima del relieve sin puente en el mapa (el modelo de 30 m emborrona tajos y barrancos):
@@ -1154,6 +1303,7 @@ export class SceneCartoon {
   // se dibuja lo neutro (un edificio normal o nada) y queda anotado en la revisión. Nunca se inventa.
   _osmDetails() {
     if (this.osmP) return this.osmP;
+    if (this.planet) return (this.osmP = Promise.resolve());
     const { route } = this;
     const key = 'rodillo3d.osm4.' + (route.name || '') + '.' + Math.round(route.total);
     this.osmP = (async () => {
@@ -1489,7 +1639,7 @@ export class SceneCartoon {
       const dems = [];
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) dems.push(this._demTile(tx + i, ty + j).p);
       // En España, edificios del Catastro: llegan después (tarda) y cambian las casas de los trozos que aún no se ven
-      this._catastro(tx, ty, (c, parts) => {
+      if (!this.planet) this._catastro(tx, ty, (c, parts) => {
         const apply = () => {
           if (gen !== this.gen || !t.data || !parts.length) return;
           this._useCatastro(t.data, new Map([[c, parts]]));
@@ -1500,7 +1650,7 @@ export class SceneCartoon {
       });
       const sigP = this.sigpac ? sigpacTile(tx, ty).catch(() => null) : null;
       let mvt = null;
-      if (this.mvtUrl) {
+      if (this.mvtUrl && !this.planet) {
         for (let a = 1; a <= 3 && !mvt; a++) {
           try {
             const res = await fetch(this.mvtUrl.replace('{z}', Z).replace('{x}', tx).replace('{y}', ty));
@@ -2334,7 +2484,7 @@ export class SceneCartoon {
     this.crowds?.delete(c.key);
     if (!c.group) return;
     this.scene.remove(c.group);
-    const shared = new Set([this.treeGeo.trunk, this.treeGeo.crown, ...Object.values(this.props || {})]);
+    const shared = new Set([this.treeGeo.trunk, this.treeGeo.crown, this._rockGeo, ...Object.values(this.props || {})]);
     c.group.traverse((o) => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); o.dispose?.(); });
     c.group = null;
   }
@@ -2355,6 +2505,7 @@ export class SceneCartoon {
     const areas = data.areas.filter((a) => a.x1 >= cX0 && a.x0 <= cX1 && a.z1 >= cZ0 && a.z0 <= cZ1);
     c.fields = areas.filter((a) => a.cls === 'track' || a.cls === 'pitch' || a.cls === 'stadium'); // el público no se pone en pistas ni campos
     const tmp = new THREE.Color();
+    const cm0 = Math.abs(cX1 - cX0) / N || 8; // metros entre vértices
     const rural = new Uint8Array(nv); // 1 = campo sin cartografiar (parcelas)
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
       const gi = gi0 + i, gj = gj0 + j, v = j * (N + 1) + i;
@@ -2400,6 +2551,7 @@ export class SceneCartoon {
         const sl = Math.hypot(gx, gz);
         if (sl > 0.84) { cl = sl > 1.2 ? CLIFF_DARK : CLIFF; rural[v] = 0; }
       }
+      if (this.planet) { cl = this._planetGround(x, z, gi, gj, cm0); rural[v] = 0; }
       const n = (hash(gi, gj) - 0.5) * 0.06; // pequeña variación de tono
       tmp.copy(cl).offsetHSL(0, 0, n);
       col[v * 3] = tmp.r; col[v * 3 + 1] = tmp.g; col[v * 3 + 2] = tmp.b;
@@ -3192,6 +3344,7 @@ export class SceneCartoon {
       inst(this.props.bench, benches.slice(0, 200));
     }
 
+    if (this.planet) this._planetRocks(group, cX0, cZ0, cX1, cZ1);
     this.scene.add(group);
     c.group = group;
     // superficies sobre las que se rueda (para colocar al ciclista sobre lo que se ve)
@@ -3412,6 +3565,7 @@ export class SceneCartoon {
     cam.position.set(cx, cy, cz);
     cam.lookAt(tgt);
     this.sky.position.copy(cam.position);
+    if (this.pSky) for (const o of [this.pSky, this.pStars, this.pEarth]) o?.position.copy(cam.position);
   }
 
   // ---------- Dibujado y carga ----------
@@ -3463,7 +3617,7 @@ export class SceneCartoon {
       }
     }
     this.brand?.tick(performance.now() / 1000);
-    if (this._overview) this.sky.position.copy(this.camera.position);
+    if (this._overview) { this.sky.position.copy(this.camera.position); if (this.pSky) for (const o of [this.pSky, this.pStars, this.pEarth]) o?.position.copy(this.camera.position); }
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -3471,7 +3625,7 @@ export class SceneCartoon {
 
   // Clima (weather.js): cielo, luz, niebla, lluvia y nieve
   applyWeather(w, dt) {
-    if (!this.renderer || !this.riderGroup) return;
+    if (!this.renderer || !this.riderGroup || this.planet) return;
     if (!this.wx) this.wx = new ToonWeather(this);
     this.wx.update(w, dt);
   }
@@ -3654,7 +3808,7 @@ function dirtRibbon(sc, m, pts, w, dy, track) {
     const py = sc._pathY(dense[k], dense[k + 1], w / 2 + 0.5); // regla del perfil: por donde pasa el ciclista
     const row = prof.map(([t, c, o]) => {
       const x = dense[k] - dz * (t * w) / 2, z = dense[k + 1] + dx * (t * w) / 2;
-      const col = tmp.copy(DIRT[c]).offsetHSL(0, 0, (hash(Math.round(x * 4), Math.round(z * 4)) - 0.5) * 0.07).clone();
+      const col = tmp.copy((sc.planet ? sc._pDirt : DIRT)[c]).offsetHSL(0, 0, (hash(Math.round(x * 4), Math.round(z * 4)) - 0.5) * 0.07).clone();
       return { v: [x, (isNaN(py) ? sc.surfaceAt(x, z) : py) - sc.h0 + dy + o, z], col };
     });
     if (prev) {

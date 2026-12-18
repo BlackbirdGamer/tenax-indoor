@@ -1,35 +1,36 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=188';
-import { BikePhysics } from './physics.js?v=188';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=188';
-import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=188';
-import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=188';
-import { readActivityFiles, summarize } from './activity.js?v=188';
-import { Scene3D } from './scene.js?v=188';
-import { Hud, toast } from './hud.js?v=188';
-import { download } from './tcx.js?v=188';
-import { buildFit } from './fit.js?v=188';
-import { Bridge } from './connect.js?v=188';
-import { PlaceNamer } from './places.js?v=188';
-import { ViewerSim } from './viewsim.js?v=188';
-import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=188';
-import { initCreator } from './creator.js?v=188';
-import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=188';
-import { TrainerDiag } from './diag.js?v=188';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=189';
+import { BikePhysics } from './physics.js?v=189';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=189';
+import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=189';
+import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=189';
+import { readActivityFiles, summarize } from './activity.js?v=189';
+import { Scene3D } from './scene.js?v=189';
+import { Hud, toast } from './hud.js?v=189';
+import { download } from './tcx.js?v=189';
+import { buildFit } from './fit.js?v=189';
+import { Bridge } from './connect.js?v=189';
+import { PlaceNamer } from './places.js?v=189';
+import { ViewerSim } from './viewsim.js?v=189';
+import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=189';
+import { initCreator } from './creator.js?v=189';
+import { planetOf, toVirtual, PLANET_ROUTES, PLANETS, loadPlanetWindow } from './planets.js?v=189';
+import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=189';
+import { TrainerDiag } from './diag.js?v=189';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=188';
-import { Weather, PRESETS } from './weather.js?v=188';
-import { initShop, renderShop, stopShopPreview, releaseShopPreview, points, pointsFor, shopState, setShopState, equipped } from './shop.js?v=188';
-import { initAchv, renderAchv, achvCheck, achvOverview, achvSummaryText } from './achievements.js?v=188';
-import { showHome3D, releaseHome3D } from './home3d.js?v=188';
-import { initBoxDrag } from './boxdrag.js?v=188';
-import { ringsHtml, statsHtml, saveGoals } from './homestats.js?v=188';
-import { LiveCast, liveIdentity, liveLink } from './live.js?v=188';
-import { OutdoorRide } from './outdoor.js?v=188';
-import { activeRace, loadRace, initRaceUI } from './race.js?v=188';
-import { Race, fmtHMS, country3 } from './compe.js?v=188';
-import { initCompeUI } from './compe-ui.js?v=188';
-import { flagImg } from './flags.js?v=188';
+import { MiniEarth } from './minimap3d.js?v=189';
+import { Weather, PRESETS } from './weather.js?v=189';
+import { initShop, renderShop, stopShopPreview, releaseShopPreview, points, pointsFor, shopState, setShopState, equipped } from './shop.js?v=189';
+import { initAchv, renderAchv, achvCheck, achvOverview, achvSummaryText } from './achievements.js?v=189';
+import { showHome3D, releaseHome3D } from './home3d.js?v=189';
+import { initBoxDrag } from './boxdrag.js?v=189';
+import { ringsHtml, statsHtml, saveGoals } from './homestats.js?v=189';
+import { LiveCast, liveIdentity, liveLink } from './live.js?v=189';
+import { OutdoorRide } from './outdoor.js?v=189';
+import { activeRace, loadRace, initRaceUI } from './race.js?v=189';
+import { Race, fmtHMS, country3 } from './compe.js?v=189';
+import { initCompeUI } from './compe-ui.js?v=189';
+import { flagImg } from './flags.js?v=189';
 const mini = new MiniEarth('minimap3d');
 mini.onFail = () => { $('minimap3d').hidden = true; $('minimap').hidden = false; };
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
@@ -51,7 +52,7 @@ function miniTick(now) {
 const namer = new PlaceNamer();
 
 // Al subir la versión, añade arriba en novedades.json lo que trae (se enseña antes de actualizar).
-const APP_VERSION = 'v0.9.113';
+const APP_VERSION = 'v0.9.114';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -407,7 +408,9 @@ function routeCard(key, title, sub, del) {
     (del ? `<button class="del" data-del="${key}">Borrar</button>` : '<span></span>') + '</div>';
 }
 async function renderRoutes() {
-  $('tab-app').innerHTML = SAMPLES.map((x, i) => routeCard('s' + i, x.label, x.meta)).join('');
+  $('tab-app').innerHTML = SAMPLES.map((x, i) => routeCard('s' + i, x.label, x.meta)).join('') +
+    '<h4 class="rl-head">Fuera de la Tierra</h4>' +
+    PLANET_ROUTES.map((r) => routeCard('p' + r.id, r.name, `${PLANETS[r.planet].name} · ${fmtN(r.km, 1)} km · +${fmtN(r.gain)} m · ${r.desc}`)).join('');
   let mine = [];
   try { mine = await myRoutes.list(); } catch (e) { console.warn(e); }
   $('mine-list').innerHTML = mine.length
@@ -421,14 +424,24 @@ async function pickRoute(key) {
   $('btn-start').disabled = true;
   $('rd-save-wrap').hidden = true;
   if (key[0] === 'w') return pickWorld(key);
+  if (key[0] === 'p') {
+    // Marte y la Luna: el GPX y el relieve de alrededor ya están recortados en samples/ (ver planets.js)
+    const r = PLANET_ROUTES.find((o) => 'p' + o.id === key);
+    $('rd-name').textContent = r.name;
+    setRouteStatus('Cargando ruta…');
+    try { await loadPlanetWindow(`samples/planet-${r.id}.dem.json?v=189`); } catch (e) { console.warn('Relieve recortado no disponible', e); }
+    const t = await (await fetch(`samples/planet-${r.id}.gpx?v=189`)).text();
+    if (selectedKey === key) await loadText(t, r.name, r.name);
+    return;
+  }
   if (key[0] === 's') {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
     setRouteStatus('Cargando ruta…');
-    const r = await fetch(x.file + '?v=188');
+    const r = await fetch(x.file + '?v=189');
     await loadText(await r.text(), x.label, x.label);
     // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=188';
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=189';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
@@ -608,13 +621,25 @@ async function loadText(text, fallbackName, forceName) {
   try {
     setRouteStatus('Procesando ruta…');
     const { name, pts, type } = parseGpx(text);
-    await fillMissingElevation(pts, (p) => setRouteStatus(`Obteniendo altitudes… ${Math.round(p * 100)} %`));
+    // Rutas de Marte y de la Luna (<type>mars</type> o moon): se pasan a coordenadas virtuales (ver planets.js)
+    const pl = planetOf(type);
+    if (pl) toVirtual(pl, pts);
+    else await fillMissingElevation(pts, (p) => setRouteStatus(`Obteniendo altitudes… ${Math.round(p * 100)} %`));
     route = buildRoute(forceName || (name && name !== 'Ruta' ? name : fallbackName), pts);
     route.type = type;
+    route.planet = pl?.id; route.world = pl;
+    // Fuera de la Tierra no hay clima ni 3D de Google: siempre cartoon y sin elegir el tiempo
+    $('route-detail').querySelector('.wx-row').hidden = !!pl;
+    $('route-detail').querySelector('.gfx').hidden = !!pl;
+    $('rd-planet').hidden = !pl;
+    $('set-wxResist').closest('label').style.display = pl ? 'none' : '';
+    if (pl) $('rd-planet').textContent = `${pl.name}: gravedad ${String(pl.g).replace('.', ',')} m/s² (${Math.round((pl.g / 9.81) * 100)} % de la Tierra)` +
+      `${pl.rho ? ', aire muy fino' : ', sin aire'}. La pendiente que llega al rodillo se ajusta a esa gravedad. ${pl.credit}.`;
     try { compeUI?.refresh(); } catch (e) { console.warn('Ritmos', e); }
     const climbs = route.climbs.length;
     setRouteStatus(
-      `${(route.total / 1000).toFixed(1)} km · +${Math.round(route.gain)} m · ${climbs} subida${climbs === 1 ? '' : 's'} · bici de ${bikeKind() === 'montana' ? 'montaña' : 'carretera'}`
+      `${(route.total / 1000).toFixed(1)} km · +${Math.round(route.gain)} m · ${climbs} subida${climbs === 1 ? '' : 's'} · bici de ${bikeKind() === 'montana' ? 'montaña' : 'carretera'}` +
+      (pl ? ` · en ${pl.name}` : '')
     );
     $('btn-start').disabled = false;
   } catch (e) {
@@ -1049,17 +1074,18 @@ async function startSession(m) {
   readSettings();
   physics.riderKg = settings.riderKg;
   physics.bikeKg = settings.bikeKg;
+  physics.setWorld(route.world || null);
   $('setup').hidden = true;
   $('hud').hidden = false;
   // En móvil y tableta se liberan los ciclistas 3D del inicio y de la tienda (cada uno tiene su propio WebGL):
   // el iPhone le quita el lienzo a la vista de la ruta si falta memoria y se queda en gris.
   if (/iPad|iPhone|Android|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent))) { releaseHome3D(); releaseShopPreview(); }
-  const toon = settings.graphics === 'toon';
+  const toon = settings.graphics === 'toon' || !!route.planet;
   $('cesium').hidden = toon;
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=188');
+      const { SceneCartoon } = await import('./cartoon.js?v=189');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
@@ -1083,12 +1109,14 @@ async function startSession(m) {
   scene.raceType = settings.raceType; // avituallamientos civiles o militares (gráficos cartoon)
   scene.setRoute(route, bikeKind());
   if (!toon) namer.setRoute(route);
-  setupMini(toon);
-  weather.configure({ mode: settings.weather, hour: settings.weatherHour }, route.lat[0], route.lon[0], true);
+  setupMini(toon && !route.planet); // el minimapa realista es de la Tierra
+  // Marte y la Luna: cielo y luz propios (cartoon.js), sin clima de la Tierra
+  weather.configure(route.planet ? { mode: 'clear', hour: 'noon' } : { mode: settings.weather, hour: settings.weatherHour }, route.lat[0], route.lon[0], true);
+  $('wx-box').hidden = !!route.planet;
   weather.tick(0, route.lat[0], route.lon[0]);
   scene.applyWeather?.(weather, 0);
   wxHud(true);
-  if (mode === 'viewer') vsim.reset(route, { ftp: settings.ftp, riderKg: settings.riderKg, bikeKg: settings.bikeKg });
+  if (mode === 'viewer') vsim.reset(route, { world: route.world, ftp: settings.ftp, riderKg: settings.riderKg, bikeKg: settings.bikeKg });
   // Gráficos realistas: solo la vista de pájaro (es la que se ve pulida con el 3D de Google)
   $('btn-cam').hidden = !toon;
   $('vw-cam').hidden = !toon;
@@ -1145,7 +1173,8 @@ document.addEventListener('visibilitychange', () => {
 
 // Pendiente que se manda al rodillo: la de la pantalla, con la dificultad de Ajustes (100 % = exacta)
 function trainerGrade(g) {
-  const k = settings.difficulty / 100;
+  // en Marte o la Luna, la subida pesa lo que pesa allí (el rodillo simula la gravedad de la Tierra)
+  const k = (settings.difficulty / 100) * (route?.world ? route.world.g / 9.80665 : 1);
   return g < 0 && settings.descent === 'half' ? g * 0.5 * k : g * k;
 }
 
@@ -1160,7 +1189,7 @@ function weatherHeadwind() {
   return -Math.cos(rel) * weather.cur.wind * 0.65;
 }
 function updateWeatherPhysics(dt, here) {
-  const k = settings.wxResist === 'off' ? 0 : settings.wxResist === 'half' ? 0.5 : 1;
+  const k = settings.wxResist === 'off' || route.planet ? 0 : settings.wxResist === 'half' ? 0.5 : 1;
   const t = weather.temp;
   physics.env.headwind = weatherHeadwind() * k;
   physics.env.crrMul = 1 + k * (0.25 * weather.wet + 0.4 * weather.cover);

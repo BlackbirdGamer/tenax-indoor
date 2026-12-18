@@ -3,9 +3,9 @@
 // ruta: todo se coloca fuera de la calzada (con su anchura real del mapa), no se mete en edificios ni en otra pasada
 // de la propia ruta, y se apoya en el suelo que haya en cada pata. Se crea al acercarse y se quita al dejarlo atrás.
 import * as THREE from 'three';
-import { makeFeed, tickPeople } from './feed.js?v=188';
-import { RoadFans } from './fans.js?v=188';
-import { BRANDS } from './shop-brands.js?v=188';
+import { makeFeed, tickPeople } from './feed.js?v=189';
+import { RoadFans } from './fans.js?v=189';
+import { BRANDS } from './shop-brands.js?v=189';
 
 const OLIVE = '#4b5320', OLIVE_D = '#353b16', ORANGE = '#ff6a13', WHITE = '#f6f6f2', INK = '#17181b';
 const WORD = BRANDS.find((b) => b.id === 'tenax')?.word;
@@ -256,13 +256,14 @@ export class TenaxBrand {
     const feeds = [];
     for (let f = step; f < T - (mil ? 3000 : 5000); f += step) feeds.push(f);
     if (!feeds.length && T >= (mil ? 8000 : 20000)) feeds.push(T / 2);
+    if (sc.planet) feeds.length = 0; // en Marte y en la Luna no hay avituallamientos ni público (sin aire)
     feeds.forEach((f, k) => {
       // que no coincida con un cartel
       for (const it of this.items) if (Math.abs(it.d - f) < 250) f += 400;
       this.items.push({ d: f, kind: 'feed', mil, variant: k, side: k % 2 ? -1 : 1 });
     });
     this.people = new Map();
-    this.fans = new RoadFans(sc, this); // público por la carretera (normas en fans.js)
+    this.fans = sc.planet ? null : new RoadFans(sc, this); // público por la carretera (normas en fans.js)
   }
 
   // movimiento de los voluntarios y soldados (cada fotograma, solo los puestos cercanos)

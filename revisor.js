@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { parseGpx, fillMissingElevation, buildRoute } from './js/gpx.js?v=119';
 import { SceneCartoon } from './js/cartoon.js?v=119';
+import { planetOf, toVirtual, loadPlanetWindow } from './js/planets.js?v=189'; // misma versión que importa cartoon.js
 
 const Q = new URLSearchParams(location.search);
 const out = document.getElementById('out');
@@ -28,9 +29,13 @@ async function main() {
   const key = Q.get('ruta') || 'legion';
   const file = ROUTES[key] || key;
   log('Cargando ruta ' + file);
-  const { name, pts } = parseGpx(await (await fetch(file)).text());
-  await fillMissingElevation(pts);
+  const { name, pts, type } = parseGpx(await (await fetch(file)).text());
+  // Marte y la Luna (ruta=marte-gale, luna-tranquilidad… o el GPX): coordenadas virtuales y relieve recortado
+  const pl = planetOf(type);
+  if (pl) { toVirtual(pl, pts); await loadPlanetWindow(file.replace(/\.gpx$/, '.dem.json')).catch(() => {}); }
+  else await fillMissingElevation(pts);
   const route = buildRoute(name, pts);
+  route.planet = pl?.id; route.world = pl;
   if (ROUTES[key]) route.osmUrl = file.replace(/\.gpx$/, Q.get('osm') ? '.osm-' + Q.get('osm') + '.json' : '.osm.json') + '?v=119';
   const s = new SceneCartoon('toon');
   if (Q.get('sinfoto')) s.noOrtho = true;

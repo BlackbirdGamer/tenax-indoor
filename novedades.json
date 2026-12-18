@@ -2,6 +2,15 @@
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
     {
+      "version": "v0.9.114",
+      "fecha": "2026-12-18",
+      "novedades": [
+        "Rutas: nuevo apartado «Fuera de la Tierra» con 7 rutas en Marte y la Luna: Olympus Mons, Valles Marineris, cráter Gale, cráter Jezero, Mar de la Tranquilidad (Apolo 11), Rima Hadley (Apolo 15) y cráter Tycho.",
+        "El relieve es el real de cada sitio (mapas de la NASA); el cielo, el color del suelo, las rocas y los cráteres se generan para cada planeta, sin público ni avituallamientos.",
+        "Pedaleas con la gravedad de allí: en Marte pesa el 38 % y en la Luna el 17 %; la pendiente que llega al rodillo se ajusta a esa gravedad y no hay viento ni lluvia."
+      ]
+    },
+    {
       "version": "v0.9.113",
       "fecha": "2026-12-18",
       "novedades": [

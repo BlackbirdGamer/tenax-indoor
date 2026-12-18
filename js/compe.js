@@ -6,8 +6,8 @@
 // 1 a 3 rivales acaban por debajo). Los rivales ruedan con la misma física que el usuario (más lentos en las subidas,
 // más rápidos en las bajadas), cada uno con su estilo (escalador, rodador o regular): por eso se adelantan unos a
 // otros por el camino. Todo se calcula al salir: el tiempo en que cada rival pasa por cada punto de la ruta.
-import { BikePhysics } from './physics.js?v=188';
-import { ITEMS, ITEM, brandName } from './shop-data.js?v=188';
+import { BikePhysics } from './physics.js?v=189';
+import { ITEMS, ITEM, brandName } from './shop-data.js?v=189';
 
 const KEY = 'rodillo3d.compe';
 export const LEVELS = {
@@ -111,6 +111,7 @@ function powerAt(P, g, fc = 1) {
 // que pasa por cada punto de la ruta.
 export function simulate(route, P, { kg = 75, bikeKg = 9, fc = 1, record = false } = {}) {
   const ph = new BikePhysics({ riderKg: kg, bikeKg });
+  ph.setWorld(route.world || null); // Marte o la Luna
   const n = route.n, step = route.step, total = route.total;
   const tAt = record ? new Float32Array(n) : null;
   let d = 0, t = 0, next = 1;
