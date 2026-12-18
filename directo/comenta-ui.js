@@ -71,6 +71,7 @@ export function initComenta({ $ }) {
   // Dos comentaristas: uno narra (tono oscuro) y el otro comenta (tono claro)
   const WHO = { n: 'Narrador', c: 'Comentarista' };
   function show(c) {
+    list.textContent = ''; // solo el último comentario: el recuadro no debe tapar el 3D
     for (const part of c.parts || [{ who: 'n', text: c.text }]) {
       const li = document.createElement('li'), b = document.createElement('b');
       li.className = 'w-' + part.who + (c.pri >= 3 && part.who === 'n' ? ' hot' : '');

@@ -1,53 +1,45 @@
-/* TENAX Live · comentarista: micrófono metálico de radio + texto casi transparente, minimizable */
-.cmt { position: absolute; left: 8px; top: calc(140px + env(safe-area-inset-top)); z-index: 2; display: flex; align-items: flex-start; gap: 6px; width: min(400px, calc(100% - 150px)); pointer-events: none; }
+/* TENAX Live · comentarista: micrófono de radio + texto casi transparente, pequeño y minimizable.
+   Norma del CEO (18-dic): que predomine siempre el 3D. Solo el último comentario, letra pequeña, arriba a la izquierda. */
+.cmt { position: absolute; left: 8px; top: calc(132px + env(safe-area-inset-top)); z-index: 2; display: flex; align-items: flex-start; gap: 4px; width: min(330px, calc(100% - 130px)); pointer-events: none; }
 .cmt[hidden] { display: none; }
-.cmt-mic { pointer-events: auto; position: relative; flex: none; width: 46px; height: 68px; padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 2px 5px rgba(0,0,0,.55)); transition: width .25s, height .25s, opacity .25s; -webkit-tap-highlight-color: transparent; }
+.cmt-mic { pointer-events: auto; position: relative; flex: none; width: 24px; height: 36px; padding: 0; border: 0; background: none; cursor: pointer; opacity: .85; filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)); -webkit-tap-highlight-color: transparent; }
 .cmt-mic svg { width: 100%; height: 100%; display: block; }
-.cmt-mic i { position: absolute; right: 1px; top: 0; width: 11px; height: 11px; border-radius: 50%; background: var(--red, #ff3b30); border: 2px solid #fff; display: none; }
+.cmt-mic i { position: absolute; right: -2px; top: -1px; width: 8px; height: 8px; border-radius: 50%; background: var(--red, #ff3b30); border: 1.5px solid #fff; display: none; }
 .cmt-mic.new i { display: block; animation: blink 1.4s infinite; }
 .cmt-mic.talk svg { animation: cmtTalk .9s ease; transform-origin: 50% 90%; }
-@keyframes cmtTalk { 0%, 100% { transform: none; } 20% { transform: rotate(-7deg) scale(1.06); } 45% { transform: rotate(5deg) scale(1.04); } 70% { transform: rotate(-3deg); } }
-.cmt-box { pointer-events: auto; flex: 1; min-width: 0; background: rgba(20,24,12,.22); border: 1px solid rgba(255,255,255,.16); border-radius: 12px; padding: 5px 9px 8px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.95), 0 0 8px rgba(0,0,0,.6); }
-.cmt-box header { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
-.cmt-box header b { font: 800 12.5px/1 'Barlow Condensed', sans-serif; letter-spacing: .14em; opacity: .9; }
-.cmt-air { display: inline-flex; align-items: center; gap: 4px; font: 700 9.5px/1 Inter, sans-serif; letter-spacing: .08em; color: #ffd2cf; margin-right: auto; white-space: nowrap; }
-.cmt-air i { width: 6px; height: 6px; border-radius: 50%; background: var(--red, #ff3b30); animation: blink 1.4s infinite; }
-.cmt-box header button { flex: none; width: 30px; height: 26px; border: 0; border-radius: 8px; background: rgba(255,255,255,.14); color: #fff; font-size: 14px; line-height: 1; cursor: pointer; text-shadow: none; }
-.cmt-box header button:hover, .cmt-box header button:focus-visible { background: rgba(255,255,255,.28); }
-#cmt-min { font-size: 18px; font-weight: 700; }
-.cmt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.cmt-list li { font-size: 14px; line-height: 1.28; font-weight: 600; overflow-wrap: anywhere; border-radius: 9px; padding: 4px 8px 5px; border-left: 3px solid; }
-.cmt-list li b { display: block; font: 800 9.5px/1.2 Inter, sans-serif; letter-spacing: .1em; text-transform: uppercase; opacity: .85; }
-/* el narrador, tono oscuro; el comentarista, tono claro */
-.cmt-list li.w-n { background: rgba(20,24,12,.5); border-color: var(--orange, #ff6a13); color: #fff; }
-.cmt-list li.w-n b { color: #ffb37a; }
-.cmt-list li.w-c { background: rgba(246,244,236,.3); border-color: #f6f4ec; color: #fffbe9; }
-.cmt-list li.w-c b { color: #fff; }
-.cmt-list li:first-child { animation: cmtIn .45s ease; }
-.cmt-list li.hot:first-child { font-size: 15px; }
-.cmt-list li:nth-child(2) { font-size: 12.5px; opacity: .8; }
-.cmt-list li:nth-child(3) { font-size: 12px; opacity: .55; }
-.cmt-list:empty::before { content: 'El comentarista entra en antena en cuanto lleguen datos…'; font-size: 13px; opacity: .7; }
-.cmt-beca { margin: 6px 0 0; padding-top: 4px; border-top: 1px dashed rgba(255,255,255,.28); font-size: 10.5px; line-height: 1.25; font-style: italic; color: #ffe08a; opacity: .92; }
-@keyframes cmtIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: none; } }
+@keyframes cmtTalk { 0%, 100% { transform: none; } 25% { transform: rotate(-6deg); } 60% { transform: rotate(4deg); } }
+.cmt-box { pointer-events: auto; flex: 1; min-width: 0; background: rgba(20,24,12,.12); border-radius: 8px; padding: 2px 5px 3px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.95), 0 0 6px rgba(0,0,0,.7); }
+.cmt-box header { display: flex; align-items: center; gap: 4px; height: 18px; }
+.cmt-box header b { font: 800 9.5px/1 'Barlow Condensed', sans-serif; letter-spacing: .12em; opacity: .7; }
+.cmt-air { display: inline-flex; align-items: center; margin-right: auto; font-size: 0; }
+.cmt-air i { width: 5px; height: 5px; border-radius: 50%; background: var(--red, #ff3b30); animation: blink 1.4s infinite; }
+.cmt-box header button { flex: none; width: 22px; height: 18px; padding: 0; border: 0; border-radius: 5px; background: rgba(255,255,255,.1); color: #fff; font-size: 10px; line-height: 1; cursor: pointer; text-shadow: none; opacity: .8; }
+.cmt-box header button:hover, .cmt-box header button:focus-visible { background: rgba(255,255,255,.25); opacity: 1; }
+#cmt-min { font-size: 13px; font-weight: 700; }
+.cmt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column-reverse; gap: 1px; }
+.cmt-list li { font-size: 12px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; padding: 0 0 0 5px; border-left: 2px solid; }
+.cmt-list li b { display: none; } /* quién habla lo dice el color: narrador con raya naranja, comentarista en tono claro */
+.cmt-list li.w-n { border-color: var(--orange, #ff6a13); color: #fff; }
+.cmt-list li.w-c { border-color: rgba(246,244,236,.8); color: #fff3cf; font-weight: 500; font-style: italic; }
+.cmt-list li:first-child { animation: cmtIn .4s ease; }
+.cmt-list:empty::before { content: 'En antena en cuanto lleguen datos…'; font-size: 11px; opacity: .6; }
+.cmt-beca { margin: 2px 0 0; font-size: 8.5px; line-height: 1.2; font-style: italic; color: #ffe08a; opacity: .6; }
+@keyframes cmtIn { from { opacity: 0; } to { opacity: 1; } }
 /* recogido: solo el micrófono, pequeño y medio transparente */
 .cmt.min { width: auto; }
 .cmt.min .cmt-box { display: none; }
-.cmt.min .cmt-mic { width: 30px; height: 44px; opacity: .6; }
+.cmt.min .cmt-mic { width: 20px; height: 30px; opacity: .55; }
 .cmt.min .cmt-mic.new, .cmt.min .cmt-mic:hover { opacity: 1; }
-@media (max-width: 700px) {
-  .cmt { width: calc(100% - 132px); }
-  .cmt-mic { width: 36px; height: 54px; }
-  .cmt-list li { font-size: 13px; }
-  .cmt-list li:nth-child(2) { font-size: 12px; }
-  .cmt-list li:nth-child(3) { display: none; }
-}
+@media (min-width: 900px) { .cmt { width: 360px; } .cmt-list li { font-size: 13px; } }
 @media (orientation: landscape) and (max-height: 520px) {
-  .cmt { top: calc(124px + env(safe-area-inset-top)); width: min(250px, calc(100% - 440px)); }
-  .cmt-mic { width: 26px; height: 40px; }
-  .cmt-box { padding: 3px 7px 6px; }
-  .cmt-air { font-size: 0; gap: 0; }
-  .cmt-beca { font-size: 9.5px; margin-top: 3px; padding-top: 2px; }
-  .cmt-list li { font-size: 12.5px; } .cmt-list li:nth-child(n+2) { display: none; }
+  .cmt { top: calc(112px + env(safe-area-inset-top)); width: min(240px, calc(100% - 440px)); }
+  .cmt-list li { font-size: 11px; }
+  .cmt-beca { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .cmt-mic.talk svg, .cmt-list li:first-child { animation: none; } }
+/* Móvil en vertical (acordado con Directos): abajo a la izquierda, justo encima del panel de datos, para dejar libre
+   el centro del mapa. --ph = alto del panel, lo mantiene directo.js al abrirlo o cerrarlo. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .cmt { top: auto; bottom: calc(var(--ph, 132px) + 8px); width: calc(100% - 70px); align-items: flex-end; }
+  .cmt-box header b { display: none; }
+}
