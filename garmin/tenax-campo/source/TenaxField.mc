@@ -364,6 +364,14 @@ class TenaxField extends WatchUi.DataField {
         r -= (_dist - _liveDist).toNumber();
         return r < 0 ? 0 : r;
     }
+    // Km hechos: con ruta (curso en el Edge o carrera en TENAX Live) los de la RUTA, para que hechos + quedan = total;
+    // sin ruta, lo que marca el aparato
+    private function routeDone() as Float {
+        if (_pa != null && _toDest > 0.0) { return (_pt - _toDest).toFloat(); }
+        var tot = _live != null && liveOn() ? num(_live, "tot") : -1, r = liveRem();
+        if (tot > 0 && r >= 0) { return (tot - r).toFloat(); }
+        return _dist;
+    }
     private function liveOn() as Boolean {
         return _live != null && _liveCode == 200 && Time.now().value() - _liveAt < 420;
     }
@@ -813,7 +821,7 @@ class TenaxField extends WatchUi.DataField {
             var mins = t.hour * 60 + t.min + (_etaS / 60.0).toNumber();
             return [((mins / 60) % 24).toString() + ":" + (mins % 60).format("%02d"), "LLEGADA"];
         }
-        if (k == 3) { return [km(_dist), "KM HECHOS"]; }
+        if (k == 3) { return [km(routeDone()), "KM HECHOS"]; }
         if (k == 4) { return [clock(_timer / 1000), "TIEMPO"]; }
         if (k == 5) { return [(_speed * 3.6).format("%.1f"), "KM/H"]; }
         if (k == 6) { return [(_avgSpeed * 3.6).format("%.1f"), "KM/H MEDIA"]; }
@@ -890,7 +898,9 @@ class TenaxField extends WatchUi.DataField {
         for (var i = 1; i < n; i++) {
             var v = pf[i] as Number;
             var x1 = x + w * i / (n - 1), y1 = y + h - 1 - (v - lo) * (h - 4) / span;
-            dc.setColor(gradeColor(((v - (pf[i - 1] as Number)) * 100 / step).toNumber()), Graphics.COLOR_TRANSPARENT);
+            // color con la pendiente media de ~300 m alrededor del tramo (como ClimbPro: sin rayas por cada bache del track)
+            var ia = i - 2 < 0 ? 0 : i - 2, ib = i + 1 < n ? i + 1 : n - 1;
+            dc.setColor(gradeColor((((pf[ib] as Number) - (pf[ia] as Number)) * 100 / (step * (ib - ia))).toNumber()), Graphics.COLOR_TRANSPARENT);
             dc.fillPolygon([[x0, y0], [x1, y1], [x1, y + h], [x0, y + h]]);
             dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
             dc.setPenWidth(2); dc.drawLine(x0, y0, x1, y1); dc.setPenWidth(1);

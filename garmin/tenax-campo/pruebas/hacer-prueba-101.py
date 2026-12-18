@@ -27,12 +27,14 @@ while x<end:
     la,lo,e=at(x); g=(at(x+50)[2]-at(x-50)[2])/100*100
     v=max(7.0,min(36.0,26-1.3*g))/3.6
     p=80*9.81*v*math.sin(math.atan(g/100))+0.5*0.35*1.2*v**3+0.005*80*9.81*v
-    p=max(0,min(450,p)); hr+= (100+p/3.2-hr)*0.03
-    r=RecordMessage(); r.timestamp=ts; r.position_lat=la; r.position_long=lo; r.altitude=e; r.distance=x-76800.0; r.speed=v; r.power=int(p); r.heart_rate=int(hr); r.cadence=88 if p>0 else 0
+    p=max(0,min(420,p)); hr+= (min(178.0, 105+p/4.0)-hr)*0.02
+    r=RecordMessage(); r.timestamp=ts; r.position_lat=la; r.position_long=lo; r.altitude=e; r.distance=x-76800.0; r.speed=v; r.power=int(p); r.heart_rate=int(hr); r.cadence=(84 + int(g>6)*-8) if p>0 else 0
     recs.append(r); x+=v; ts+=1000
 b=FitFileBuilder(auto_define=True)
 fid=FileIdMessage(); fid.type=FileType.ACTIVITY; fid.manufacturer=Manufacturer.DEVELOPMENT.value; fid.product=0; fid.time_created=t0; fid.serial_number=1234
 b.add(fid)
+from fit_tool.profile.messages.sport_message import SportMessage
+sp=SportMessage(); sp.sport=Sport.CYCLING; sp.sub_sport=0; b.add(sp)
 ev=EventMessage(); ev.event=Event.TIMER; ev.event_type=EventType.START; ev.timestamp=t0; b.add(ev)
 b.add_all(recs)
 ev2=EventMessage(); ev2.event=Event.TIMER; ev2.event_type=EventType.STOP_ALL; ev2.timestamp=ts; b.add(ev2)
