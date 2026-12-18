@@ -532,12 +532,12 @@ class TenaxField extends WatchUi.DataField {
             dc.fillRectangle(bx + (bw * prev).toNumber(), y, (bw * (top - prev)).toNumber() - 1, 7);
             prev = top;
         }
-        if (_pow > 0) {
+        if (_pow > 0) { // marca de tus vatios: raya gruesa que cruza la barra (no baja hasta el número)
             var mx = bx + (bw * r).toNumber();
             dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
-            dc.fillPolygon([[mx - 6, y + 15], [mx + 6, y + 15], [mx, y + 8]]);
+            dc.fillRectangle(mx - 2, y - 3, 4, 13);
         }
-        y += 18;
+        y += 14;
         return y;
     }
     private function drawBigGrid(dc as Graphics.Dc, w as Number, h as Number, y as Number, fg as Number, bg as Number, round as Boolean) as Number {
@@ -607,20 +607,51 @@ class TenaxField extends WatchUi.DataField {
         }
     }
     private function drawBottom(dc as Graphics.Dc, w as Number, h as Number, y as Number, fg as Number, round as Boolean) as Void {
-        var xf = Graphics.FONT_XTINY, xh = dc.getFontHeight(xf);
-        // 4. Abajo: la subida que viene y el perfil de lo que queda (o el dibujo de tu recorrido)
-        var cl = liveOn() ? sub("cl") : null;
-        if (cl != null && num(cl, "l") > 0) {
-            var g = num(cl, "g");
-            dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w / 2, y, xf, (num(cl, "i") < 100 ? "SUBIENDO: " : "SUBIDA EN " + km(num(cl, "i")) + " · ") + km(num(cl, "l")) + " KM AL " + (g / 10).toString() + "," + (g % 10).toString() + "%", Graphics.TEXT_JUSTIFY_CENTER);
-            y += xh;
-        }
-        var gx = round ? w / 4 : 8, gw = round ? w / 2 : w - 16, gh = h - y - (round ? h / 12 : 4);
-        if (gh < 18) { return; }
+        // 4. Abajo, como ClimbPro: perfil coloreado por pendiente y debajo una franja con la pendiente y lo que queda.
+        //    Con TENAX Live y carrera: lo que viene. Sin directo: lo que llevas hecho (altitud real del aparato).
+        var xh = dc.getFontHeight(Graphics.FONT_XTINY);
+        var gx = round ? w / 4 : 6, gw = round ? w / 2 : w - 12, gh = h - y - (round ? h / 12 : 3) - (xh + 4);
+        if (gh < 24) { return; }
         var pfArr = liveOn() && _live != null ? (_live as Dictionary)["pf"] : null;
         if (pfArr instanceof Array && (pfArr as Array).size() > 2) { drawProfile(dc, pfArr as Array, gx, y + 2, gw, gh - 2, fg, false); }
         else if (_alts.size() > 2) { drawProfile(dc, _alts, gx, y + 2, gw, gh - 2, fg, true); }
+        else {
+            dc.setColor(fg == Graphics.COLOR_WHITE ? Graphics.COLOR_LT_GRAY : Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2, y + gh / 2 - xh / 2, Graphics.FONT_XTINY, "PERFIL AL RODAR 300 M", Graphics.TEXT_JUSTIFY_CENTER);
+        }
+        drawGradeStrip(dc, gx, y + gh + 2, gw, xh + 2);
+    }
+    // Franja de pendiente bajo el perfil (color de la pendiente, como en ClimbPro)
+    private function drawGradeStrip(dc as Graphics.Dc, x as Number, y as Number, w as Number, h as Number) as Void {
+        var cl = liveOn() ? sub("cl") : null;
+        var txt, g10;
+        if (cl != null && num(cl, "l") > 0) {
+            g10 = num(cl, "g");
+            var gs = (g10 / 10).toString() + "," + (g10 % 10).toString() + " %";
+            txt = num(cl, "i") < 100 ? "SUBIENDO · QUEDAN " + km(num(cl, "l")) + " KM · " + gs
+                                    : "SUBIDA EN " + km(num(cl, "i")) + " KM · " + km(num(cl, "l")) + " KM AL " + gs;
+        } else {
+            g10 = (_grade * 10.0).toNumber();
+            var ag = g10 < 0 ? -g10 : g10;
+            txt = "PENDIENTE " + (g10 < 0 ? "-" : "") + (ag / 10).toString() + "," + (ag % 10).toString() + " % · +" + _ascent.toString() + " M";
+        }
+        if (dc.getTextWidthInPixels(txt, Graphics.FONT_XTINY) > w - 4) { // pantalla estrecha (reloj redondo): versión corta
+            var ag2 = g10 < 0 ? -g10 : g10;
+            txt = (g10 < 0 ? "-" : "") + (ag2 / 10).toString() + "," + (ag2 % 10).toString() + " %" + (cl != null && num(cl, "l") > 0 ? " · " + km(num(cl, "l")) + " KM" : " · +" + _ascent.toString() + " M");
+        }
+        var c = gradeColor(g10 / 10);
+        dc.setColor(c, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(x, y, w, h);
+        dc.setColor(c == 0xFFFF00 || c == 0x00FF00 ? Graphics.COLOR_BLACK : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x + w / 2, y + 1, Graphics.FONT_XTINY, txt, Graphics.TEXT_JUSTIFY_CENTER);
+    }
+    // Colores de pendiente (como ClimbPro): verde < 3 %, amarillo 3-6, naranja 6-9, rojo 9-12, granate ≥ 12
+    private function gradeColor(g as Number) as Number {
+        if (g < 3) { return g < 0 ? 0x555555 : 0x00AA00; }
+        if (g < 6) { return 0xFFFF00; }
+        if (g < 9) { return 0xFFAA00; }
+        if (g < 12) { return 0xFF0000; }
+        return 0xAA0000;
     }
 
     // Etiqueta TENAX con el punto del directo, quién te ve y los mensajes esperando
@@ -722,7 +753,8 @@ class TenaxField extends WatchUi.DataField {
     }
 
     // Perfil de los próximos km (llega de TENAX Live en carrera): relleno verde, el punto naranja = tú
-    // done = false: lo que queda (perfil del directo, punto al principio); true: lo que llevas hecho (punto al final)
+    // done = false: lo que viene (perfil del directo, punto al principio); true: lo que llevas (punto al final).
+    // Cada tramo se pinta con el color de su pendiente real (altura entre puntos / distancia entre puntos).
     private function drawProfile(dc as Graphics.Dc, pf as Array, x as Number, y as Number, w as Number, h as Number, fg as Number, done as Boolean) as Void {
         var n = pf.size();
         var lo = 99999, hi = -99999;
@@ -730,33 +762,37 @@ class TenaxField extends WatchUi.DataField {
             var v = pf[i] instanceof Number ? pf[i] as Number : 0;
             if (v < lo) { lo = v; } if (v > hi) { hi = v; }
         }
-        var span = hi - lo; if (span < 30) { span = 30; }
-        var px = [] as Array<Number>, py = [] as Array<Number>;
-        for (var i = 0; i < n; i++) {
-            var v = pf[i] instanceof Number ? pf[i] as Number : lo;
-            px.add(x + w * i / (n - 1));
-            py.add(y + h - 2 - ((v - lo) * (h - 4) / span));
-        }
-        dc.setColor(OLIVE, Graphics.COLOR_TRANSPARENT);
-        for (var i = 0; i < n - 1; i++) {
-            dc.fillPolygon([[px[i], py[i]], [px[i + 1], py[i + 1]], [px[i + 1], y + h], [px[i], y + h]]);
-        }
-        dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(2);
-        for (var i = 0; i < n - 1; i++) { dc.drawLine(px[i], py[i], px[i + 1], py[i + 1]); }
-        dc.setPenWidth(1);
-        var cur = done ? n - 1 : 0;
-        dc.setColor(ORANGE, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(px[cur], py[cur], 5);
-        // Etiquetas pequeñas dentro del hueco, sin salirse de la pantalla: qué es y desnivel del tramo
-        var xf = Graphics.FONT_XTINY;
-        dc.setColor(fg == Graphics.COLOR_WHITE ? Graphics.COLOR_LT_GRAY : Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
+        var span = hi - lo; if (span < 40) { span = 40; }
         var pd = num(_live, "pd");
+        var step = done ? _altStep : (pd > 0 ? pd.toFloat() : 400.0);
+        var light = fg == Graphics.COLOR_WHITE ? Graphics.COLOR_DK_GRAY : Graphics.COLOR_LT_GRAY;
+        // Cuadrícula fina
+        dc.setColor(light, Graphics.COLOR_TRANSPARENT);
+        for (var k = 1; k < 4; k++) { dc.drawLine(x + w * k / 4, y, x + w * k / 4, y + h); }
+        dc.drawLine(x, y + h / 2, x + w, y + h / 2);
+        dc.drawRectangle(x, y, w, h + 1);
+        // Tramos coloreados por pendiente
+        var x0 = x, y0 = y + h - 1 - ((pf[0] as Number) - lo) * (h - 4) / span;
+        for (var i = 1; i < n; i++) {
+            var v = pf[i] as Number;
+            var x1 = x + w * i / (n - 1), y1 = y + h - 1 - (v - lo) * (h - 4) / span;
+            dc.setColor(gradeColor(((v - (pf[i - 1] as Number)) * 100 / step).toNumber()), Graphics.COLOR_TRANSPARENT);
+            dc.fillPolygon([[x0, y0], [x1, y1], [x1, y + h], [x0, y + h]]);
+            dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+            dc.setPenWidth(2); dc.drawLine(x0, y0, x1, y1); dc.setPenWidth(1);
+            x0 = x1; y0 = y1;
+        }
+        // Dónde estás
+        var cx = done ? x + w : x;
+        var cy = y + h - 1 - ((pf[done ? n - 1 : 0] as Number) - lo) * (h - 4) / span;
+        dc.setColor(fg, Graphics.COLOR_TRANSPARENT); dc.fillCircle(cx, cy, 6);
+        dc.setColor(ORANGE, Graphics.COLOR_TRANSPARENT); dc.fillCircle(cx, cy, 4);
+        // Etiquetas dentro del recuadro: qué es y cuánto sube
+        dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
         var tot = done ? _dist.toNumber() : (pd > 0 ? pd * (n - 1) : 0);
-        var lab = done ? "HECHO" : "LO QUE VIENE";
-        if (tot > 0) { lab = lab + " " + km(tot) + " KM"; }
-        dc.drawText(x + 2, y, xf, lab, Graphics.TEXT_JUSTIFY_LEFT);
-        dc.drawText(x + w - 2, y, xf, (hi - lo).toString() + " M", Graphics.TEXT_JUSTIFY_RIGHT);
+        var lab = (done ? "HECHO" : "LO QUE VIENE") + (tot > 0 ? " " + km(tot) + " KM" : "");
+        dc.drawText(x + 3, y + 1, Graphics.FONT_XTINY, lab, Graphics.TEXT_JUSTIFY_LEFT);
+        dc.drawText(x + w - 3, y + 1, Graphics.FONT_XTINY, (hi - lo).toString() + " M", Graphics.TEXT_JUSTIFY_RIGHT);
     }
 
     // Dibujo del recorrido hecho (norte arriba), línea naranja y punto verde TENAX
