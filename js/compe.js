@@ -6,8 +6,8 @@
 // 1 a 3 rivales acaban por debajo). Los rivales ruedan con la misma física que el usuario (más lentos en las subidas,
 // más rápidos en las bajadas), cada uno con su estilo (escalador, rodador o regular): por eso se adelantan unos a
 // otros por el camino. Todo se calcula al salir: el tiempo en que cada rival pasa por cada punto de la ruta.
-import { BikePhysics } from './physics.js?v=213';
-import { ITEMS, ITEM, brandName } from './shop-data.js?v=213';
+import { BikePhysics } from './physics.js?v=214';
+import { ITEMS, ITEM, brandName } from './shop-data.js?v=214';
 
 const KEY = 'rodillo3d.compe';
 export const LEVELS = {
@@ -109,6 +109,16 @@ function powerAt(P, g, fc = 1) {
 
 // Recorre la ruta a P vatios (con la física de la app). Devuelve el tiempo total y, si se pide, el instante (s) en
 // que pasa por cada punto de la ruta.
+// PARRILLA DE SALIDA (norma del CEO): en la salida nadie, simulado u online, aparece por delante de la línea ni pegado a ella o a otro.
+// Puesto i → [metros respecto a la línea (siempre negativos), lado]. Primero dos hileras por fuera (dejan libre el centro, donde vas tú
+// con tu grupeta y la cámara) y después filas de cuatro al tresbolillo, cada una 2,8 m detrás de la anterior.
+export function gridSlot(i, hasGroup = false) {
+  const jit = (((i * 7919) % 13) / 13 - 0.5) * 0.5; // pequeño desorden fijo: no parecen soldados
+  if (i < 8) return [-(2.8 + Math.floor(i / 2) * 2.8) + jit, (i % 2 ? 1 : -1) * (hasGroup ? 1.9 : 1.7)];
+  const j = i - 8, row = Math.floor(j / 4), col = j % 4;
+  return [-(14.4 + row * 2.8) + jit, (col - 1.5) * 1.1 + (row % 2 ? 0.25 : -0.25)];
+}
+
 export function simulate(route, P, { kg = 75, bikeKg = 9, fc = 1, record = false } = {}) {
   const ph = new BikePhysics({ riderKg: kg, bikeKg });
   ph.setWorld(route.world || null); // Marte o la Luna
@@ -214,7 +224,7 @@ export class Race {
           const nm = makeNames(r, 1, [c], used)[0] || makeNames(r, 1, [cfg.country], used)[0];
           this.riders.push({
             ...nm, key: 'r' + i, team: Math.floor(r() * nTeams), base: -70 + (140 * (i + r() * 0.8)) / N, amp: 14 + r() * 34,
-            per: 35 + r() * 55, ph: r() * 6.28, lane: (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.9), cadBase: 84 + r() * 12, w: 0.6 + r() * 0.5,
+            grid: gridSlot(i, gN > 0), per: 35 + r() * 55, ph: r() * 6.28, lane: (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.9), cadBase: 84 + r() * 12, w: 0.6 + r() * 0.5,
           });
         }
         return;
@@ -244,9 +254,11 @@ export class Race {
         for (let j = 0; j < sim.tAt.length; j++) sim.tAt[j] *= k;
         this.riders.push({
           ...names[i], key: 'r' + i, team: Math.floor(r() * nTeams), P: P / k, fc, style: si, finish: T, tAt: sim.tAt,
-          lane: (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.9), ph: r() * 6.28, row: Math.floor(i / 4) + 1, cadBase: 84 + r() * 12,
+          lane: (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.9), ph: r() * 6.28, cadBase: 84 + r() * 12,
         });
       });
+      // parrilla: los más rápidos delante, así nadie tiene que atravesar el grupo nada más salir
+      [...this.riders].sort((a, b) => a.finish - b.finish).forEach((rd, k) => { rd.grid = gridSlot(k, gN > 0); });
     }
   }
 
@@ -255,6 +267,11 @@ export class Race {
   tick(dt) { this.t += dt; }
   // Visor: el reloj de los que ruedan alrededor solo corre mientras avanzas (parado, se quedan quietos contigo)
   tickViewer(dt, userV) { this.vclk += dt * Math.min(1, Math.max(0, userV) / 4); this.vrate = Math.min(1, Math.max(0, userV) / 4); }
+  // Visor: metros respecto a ti. En la salida, su puesto de parrilla (detrás de la línea); luego, rodando a tu alrededor
+  _vpos(rd, userD) {
+    const x = Math.max(0, Math.min(1, (userD - 10) / 400)), f = x * x * (3 - 2 * x);
+    return rd.grid[0] * (1 - f) + this._voff(rd) * f;
+  }
   _voff(rd) { return rd.base + rd.amp * Math.sin(this.vclk / rd.per + rd.ph); }
 
   // Distancia de un rival en el instante t (s)
@@ -278,39 +295,46 @@ export class Race {
     const out = [];
     const total = this.route.total;
     const left = total - userD;
-    const back = Math.max(0, Math.min(1, (260 - left) / 120)); // 0 → posición normal, 1 → todos detrás
+    // 0 → posición normal, 1 → todos detrás: en la meta y también en la salida (nadie por delante de la línea)
+    const back = Math.max(0, Math.min(1, (260 - left) / 120), Math.min(1, (60 - userD) / 50));
     const SLOTS = [[2.2, -0.85], [2.2, 0.85], [-0.5, -1.35], [-0.5, 1.35], [4.4, 0]]; // delante y a los lados (sin tapar la cámara)
     const BACK = [[-2.2, -0.9], [-2.2, 0.9], [-4.4, -0.6], [-4.4, 0.7], [-6.6, 0]];
     for (const m of this.group) {
       const [a0, l0] = SLOTS[m.slot], [a1, l1] = BACK[m.slot];
       const along = a0 + (a1 - a0) * back, lat = l0 + (l1 - l0) * back;
+      if (!m.placed) { m.placed = true; m.along = along; m.lat = lat; } // de entrada ya en su sitio, sin venir desde la línea
       m.along += (along - m.along) * 0.08; m.lat += (lat - m.lat) * 0.08;
       if (this.done) { m.d = Math.min(total, m.d ?? userD); continue; }
-      m.d = Math.max(0, Math.min(total, userD + m.along));
+      m.d = Math.min(total, userD + m.along);
       out.push({ key: 'g' + m.slot, team: m.team, name: m.name, country: m.country, c3: country3(m.country), d: m.d, lat: m.lat, v: userV, cad, mate: true });
     }
     const t = this.t;
     if (this.viewer) {
       for (const rd of this.riders) {
-        const d = Math.max(0, Math.min(total, userD + this._voff(rd)));
-        const dv = (rd.amp / rd.per) * Math.cos(this.vclk / rd.per + rd.ph) * (this.vrate || 0);
+        // en la salida, en parrilla detrás de la línea; se van soltando a rodar a tu alrededor en los primeros 400 m
+        const x = Math.max(0, Math.min(1, (userD - 10) / 400)), f = x * x * (3 - 2 * x);
+        const off = this._vpos(rd, userD);
+        const d = Math.min(total, userD + off);
+        const dv = (rd.amp / rd.per) * Math.cos(this.vclk / rd.per + rd.ph) * (this.vrate || 0) * f
+          + (this._voff(rd) - rd.grid[0]) * (6 * x * (1 - x) / 400) * userV * (userD > 10 && x < 1 ? 1 : 0);
         const v = Math.max(0, userV + dv);
-        const lat = rd.lane + 0.35 * Math.sin(this.vclk / 23 + rd.ph);
+        const lat = rd.grid[1] * (1 - f) + (rd.lane + 0.35 * Math.sin(this.vclk / 23 + rd.ph)) * f;
         out.push({ key: rd.key, team: rd.team, name: rd.name, country: rd.country, c3: country3(rd.country), d, lat, v, cad: v > 0.5 ? rd.cadBase : 0 });
       }
     }
     for (const rd of this.viewer ? [] : this.riders) {
       let d = this.distOf(rd, t);
       // en la salida, en filas detrás de la línea, hasta que el pelotón se estira
-      if (d < 300) d -= rd.row * 2.4 * (1 - d / 300);
+      const k = d < 300 ? 1 - d / 300 : 0;
+      d += rd.grid[0] * k;
       const d2 = this.distOf(rd, t + 1);
       const v = Math.max(0, d2 - this.distOf(rd, t));
       const x = d / this.route.step, i = Math.max(0, Math.min(this.route.n - 1, Math.round(x)));
       const g = this.route.grade[i] || 0;
       const fin = d >= total;
-      const lat = rd.lane + 0.35 * Math.sin(t / 23 + rd.ph);
+      const lat = rd.grid[1] * k + (rd.lane + 0.35 * Math.sin(t / 23 + rd.ph)) * (1 - k);
       out.push({
-        key: rd.key, team: rd.team, name: rd.name, country: rd.country, c3: country3(rd.country), d: Math.max(-12, d), lat, v: fin ? 0 : v,
+        key: rd.key, team: rd.team, name: rd.name, country: rd.country, c3: country3(rd.country), d, lat, v: fin ? 0 : v,
         cad: fin || g < -4 ? 0 : rd.cadBase - Math.max(0, g) * 1.4, fin,
       });
     }
@@ -338,7 +362,7 @@ export class Race {
     const all = [{ name: meName, country: this.cfg.country, d: userD, me: true, gap: 0, wkg }];
     for (const m of this.group) all.push({ name: m.name, country: m.country, d: m.d ?? userD, mate: true, gap: ((m.d ?? userD) - userD) / v, wkg: wkg * (0.95 + 0.05 * Math.sin(t / 7 + m.slot)) });
     for (const rd of this.viewer ? this.riders : []) {
-      const off = this._voff(rd), d = Math.max(0, Math.min(total, userD + off));
+      const off = this._vpos(rd, userD), d = Math.min(total, userD + off);
       all.push({ name: rd.name, country: rd.country, d, gap: off / v, wkg: (this.me.ftp / kg) * rd.w * (0.9 + 0.1 * Math.sin(this.vclk / 9 + rd.ph)) });
     }
     for (const rd of this.viewer ? [] : this.riders) {

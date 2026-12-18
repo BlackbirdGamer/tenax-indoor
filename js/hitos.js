@@ -16,7 +16,7 @@
 // Las rutas sin sitios investigados no se quedan vacías: routePlaces() añade siempre la salida, la meta, el
 // punto más alto, los modelos de emblems.js que haya en la ruta y las subidas más grandes.
 
-import { EMBLEMS } from './emblems.js?v=213';
+import { EMBLEMS } from './emblems.js?v=214';
 
 export const HITOS = [
   // --- 101 km de La Legión (Ronda). Fuentes: recorrido oficial publicado en prensa (Málaga Hoy, 2022-2026),

@@ -1,6 +1,6 @@
 // Tarjeta «Carrera y grupeta» de la ruta elegida (compe.js): modo, tiempo objetivo con los tres ritmos recomendados,
 // participantes, nivel, país y grupeta. Lo elegido se guarda y se recuerda para la próxima ruta.
-import { loadCfg, saveCfg, paces, simulate, LEVELS, COUNTRIES, countryName, fmtHM, parseGoal } from './compe.js?v=213';
+import { loadCfg, saveCfg, paces, simulate, LEVELS, COUNTRIES, countryName, fmtHM, parseGoal } from './compe.js?v=214';
 
 export function initCompeUI({ $, getRoute, getMe }) {
   if (!$('cp')) return null;
