@@ -1035,3 +1035,8 @@ html.touch #hud .boxsize { width: 28px; height: 28px; }
 .rs-btns { display: grid; gap: 8px; margin-top: 14px; }
 .rs-btns button { width: 100%; min-height: 48px; }
 #rs-go { background: #e0862a; color: #fff; font-weight: 700; border: 0; }
+
+/* Visor: lista de sitios y modo rotar */
+#hud .vw-btns #vw-place { max-width: 190px; }
+#hud #vw-orbit.on { background: #ff6a13; color: #fff; border-color: #ff6a13; }
+#toon.orbiting, #cesium.orbiting { cursor: grabbing; }

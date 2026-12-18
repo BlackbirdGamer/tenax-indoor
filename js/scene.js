@@ -1,8 +1,8 @@
 // Vista 3D con CesiumJS: Google Photorealistic 3D Tiles (si hay clave) o relieve + satélite.
 /* global Cesium */
-import { Rider } from './rider.js?v=207';
-import { sampleAt } from './gpx.js?v=207';
-import { RealWeather } from './weather-real.js?v=207';
+import { Rider } from './rider.js?v=211';
+import { sampleAt } from './gpx.js?v=211';
+import { RealWeather } from './weather-real.js?v=211';
 
 const TOUCH = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
 
@@ -258,7 +258,7 @@ export class Scene3D {
     // Vista de personaje: la cámara sigue la dirección de la bici (suavizada); en las demás, la del tramo de 40 m
     if (this.camHeading == null) this.camHeading = this.bikeHeading;
     this.camHeading += wrap(this.bikeHeading - this.camHeading) * k(0.5);
-    const camH = this.camMode === 'rider' ? this.camHeading : this.heading;
+    const camH = (this.camMode === 'rider' ? this.camHeading : this.heading) + (this.orbit || 0); // orbit: modo rotar del visor
     // Con el 3D de Google, las teselas de detalle solo se cargan bien vistas desde algo de altura:
     // mientras no haya suelo fiable bajo el ciclista (al empezar o tras un salto), la cámara sube y
     // luego baja suavemente a su sitio.

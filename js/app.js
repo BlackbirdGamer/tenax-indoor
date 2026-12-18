@@ -1,39 +1,44 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=207';
-import { BikePhysics } from './physics.js?v=207';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=207';
-import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=207';
-import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=207';
-import { readActivityFiles, summarize } from './activity.js?v=207';
-import { Scene3D } from './scene.js?v=207';
-import { Hud, toast } from './hud.js?v=207';
-import { download, buildTcx } from './tcx.js?v=207';
-import { buildFit } from './fit.js?v=207';
-import { Bridge } from './connect.js?v=207';
-import { PlaceNamer } from './places.js?v=207';
-import { ViewerSim } from './viewsim.js?v=207';
-import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=207';
-import { initCreator } from './creator.js?v=207';
-import { planetOf, toVirtual, PLANET_ROUTES, PLANETS, loadPlanetWindow, planetWindowAt, planetMap, toReal } from './planets.js?v=207';
-import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=207';
-import { TrainerDiag } from './diag.js?v=207';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=211';
+import { BikePhysics } from './physics.js?v=211';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=211';
+import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=211';
+import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=211';
+import { readActivityFiles, summarize } from './activity.js?v=211';
+import { Scene3D } from './scene.js?v=211';
+import { Hud, toast } from './hud.js?v=211';
+import { download, buildTcx } from './tcx.js?v=211';
+import { buildFit } from './fit.js?v=211';
+import { Bridge } from './connect.js?v=211';
+import { PlaceNamer } from './places.js?v=211';
+import { routePlaces } from './hitos.js?v=211';
+import { ViewerSim } from './viewsim.js?v=211';
+import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=211';
+import { initCreator } from './creator.js?v=211';
+import { planetOf, toVirtual, PLANET_ROUTES, PLANETS, loadPlanetWindow, planetWindowAt, planetMap, toReal } from './planets.js?v=211';
+import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=211';
+import { TrainerDiag } from './diag.js?v=211';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=207';
-import { Weather, PRESETS } from './weather.js?v=207';
-import { initShop, renderShop, stopShopPreview, releaseShopPreview, points, pointsFor, shopState, setShopState, equipped, homeBikeKind } from './shop.js?v=207';
-import { initAchv, renderAchv, achvCheck, achvOverview, achvSummaryText } from './achievements.js?v=207';
-import { showHome3D, releaseHome3D } from './home3d.js?v=207';
-import { initBoxDrag } from './boxdrag.js?v=207';
-import { ringsHtml, statsHtml, saveGoals } from './homestats.js?v=207';
-import { LiveCast, liveIdentity, liveLink } from './live.js?v=207';
-import { initLiveChat } from './livechat.js?v=207';
-import { ITEMS, ITEM } from './shop-data.js?v=207';
-import { OutdoorRide } from './outdoor.js?v=207';
-import { activeRace, loadRace, initRaceUI } from './race.js?v=207';
-import { Race, fmtHMS, country3 } from './compe.js?v=207';
-import { initCompeUI } from './compe-ui.js?v=207';
-import { flagImg } from './flags.js?v=207';
-import { rescue, routeGpx } from './rescue.js?v=207';
+import { MiniEarth } from './minimap3d.js?v=211';
+import { Weather, PRESETS } from './weather.js?v=211';
+import { initShop, renderShop, stopShopPreview, releaseShopPreview, points, pointsFor, shopState, setShopState, equipped, homeBikeKind } from './shop.js?v=211';
+import { initAchv, renderAchv, achvCheck, achvOverview, achvSummaryText } from './achievements.js?v=211';
+import { showHome3D, releaseHome3D } from './home3d.js?v=211';
+import { initBoxDrag } from './boxdrag.js?v=211';
+import { ringsHtml, statsHtml, saveGoals } from './homestats.js?v=211';
+import { LiveCast, liveIdentity, liveLink } from './live.js?v=211';
+import { initLiveChat } from './livechat.js?v=211';
+import { initAvisos } from './avisos.js?v=211';
+import { ITEMS, ITEM } from './shop-data.js?v=211';
+import { OutdoorRide } from './outdoor.js?v=211';
+import { activeRace, loadRace, initRaceUI } from './race.js?v=211';
+import { Race, fmtHMS, country3 } from './compe.js?v=211';
+import { initCompeUI } from './compe-ui.js?v=211';
+import { flagImg } from './flags.js?v=211';
+import { rescue, routeGpx } from './rescue.js?v=211';
+import { OnlineLobby, OnlineSession, loadOnline, roomOf, onlineBoard } from './online.js?v=211';
+import { initOnlineUI } from './online-ui.js?v=211';
+import { loadCfg as compeCfg } from './compe.js?v=211';
 const mini = new MiniEarth('minimap3d');
 mini.onFail = () => { $('minimap3d').hidden = true; $('minimap').hidden = false; };
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
@@ -55,7 +60,7 @@ function miniTick(now) {
 const namer = new PlaceNamer();
 
 // Al subir la versión, añade arriba en novedades.json lo que trae (se enseña antes de actualizar).
-const APP_VERSION = 'v0.9.132';
+const APP_VERSION = 'v0.9.136';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', catastro: true, label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -166,12 +171,15 @@ let running = false, paused = false, finished = false;
 let lastFrame = 0, lastHud = 0;
 let startTime = null;
 let race = null; // carrera con rivales simulados o grupeta (compe.js)
+let online = null; // salida online: los que están en esta misma ruta ahora (online.js)
+let onlineUI = null, onlineLobby = null;
 let wakeLock = null;
 let rideTrainer = false; // la salida va con rodillo (si se cae, la potencia es 0, no la simulada)
 let lastBackup = 0;
 
 // ---------- Navegación de la pantalla principal ----------
 function go(page) {
+  if (page === 'route') { try { onlineUI?.refresh(); } catch { /* sin puente */ } }
   for (const el of document.querySelectorAll('#setup .page')) el.hidden = el.id !== 'pg-' + page;
   if (page === 'home') renderHome();
   if (page === 'profile') renderProfile();
@@ -438,8 +446,8 @@ async function pickRoute(key) {
     const r = PLANET_ROUTES.find((o) => 'p' + o.id === key);
     $('rd-name').textContent = r.name;
     setRouteStatus('Cargando ruta…');
-    try { await loadPlanetWindow(`samples/planet-${r.id}.dem.json?v=207`); } catch (e) { console.warn('Relieve recortado no disponible', e); }
-    const t = await (await fetch(`samples/planet-${r.id}.gpx?v=207`)).text();
+    try { await loadPlanetWindow(`samples/planet-${r.id}.dem.json?v=211`); } catch (e) { console.warn('Relieve recortado no disponible', e); }
+    const t = await (await fetch(`samples/planet-${r.id}.gpx?v=211`)).text();
     if (selectedKey === key) { await loadText(t, r.name, r.name); if (route) route.pid = r.id; }
     return;
   }
@@ -447,16 +455,16 @@ async function pickRoute(key) {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
     setRouteStatus('Cargando ruta…');
-    const r = await fetch(x.file + '?v=207');
+    const r = await fetch(x.file + '?v=211');
     await loadText(await r.text(), x.label, x.label);
     // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=207';
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=211';
     // y los edificios del Catastro, si están preparados (tools/catastro_wfs.py); si no, se piden al pulsar Visor o Pedalear
-    if (route && x.catastro) route.catUrl = x.file.replace(/\.gpx$/, '.catastro.json') + '?v=207';
+    if (route && x.catastro) route.catUrl = x.file.replace(/\.gpx$/, '.catastro.json') + '?v=211';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
-    await loadText(rec.text, rec.name, rec.name);
+    await loadText(rec.text, rec.name, rec.name, rec.wid);
   }
 }
 for (const list of ['tab-app', 'mine-list']) {
@@ -586,7 +594,8 @@ async function pickWorld(key) {
 $('rd-save').onclick = async (e) => {
   e.preventDefault();
   if (!wr.worldGpx || !route) return;
-  const rec = await myRoutes.save({ name: $('rd-name').textContent, text: wr.worldGpx.gpx, km: route.total / 1000, gain: route.gain });
+  const rec = await myRoutes.save({ name: $('rd-name').textContent, text: wr.worldGpx.gpx, km: route.total / 1000, gain: route.gain, ...(selectedKey?.[0] === 'w' ? { wid: selectedKey.slice(1) } : {}) });
+  if (selectedKey?.[0] === 'w') route.wid = selectedKey.slice(1);
   $('rd-save-wrap').hidden = true;
   toast('Guardada en «Mis rutas»');
   selectedKey = 'm' + rec.id;
@@ -628,7 +637,7 @@ $('up-save').onclick = async () => {
   pickRoute('m' + rec.id);
 };
 
-async function loadText(text, fallbackName, forceName) {
+async function loadText(text, fallbackName, forceName, wid) {
   lastLoadedText = text;
   try {
     setRouteStatus('Procesando ruta…');
@@ -639,6 +648,7 @@ async function loadText(text, fallbackName, forceName) {
     else await fillMissingElevation(pts, (p) => setRouteStatus(`Obteniendo altitudes… ${Math.round(p * 100)} %`));
     route = buildRoute(forceName || (name && name !== 'Ruta' ? name : fallbackName), pts);
     route.type = type;
+    if (wid) route.wid = wid; // ruta del mundo guardada: online, comparte sala con quien la abra desde «Rutas del mundo»
     route.planet = pl?.id; route.world = pl;
     // Fuera de la Tierra no hay clima ni 3D de Google: siempre cartoon y sin elegir el tiempo
     $('route-detail').querySelector('.wx-row').hidden = !!pl;
@@ -659,6 +669,7 @@ async function loadText(text, fallbackName, forceName) {
     setRouteStatus('Error: ' + e.message);
     $('btn-start').disabled = true;
   }
+  try { onlineUI?.routeBox(); } catch (e) { console.warn('Online', e); }
 }
 function setRouteStatus(t) { $('route-status').textContent = t; }
 
@@ -1119,7 +1130,7 @@ async function startSession(m, resume = null) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=207');
+      const { SceneCartoon } = await import('./cartoon.js?v=211');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
@@ -1140,6 +1151,8 @@ async function startSession(m, resume = null) {
   if (mode === 'viewer') { viewer.speed = 15; $('vw-speed').value = '15'; } // cada vez que se abre el visor, en lento
   $('viewer-bar').hidden = mode !== 'viewer';
   viewer.target = 0; viewer.playing = false; updatePlayBtn();
+  if (mode === 'viewer') { fillPlaces(); setOrbitSpin(false); }
+  scene.orbit = 0;
   scene.mlyToken = settings.mlyToken;
   scene.raceType = settings.raceType; // avituallamientos civiles o militares (gráficos cartoon)
   scene.setRoute(route, bikeKind());
@@ -1169,9 +1182,32 @@ async function startSession(m, resume = null) {
       if (cc) race = new Race(route, cc, { ftp: settings.ftp, kg: settings.riderKg, bikeKg: settings.bikeKg, equip: equipped(), mobile: document.documentElement.classList.contains('m') || matchMedia('(pointer: coarse)').matches, viewer: mode === 'viewer' });
     } catch (e) { console.warn('Carrera', e); race = null; }
   }
-  scene.setPeloton?.(race ? race.teams : null);
-  $('hud').classList.toggle('race', !!race);
-  $('race-chip').hidden = !race;
+  // Online: entra en la sala de esta ruta con quien esté pedaleando en ella (solo al pedalear, nunca en el visor)
+  stopOnline();
+  if (mode === 'ride' && bridge.configured && loadOnline().on && loadOnline().name.length >= 2) {
+    try {
+      const w = roomOf(route, selectedKey, selectedKey?.[0] === 's' ? SAMPLES[Number(selectedKey.slice(1))]?.file : null);
+      const meet = onlineUI?.takeMeet(w.room) || null;
+      if (meet) race = null; // salida en grupo: sin rivales simulados
+      const onTeams = [], cap = onlineIsMobile() ? 4 : 8; // equipaciones distintas que se preparan (cada una es una copia del ciclista)
+      online = new OnlineSession(bridge,
+        { name: loadOnline().name, cc: compeCfg().country || '', kg: settings.riderKg, sex: settings.sex === 'mujer' ? 'mujer' : 'hombre', kit: equipped() },
+        { room: w.room, src: w.src, name: w.src ? route.name : '', total: route.total },
+        { startAt: meet && onlineLobby.now < meet.at ? meet.at : 0, meet, offset: onlineLobby.offset,
+          addTeam: (kit, sex, n) => {
+            const pel = scene.peloton;
+            if (!pel) return -1; // gráficos realistas: sin muñecos, solo la tabla
+            if (onTeams.length >= cap) return onTeams[n % cap];
+            const ti = pel.addTeam({ equip: kit, sex });
+            onTeams.push(ti);
+            return ti;
+          } });
+      online.onstatus = (st) => { onlineChip(); if (st === 'replaced') toast('El online se ha abierto en otra pestaña o aparato: aquí sigues rodando, pero sin ver a los demás', 9000); };
+    } catch (e) { console.warn('Online', e); online = null; }
+  }
+  scene.setPeloton?.(race ? race.teams : online ? [] : null, !!online);
+  $('hud').classList.toggle('race', !!race || !!online);
+  $('race-chip').hidden = !race && !online;
   $('v-tr').hidden = true;
   player = mode === 'ride' && workout ? new WorkoutPlayer(workout, settings.ftp) : null;
   ergOn = true; workoutDoneShown = false;
@@ -1198,6 +1234,7 @@ async function startSession(m, resume = null) {
     if (resume) { rescue.resume(resume.meta.id, stats.sec.length); toast(`Seguimos desde el km ${fmtN(distance / 1000, 1)}`, 5000); }
     else rescue.begin(startTime, { key: selectedKey, name: route.name, total: route.total, gpx: route.planet ? lastLoadedText : routeGpx(route) });
   }
+  if (online) { online.start(); onlineChip(); }
   if (mode === 'ride' && settings.liveOn) liveCast.start({ name: settings.liveName || settings.name, route, equip: equipped(), bikeKind: bikeKind(), priv: settings.livePrivate });
   $('btn-pause').textContent = 'Pausa';
   devStatus();
@@ -1262,7 +1299,10 @@ function frame(now) {
 
   updateWeatherPhysics(dt, here);
   if (!paused && !finished) {
-    const v = physics.step(dt, power, here.grade, here.ele);
+    // Salida en grupo: hasta la hora, todos esperan en la línea (se puede calentar: los vatios cuentan, la bici no avanza)
+    const hold = online ? online.holdLeft() : 0;
+    if (hold > 0) physics.v = 0;
+    const v = hold > 0 ? 0 : physics.step(dt, power, here.grade, here.ele);
     const prevEle = here.ele;
     const moving = v > 0.1 || power > 0;
     let newDist = Math.min(route.total, distance + v * dt);
@@ -1294,7 +1334,12 @@ function frame(now) {
   const ahead = sampleAt(route, Math.min(route.total, distance + 40));
   if (!finished) scene.update(pos, ahead.lat === pos.lat && ahead.lon === pos.lon ? sampleAt(route, distance - 40) : ahead,
     { dt: paused ? 0 : dt, speed: physics.v, cadence: paused ? 0 : cadence, power: paused ? 0 : live.power, ftp: settings.ftp }, sampleAt(route, Math.min(route.total, distance + 6)));
-  if (race && !finished && scene.updatePeloton) scene.updatePeloton(race.others(distance, paused ? 0 : physics.v, paused ? 0 : cadence), distance, paused ? 0 : dt);
+  if (online) online.tick({ d: distance, v: paused ? 0 : physics.v, p: paused ? 0 : power, cad: paused ? 0 : cadence, pause: paused && !finished, fin: finished, sim: !usingTrainer }, dt, now);
+  if ((race || online) && !finished && scene.updatePeloton) {
+    // los rivales simulados se paran con la pausa; las personas online siguen su marcha
+    const bots = race ? race.others(distance, paused ? 0 : physics.v, paused ? 0 : cadence) : [];
+    scene.updatePeloton(online ? bots.concat(online.others(distance, bots, 1.3 + (race?.group.length ? 0.55 : 0))) : bots, distance, online ? dt : paused ? 0 : dt);
+  }
 
   if (now - lastHud > 250) {
     hud.update({
@@ -1303,7 +1348,8 @@ function frame(now) {
     });
     trainerTile();
     if (player) wkHud(power);
-    if (race) raceHud(power);
+    if (race || online) raceHud(power);
+    if (online) { onlineChip(); onlineHold(); }
     lastHud = now;
   }
   liveCast.tick({ d: distance, p: paused ? 0 : power, hr, cad: paused ? 0 : cadence, v: paused ? 0 : physics.v, g: pos.grade, el: stats.elapsed, pause: paused, wx: settings.weather }, now);
@@ -1319,12 +1365,30 @@ function raceHud(power, v = physics.v) {
   const listTop = $('rd-list').getBoundingClientRect().top;
   const floor = document.querySelector('#hud .bottom')?.getBoundingClientRect().top || innerHeight;
   const fit = Math.floor((floor - listTop - 34) / 35);
-  const b = race.board(distance, v, (paused ? 0 : power) / settings.riderKg, Math.max(1, Math.min(5, Math.floor((fit - 1) / 2))), settings.name || 'Tú');
-  for (const r of b.rows) r.flag = flagImg(r.cc);
+  const side = Math.max(1, Math.min(5, Math.floor((fit - 1) / 2))), wkg = (paused ? 0 : power) / settings.riderKg;
+  const real = online ? online.rows(distance, v) : [];
+  const b = race ? race.board(distance, v, wkg, side, settings.name || 'Tú', real)
+    : onlineBoard(real, distance, wkg, side, online.me.name, online.me.cc, online.uv || !trainer.connected);
+  for (const r of b.rows) {
+    r.flag = (r.cc ? flagImg(r.cc) : '') + (r.online ? (r.sim ? '<em>sin rodillo</em>' : r.uv ? '<em>sin validar</em>' : '') : '');
+    r.name = esc(r.name);
+  }
   if (listTop > 0) hud.board(b);
   const gap = (s) => { const a = Math.abs(Math.round(s)), m = Math.floor(a / 60); return `${m}:${String(a % 60).padStart(2, '0')}`; };
-  const t = `<b>${b.pos}º</b><span>de ${b.total}</span>` + (b.ahead ? `<i>▲ ${gap(b.ahead.gap)} ${esc(b.ahead.name.split(' ').slice(-1)[0])}</i>` : '<i>¡En cabeza!</i>');
+  const t = !race && !real.length ? '<span>Online: solo tú por ahora</span>'
+    : `<b>${b.pos}º</b><span>de ${b.total}</span>` + (b.ahead ? `<i>▲ ${gap(b.ahead.gap)} ${esc(b.ahead.name.split(' ').slice(-1)[0])}</i>` : '<i>¡En cabeza!</i>');
   if ($('race-chip').innerHTML !== t) $('race-chip').innerHTML = t;
+}
+
+// Cuenta atrás de la salida en grupo
+function onlineHold() {
+  const left = online ? online.holdLeft() : 0;
+  $('on-hold').hidden = !(left > 0) || finished;
+  if ($('on-hold').hidden) return;
+  const s = Math.ceil(left), m = Math.floor(s / 60);
+  $('on-hold-t').textContent = `${m}:${String(s % 60).padStart(2, '0')}`;
+  const n = online.count;
+  $('on-hold-n').textContent = (n ? `${n} más esperando contigo. ` : '') + 'Calienta: arrancáis todos a la vez';
 }
 
 // ---------- Clima ----------
@@ -1415,6 +1479,7 @@ function showAhead(now) {
 // ---------- Visor de terreno (sin pedalear) ----------
 const viewer = { target: 0, playing: false, speed: 15, lastStatus: 0 }; // el visor parte siempre de «Lento»
 function viewerFrame(now, dt) {
+  orbitFrame(dt);
   if (viewer.playing) {
     viewer.target = Math.min(route.total, viewer.target + viewer.speed * dt);
     if (viewer.target >= route.total) { viewer.playing = false; updatePlayBtn(); }
@@ -1512,6 +1577,72 @@ $('vw-goto').onsubmit = (e) => {
   $('vw-goto-km').blur();
   toast(`Kilómetro ${km.toLocaleString('es-ES')} de ${(route.total / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })}`, 1500);
 };
+// Lista «Ir a un sitio»: los sitios emblemáticos de la ruta (js/hitos.js) y sus subidas más grandes
+function fillPlaces() {
+  const sel = $('vw-place');
+  const { places, climbs } = routePlaces(route);
+  const kmTxt = (m) => (m / 1000).toFixed(1).replace('.', ',');
+  const opt = (p) => { const o = document.createElement('option'); o.value = String(Math.round(p.d)); o.textContent = `${p.name} · km ${kmTxt(p.d)}`; return o; };
+  sel.textContent = '';
+  const first = document.createElement('option'); first.value = ''; first.textContent = '📍 Ir a un sitio…'; sel.append(first);
+  const g1 = document.createElement('optgroup'); g1.label = 'Sitios emblemáticos'; g1.append(...places.map(opt)); sel.append(g1);
+  if (climbs.length) { const g2 = document.createElement('optgroup'); g2.label = 'Subidas'; g2.append(...climbs.map(opt)); sel.append(g2); }
+  sel.value = '';
+}
+$('vw-place').onchange = (e) => {
+  if (e.target.value === '') return;
+  viewerGoto(Number(e.target.value));
+  e.target.value = ''; e.target.blur();
+};
+
+// MODO ROTAR: con el visor parado se gira la vista alrededor del ciclista para ver el paisaje.
+//  - arrastrando sobre la imagen (ratón o dedo): de lado gira, arriba y abajo inclina;
+//  - con el botón «Rotar»: da la vuelta solo, despacio, hasta que se pulsa otra vez o se arranca el recorrido.
+// Al arrancar («Recorrer») la vista vuelve sola detrás del ciclista. No hace nada con la cámara libre, que ya se mueve a mano.
+const orbit = { spin: false };
+function setOrbitSpin(on) { orbit.spin = on; $('vw-orbit').classList.toggle('on', on); $('vw-orbit').textContent = on ? '⏹ Rotar' : '🔄 Rotar'; }
+function canOrbit() { return mode === 'viewer' && running && !viewer.playing && scene.camMode !== 'free'; }
+$('vw-orbit').onclick = () => {
+  if (scene.camMode === 'free') { toast('Con la cámara libre ya puedes mover la vista a mano.'); return; }
+  if (viewer.playing) { viewer.playing = false; updatePlayBtn(); }
+  setOrbitSpin(!orbit.spin);
+};
+function orbitFrame(dt) {
+  const TAU = 2 * Math.PI;
+  let o = scene.orbit || 0;
+  if (viewer.playing || scene.camMode === 'free') {
+    if (orbit.spin) setOrbitSpin(false);
+    if (o) { // vuelve detrás del ciclista por el lado corto
+      o = ((o + Math.PI) % TAU + TAU) % TAU - Math.PI;
+      o *= Math.exp(-dt * 4);
+      if (Math.abs(o) < 0.002) o = 0;
+    }
+  } else if (orbit.spin) o += dt * 0.35; // una vuelta cada 18 s
+  scene.orbit = o;
+}
+for (const id of ['toon', 'cesium']) {
+  const el = $(id);
+  let down = null;
+  el.addEventListener('pointerdown', (e) => {
+    if (!canOrbit() || (e.pointerType === 'mouse' && e.button !== 0) || !e.isPrimary) return;
+    down = { id: e.pointerId, x: e.clientX, y: e.clientY, ty: 0 };
+    el.classList.add('orbiting');
+    try { el.setPointerCapture(e.pointerId); } catch {}
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!down || e.pointerId !== down.id) return;
+    if (!canOrbit()) { down = null; el.classList.remove('orbiting'); return; }
+    const dx = e.clientX - down.x, dy = e.clientY - down.y;
+    down.x = e.clientX; down.y = e.clientY;
+    if (dx && orbit.spin) setOrbitSpin(false);
+    scene.orbit = (scene.orbit || 0) - (dx / Math.max(320, innerWidth)) * Math.PI * 1.6; // arrastrar todo el ancho ≈ 290°
+    down.ty += dy;
+    while (Math.abs(down.ty) >= 12) { const sg = Math.sign(down.ty); scene.tilt(-sg * 2); down.ty -= sg * 12; }
+  });
+  const end = (e) => { if (down && e.pointerId === down.id) { down = null; el.classList.remove('orbiting'); } };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+
 function updatePlayBtn() { $('vw-play').textContent = viewer.playing ? '⏸ Pausa' : '▶ Recorrer'; }
 $('vw-start').onclick = () => { viewer.target = 0; };
 for (const b of document.querySelectorAll('#hud [data-vwj]')) b.onclick = () => viewerJump(Number(b.dataset.vwj)); // saltos de ±100, 200, 500 m y 1 km
@@ -1600,6 +1731,15 @@ function finish(completed) {
     }
     const fresh = achvCheck();
     if (fresh.length) rows.push(['Logros y trofeos nuevos', esc(achvSummaryText(fresh))]);
+  }
+  if (online) {
+    // en meta: los demás te ven llegar; a los 2 min se sale de la sala (no se queda «online» con el resumen abierto)
+    const met = [...online.met];
+    if (met.length) rows.push(['Online', `Has rodado con ${met.length} ciclista${met.length === 1 ? '' : 's'}: ${esc(met.slice(0, 6).join(', '))}${met.length > 6 ? '…' : ''}`]);
+    try { online.tick({ d: distance, v: 0, p: 0, cad: 0, fin: completed, pause: !completed, sim: !trainer.connected }, 0); online._send(online.last, performance.now(), true); } catch (e) { console.warn('Online', e); }
+    $('on-hold').hidden = true;
+    clearTimeout(stopOnline.t); stopOnline.t = setTimeout(stopOnline, completed ? 120000 : 4000); // si se termina antes de la meta, se sale enseguida
+    if (!race) scene.setPeloton?.(null);
   }
   let raceRes = null;
   if (race) {
@@ -1750,6 +1890,7 @@ $('prof-hist').addEventListener('click', async (e) => {
 $('btn-again').onclick = () => {
   running = false;
   scene.setPeloton?.(null);
+  stopOnline();
   race = null; $('hud').classList.remove('race'); $('race-chip').hidden = true;
   player = null; $('wk-box').hidden = true;
   if (trainer.connected) trainer.setSimulation(0);
@@ -1799,6 +1940,33 @@ const bridge = new Bridge(settings);
 
 // ---------- TENAX Live (directo para espectadores) ----------
 const liveCast = new LiveCast(bridge);
+// Modo online por ruta: lista de quién hay, interruptor y salidas en grupo (pantalla «Entrenar en ruta»)
+onlineLobby = new OnlineLobby(bridge);
+try {
+  onlineUI = initOnlineUI({
+    $, esc, toast, bridge, lobby: onlineLobby, samples: SAMPLES, planets: PLANET_ROUTES,
+    getRoute: () => route, getKey: () => selectedKey, pickRoute: (k) => pickRoute(k), defaultName: () => settings.liveName || settings.name || '',
+  });
+} catch (e) { console.warn('Online', e); }
+const onlineIsMobile = () => document.documentElement.classList.contains('m') || matchMedia('(pointer: coarse)').matches;
+function onlineChip() {
+  const c = $('on-chip');
+  c.hidden = !online || online.status === 'off';
+  if (c.hidden) return;
+  const n = online.count, st = online.status;
+  const t = st === 'on' ? `<i></i>ONLINE <span>${n ? `${n} contigo en la ruta` : 'solo tú en la ruta por ahora'}</span>`
+    : st === 'replaced' ? '<i></i>ONLINE <span>abierto en otra pestaña o aparato</span>'
+      : st === 'full' ? '<i></i>ONLINE <span>sin conexión con el puente; se sigue intentando</span>' : '<i></i>ONLINE <span>conectando…</span>';
+  c.className = 'on-chip' + (st === 'on' ? '' : st === 'replaced' || st === 'full' ? ' bad' : ' wait');
+  if (c.innerHTML !== t) c.innerHTML = t;
+}
+function stopOnline() {
+  clearTimeout(stopOnline.t);
+  online?.stop(); online = null;
+  $('on-chip').hidden = true; $('on-hold').hidden = true;
+}
+addEventListener('pagehide', () => online?.stop());
+window.tenaxOnline = { get s() { return online; }, get ui() { return onlineUI; }, get lobby() { return onlineLobby; } }; // para diagnóstico
 addEventListener('pagehide', () => liveCast.stop(true));
 liveCast.onstatus = (st) => {
   const b = $('live-badge');
@@ -2020,7 +2188,9 @@ const raceUI = initRaceUI({
 // Mensajes del chat de tus directos (livechat.js)
 initLiveChat({ $, toast, url: () => { if (!bridge.configured) return ''; const me = liveIdentity(); return `${bridge.base}/live/chat/${me.id}/${me.key}`; } });
 // Al entrar en Live se vuelve a leer la carrera guardada (por si cambió desde otro aparato o al sincronizar la cuenta)
-new MutationObserver(() => { if (!$('pg-live').hidden) raceUI?.refresh(); }).observe($('pg-live'), { attributes: true, attributeFilter: ['hidden'] });
+const avisosUI = initAvisos({ $, toast, base: () => (bridge.configured ? bridge.base : ''), identity: liveIdentity });
+new MutationObserver(() => { if (!$('pg-live').hidden) { raceUI?.refresh(); avisosUI.refresh(); } }).observe($('pg-live'), { attributes: true, attributeFilter: ['hidden'] });
+if (new URLSearchParams(location.search).get('go') === 'live') { window.history.replaceState(null, '', location.pathname); setTimeout(() => { const tab = document.querySelector('.m-tabs [data-tab=live]'); if (tab) tab.click(); else go('live'); }, 600); } // se llega así al tocar un aviso del directo
 $('gps-make').onclick = () => registerDevices(true);
 // Accesos de las tarjetas del apartado Live a sus secciones
 $('lm-race').onclick = () => $('live-race').scrollIntoView({ behavior: 'smooth', block: 'start' });

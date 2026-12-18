@@ -6,8 +6,8 @@
 // 1 a 3 rivales acaban por debajo). Los rivales ruedan con la misma física que el usuario (más lentos en las subidas,
 // más rápidos en las bajadas), cada uno con su estilo (escalador, rodador o regular): por eso se adelantan unos a
 // otros por el camino. Todo se calcula al salir: el tiempo en que cada rival pasa por cada punto de la ruta.
-import { BikePhysics } from './physics.js?v=207';
-import { ITEMS, ITEM, brandName } from './shop-data.js?v=207';
+import { BikePhysics } from './physics.js?v=211';
+import { ITEMS, ITEM, brandName } from './shop-data.js?v=211';
 
 const KEY = 'rodillo3d.compe';
 export const LEVELS = {
@@ -331,7 +331,8 @@ export class Race {
   }
 
   // Tabla «Ciclistas»: los que van justo delante y detrás. n: filas por cada lado.
-  board(userD, userV, wkg, n = 3, meName = 'Tú') {
+  // extra: ciclistas online (personas de verdad) que van por la ruta: salen en la tabla, pero no cuentan para el puesto de la carrera
+  board(userD, userV, wkg, n = 3, meName = 'Tú', extra = []) {
     const total = this.route.total, t = this.t, kg = this.me.kg;
     const v = Math.max(2, userV || 5);
     const all = [{ name: meName, country: this.cfg.country, d: userD, me: true, gap: 0, wkg }];
@@ -349,13 +350,18 @@ export class Race {
     }
     // ya en meta: por tiempo; los demás, por distancia
     all.sort((a, b) => (b.d - a.d) || (a.me ? -1 : b.me ? 1 : 0) || ((a.finish ?? Infinity) - (b.finish ?? Infinity)));
-    const pos = all.findIndex((r) => r.me);
+    const ranked = all.slice();
+    if (extra.length) {
+      for (const x of extra) all.push(x);
+      all.sort((a, b) => (b.d - a.d) || (a.me ? -1 : b.me ? 1 : 0) || ((a.finish ?? Infinity) - (b.finish ?? Infinity)));
+    }
+    const pos = all.findIndex((r) => r.me), rpos = ranked.findIndex((r) => r.me);
     const rows = all.slice(Math.max(0, pos - n), pos + n + 1).map((r) => ({
       name: r.name, flag: country3(r.country), cc: r.country, me: !!r.me, mate: !!r.mate, km: Math.max(0, r.d) / 1000,
-      gap: r.me ? 0 : r.gap, wkg: r.wkg, place: all.indexOf(r) + 1,
+      gap: r.me ? 0 : r.gap, wkg: r.wkg, place: r.online ? '·' : ranked.indexOf(r) + 1, online: !!r.online, uv: r.uv, sim: r.sim,
     }));
-    const ahead = pos > 0 ? all[pos - 1] : null;
-    return { rows, pos: pos + 1, total: all.length, ahead: ahead && { name: ahead.name, gap: ahead.gap, flag: country3(ahead.country) } };
+    const ahead = rpos > 0 ? ranked[rpos - 1] : null;
+    return { rows, pos: rpos + 1, total: ranked.length, ahead: ahead && { name: ahead.name, gap: ahead.gap, flag: country3(ahead.country) } };
   }
 
   // Clasificación final. userTime: tiempo del usuario (s); completed: si llegó a meta.

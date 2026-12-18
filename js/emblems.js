@@ -25,7 +25,7 @@ export const EMBLEMS = [
   {
     // El fotógrafo más conocido de La Legión 101 (CEO, 18-dic-2026): en la cuesta del Cachondeo, la subida final a
     // Ronda, a la misma altura que el Puente Nuevo (km 100,3 del recorrido de 2025), de cara a los que suben.
-    id: 'fotografo-cachondeo', name: 'Fotógrafo de la cuesta del Cachondeo (Ronda)', kind: 'photo',
+    id: 'fotografo-cachondeo', kind: 'photo', // sin name: en la lista del visor ya lo pone js/hitos.js
     lat: 36.740724, lon: -5.170457, r: 40,
     // Lo más típico de la carrera (CEO): la gente se baja de la bici aquí y se hace la foto con el puente a la
     // espalda. selfieBack = hacia dónde queda el fondo de la foto; fans.js pone de 6 a 10 personas, solas, en pareja
