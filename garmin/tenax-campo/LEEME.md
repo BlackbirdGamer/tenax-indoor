@@ -5,9 +5,11 @@ Campo de datos de Connect IQ con el estilo de TENAX. Enseña:
 1. **Franja TENAX**: punto rojo si estás en TENAX Live, cuánta gente te ve y `+N` si hay mensajes esperando.
 2. **Vatios (3 s) y zona** por colores, con barra y tu FTP marcado (el FTP se pone en los ajustes del campo).
 3. **Vuelta o bloque**: número, tiempo y vatios medios. (Garmin no deja a un campo de datos leer el objetivo de cada paso del entreno; por eso enseñamos el bloque y sus vatios.)
-4. **Puesto y km que faltan** (carrera en TENAX Live) o, sin directo, km hasta destino y hora de llegada si sigues un recorrido.
-5. **Próxima subida**: a cuánto empieza, cuánto mide y su pendiente.
-6. **Rivales**: quién va delante y detrás y a cuánto tiempo.
+4. **Lo que falta**: km hasta meta (track de la carrera en TENAX Live, o el recorrido que sigues en el aparato) y hora de llegada a tu ritmo.
+5. **Próxima subida** (del track de la carrera): a cuánto empieza, cuánto mide y su pendiente.
+6. **Pulso y cadencia** de tus sensores.
+
+No enseña puesto ni rivales: no tenemos la clasificación oficial ni los dorsales de los demás.
 7. **Perfil de los próximos 10 km** (o el dibujo de tu recorrido).
 8. **Mensajes de quien te sigue** («¡Ánimo!», «¡Suerte!», «¡Qué animal!»…): se agrupan (×3), salen de uno en uno 6 s, vibra como mucho una vez por minuto y, si vas en zona 5 o más o estás subiendo, esperan.
 

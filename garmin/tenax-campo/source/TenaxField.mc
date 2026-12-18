@@ -26,6 +26,7 @@ class TenaxField extends WatchUi.DataField {
     private var _pi as Number = 0;
     private var _pow as Number = -1;
     private var _hr as Number = -1;
+    private var _cad as Number = -1;
     // Vuelta o bloque del entreno
     private var _lapN as Number = 1;
     private var _lapT0 as Number = 0;       // timerTime (ms) al empezar la vuelta
@@ -72,6 +73,7 @@ class TenaxField extends WatchUi.DataField {
         var p = info.currentPower;
         if (p != null) { _p3[_pi % 3] = p as Number; _pi += 1; _pow = (_p3[0] + _p3[1] + _p3[2]) / 3; } else { _pow = -1; }
         _hr = info.currentHeartRate != null ? info.currentHeartRate as Number : -1;
+        _cad = info.currentCadence != null ? info.currentCadence as Number : -1;
         _speed = info.currentSpeed != null ? (info.currentSpeed as Float) : 0.0;
         _avgSpeed = info.averageSpeed != null ? (info.averageSpeed as Float) : 0.0;
         _toDest = info.distanceToDestination != null ? (info.distanceToDestination as Float) : -1.0;
@@ -284,42 +286,29 @@ class TenaxField extends WatchUi.DataField {
     }
 
     // Líneas de información disponibles ahora mismo (la del centro va rotando entre ellas cada 6 s)
+    // Todo sale de tu propio aparato o del track de la carrera: no hay clasificación oficial ni dorsales ajenos.
     private function lines() as Array<String> {
         var out = [] as Array<String>;
         var rem = _live != null && liveOn() ? num(_live, "rem") : -1;
-        var rk = sub("rk");
-        if (rk != null && num(rk, "p") > 0) {
-            out.add("PUESTO " + num(rk, "p").toString() + "/" + num(rk, "n").toString() + (rem >= 0 ? "  QUEDAN " + km(rem) : ""));
-        } else if (rem >= 0) {
-            out.add("CARRERA: QUEDAN " + km(rem) + " KM");
-        } else if (_toDest > 0) {
+        var left = rem >= 0 ? rem.toFloat() : _toDest;
+        if (left > 0) {
             var eta = "";
             if (_avgSpeed > 1.0) {
                 var t = System.getClockTime();
-                var mins = t.hour * 60 + t.min + (_toDest / _avgSpeed / 60.0).toNumber();
+                var mins = t.hour * 60 + t.min + (left / _avgSpeed / 60.0).toNumber();
                 eta = "  LLEGAS " + ((mins / 60) % 24).toString() + ":" + (mins % 60).format("%02d");
             }
-            out.add("QUEDAN " + km(_toDest) + " KM" + eta);
+            out.add("QUEDAN " + km(left) + " KM" + eta);
         }
         var cl = liveOn() ? sub("cl") : null;
         if (cl != null && num(cl, "l") > 0) {
             var g = num(cl, "g");
             out.add((num(cl, "i") < 100 ? "SUBIDA " : "SUBIDA EN " + km(num(cl, "i")) + ": ") + km(num(cl, "l")) + " KM AL " + (g / 10).toString() + "," + (g % 10).toString() + "%");
         }
-        var ah = liveOn() ? sub("ah") : null, bh = liveOn() ? sub("bh") : null;
-        if (ah != null || bh != null) {
-            var s = "";
-            if (ah != null) { s += "+" + clock(num(ah, "s")) + " " + nameOf(ah); }
-            if (bh != null) { s += (s.length() > 0 ? "  " : "") + "-" + clock(num(bh, "s")) + " " + nameOf(bh); }
-            out.add(s);
+        if (_hr > 0 || _cad > 0) {
+            out.add((_hr > 0 ? _hr.toString() + " PPM" : "") + (_hr > 0 && _cad > 0 ? "  " : "") + (_cad > 0 ? _cad.toString() + " RPM" : ""));
         }
         return out;
-    }
-    private function nameOf(d as Dictionary) as String {
-        var n = d["n"];
-        if (!(n instanceof String)) { return ""; }
-        var s = (n as String).toUpper();
-        return s.length() > 9 ? s.substring(0, 9) : s;
     }
     private function liveText() as String {
         if (!linked()) { return ""; }
