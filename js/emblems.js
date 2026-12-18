@@ -13,7 +13,8 @@
 //       (el modelo va con su firme a la altura de la calzada y alineado con la ruta).
 // kind: 'photo' = fotógrafo fijo en ese punto del recorrido (a menos de r metros de la ruta), mirando a los ciclistas
 //       que llegan y haciéndoles fotos (js/fans.js). Para los sitios donde en la carrera real siempre hay uno.
-//       Con selfieBack: [lat, lon], además, gente parada haciéndose fotos con ese sitio a la espalda.
+//       Con selfieBack: [lat, lon], además, gente parada haciéndose fotos con ese sitio a la espalda, y la vista
+//       hacia ese sitio queda siempre despejada. paving: 'cobbles' + paveR = camino empedrado alrededor.
 
 export const EMBLEMS = [
   {
@@ -31,5 +32,11 @@ export const EMBLEMS = [
     // espalda. selfieBack = hacia dónde queda el fondo de la foto; fans.js pone de 6 a 10 personas, solas, en pareja
     // o en grupo, distintas cada vez que se abre la ruta y siempre fuera de la calzada.
     selfieBack: [36.74085, -5.16585],
+    // Foto de referencia del CEO (18-dic): camino empedrado, el Puente Nuevo de frente y en alto, el Parador a su
+    // izquierda. Desde aquí el puente TIENE que verse: cartoon.js no dibuja los edificios que tapen esa vista
+    // (_blocksView) y pinta empedrado el camino a menos de paveR metros (_cobbled).
+    paving: 'cobbles', paveR: 110,
+    // del puente (98 m de alto) deben verse al menos los 70 m de arriba aunque el relieve cargado no tenga el tajo
+    viewDrop: 70,
   },
 ];

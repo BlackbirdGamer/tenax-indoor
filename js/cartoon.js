@@ -533,6 +533,59 @@ export class SceneCartoon {
   }
 
   xz(lat, lon) { return [(lon - this.lon0) * this.kx, -(lat - this.lat0) * this.ky]; }
+  // Puntos emblemáticos de fotos (js/emblems.js, con selfieBack): desde ahí TIENE que verse el sitio famoso.
+  // Regla (cualquier carrera): no se dibuja el edificio que quede pegado al punto por el lado del monumento (a menos
+  // de 70 m) ni el que caiga en el pasillo de la vista (hasta 220 m). El relieve de la app no tiene el detalle de la
+  // ladera real y esas casas, que de verdad quedan por debajo del camino, salían como un muro delante del paisaje.
+  _photoViews() {
+    return this._pviews ||= EMBLEMS.filter((e) => e.selfieBack).map((e) => {
+      const [x, z] = this.xz(e.lat, e.lon), [bx, bz] = this.xz(e.selfieBack[0], e.selfieBack[1]), L = Math.hypot(bx - x, bz - z) || 1;
+      return { e, x, z, tx: (bx - x) / L, tz: (bz - z) / L, L };
+    });
+  }
+  _blocksView(ring) {
+    for (const v of this._photoViews()) for (let k = 0; k < ring.length; k += 2) {
+      const dx = ring[k] - v.x, dz = ring[k + 1] - v.z, d = Math.hypot(dx, dz);
+      if (d > v.L + 60) break;
+      const along = dx * v.tx + dz * v.tz, across = Math.abs(dx * v.tz - dz * v.tx);
+      if ((d < 70 && along > -5) || (along > 0 && along < Math.min(220, v.L - 60) && across < 8 + 0.2 * along)) return true;
+      // ni lo que caiga dentro del pasillo que se rebaja en el relieve (quedaría colgado en la pared del tajo)
+      if (v.e.viewDrop && along > 15 && along < v.L - 20 && across < 16 + 16 * Math.min(1, along / v.L)) return true;
+    }
+    return false;
+  }
+  // Y el relieve tampoco puede taparlo (viewDrop = metros del monumento, por debajo de su calzada, que deben verse):
+  // en el pasillo de la vista el suelo no sube por encima de la línea que va de los ojos del que está en el punto
+  // de fotos a esa altura del monumento. Con el relieve de 5 m el tajo real ya queda por debajo y la regla no hace
+  // nada; con el de 30 m (fuera de España, o si falla el IGN) el tajo sale relleno y el puente quedaba escondido.
+  _viewCap(x, z, h) {
+    for (const v of this._photoViews()) {
+      if (!v.e.viewDrop) continue;
+      const dx = x - v.x, dz = z - v.z, along = dx * v.tx + dz * v.tz;
+      if (along < 15 || along > v.L + 45) continue;
+      const across = Math.abs(dx * v.tz - dz * v.tx), hw = 10 + 16 * Math.min(1, along / v.L);
+      if (across > hw + 30) continue;
+      if (v.y0 === undefined) {
+        const a = this.nearestRoute(v.x, v.z, 60), b = this.nearestRoute(v.x + v.tx * v.L, v.z + v.tz * v.L, 80);
+        v.y0 = a && b ? this.route.ele[a.i] : null;
+        v.yT = a && b ? this.route.ele[b.i] - v.e.viewDrop : null;
+      }
+      if (v.y0 === null) continue;
+      const yl = v.y0 + 1 + (v.yT - v.y0 - 1) * Math.min(1, along / v.L);
+      if (h > yl) h -= (h - yl) * (1 - smooth(hw, hw + 30, across)) * smooth(15, 40, along);
+    }
+    return h;
+  }
+  // Camino empedrado alrededor de un punto emblemático (paving: 'cobbles', a menos de paveR metros)
+  _cobbled(rd) {
+    if (rd._cob !== undefined) return rd._cob;
+    rd._cob = false;
+    for (const v of this._photoViews()) {
+      if (v.e.paving !== 'cobbles') continue;
+      for (let k = 0; k < rd.pts.length; k += 2) if (Math.hypot(rd.pts[k] - v.x, rd.pts[k + 1] - v.z) < (v.e.paveR || 100)) { rd._cob = true; break; }
+    }
+    return rd._cob;
+  }
   ll(x, z) { return [this.lat0 - z / this.ky, this.lon0 + x / this.kx]; }
   _cell(x, z) { return Math.floor(x / 40) * 100000 + Math.floor(z / 40); }
 
@@ -780,6 +833,7 @@ export class SceneCartoon {
     const lat = y2lat(fy), lon = x2lon(fx);
     const [x, z] = this.xz(lat, lon);
     if (this.planet && !isNaN(h)) h += this._craterAt(x, z);
+    if (!isNaN(h) && !this.planet) h = this._viewCap(x, z, h);
     let q = this._nearestFlat(x, z, 18);
     if (isNaN(h)) h = q && !isNaN(this.relev[q.i]) ? this.relev[q.i] : this.h0;
     // Calle muy por encima del relieve sin puente en el mapa (el modelo de 30 m emborrona tajos y barrancos):
@@ -2916,6 +2970,7 @@ export class SceneCartoon {
       }
       const unpaved = (rd.cls === 'track' || rd.cls === 'path') && rd.surface !== 'paved' && !['cycleway', 'footway', 'pedestrian', 'steps'].includes(rd.sub);
       if (unpaved) { dirtRibbon(this, rte, rd.pts, rd.cls === 'track' ? 3.2 : 1.8, 0.1, rd.cls === 'track'); continue; } // por debajo del asfalto en los cruces
+      if (this._cobbled(rd)) { cobbles(this, walk, rd.pts, Math.min(w, 4.5)); continue; } // camino empedrado: sin acera, bordillo ni rayas
       if (urban && ['minor', 'tertiary', 'secondary', 'primary', 'service'].includes(rd.cls) && !rd.sub) {
         ribbon(walk, rd.pts, w + 3.4, 0.16, C('#e4e0d8'), undefined, true); // acera, más clara que el suelo
       }
@@ -3240,6 +3295,7 @@ export class SceneCartoon {
     for (const b of sub.buildings) {
       if (special.has(b) || b.onRoute) continue;
       const o = b.rings[0];
+      if (this._blocksView(o)) { this._note(-1, o[0], o[1], 'fix', 'Edificio que tapaba la vista desde un punto emblemático de fotos: no se dibuja'); continue; }
       let lo = Infinity, hi = -Infinity, cx = 0, cz = 0, n = 0;
       for (let k = 0; k < o.length; k += 2) {
         const y = this.surfaceAt(o[k], o[k + 1]);
@@ -3521,6 +3577,7 @@ export class SceneCartoon {
         const street = ['minor', 'tertiary', 'secondary', 'primary'].includes(rd.cls) && !rd.sub && !rd.bridge;
         const ped = rd.sub === 'pedestrian';
         if (!street && !ped) continue;
+        if (this._cobbled(rd)) continue; // en el camino empedrado no hay farolas
         const w = ped ? 9 : ROADS[rd.cls][0];
         const d = densify(rd.pts, ped ? 15 : 12);
         for (let k = 2, n = 0; k < d.length; k += 2, n++) {
@@ -4117,6 +4174,33 @@ function pavers(sc, m, lines, pts, w, color) {
     if (prev) {
       for (let j = 0; j + 1 < row.length; j++) m.quadC(prev[j].v, row[j].v, row[j + 1].v, prev[j + 1].v, row[j].col, row[j].col, row[j].col, row[j].col);
       sc._corr?.push(prev[6].v, prev[0].v, row[6].v, row[0].v);
+    }
+    prev = row;
+  }
+}
+
+// Camino empedrado (cantos de piedra): piedras de tonos distintos, borde de tierra y sin bordillo
+const COBBLE = ['#9c9484', '#8d8677', '#aaa291', '#7f796c', '#b3ab99', '#958c7a'].map((c) => new THREE.Color(c));
+function cobbles(sc, m, pts, w) {
+  const dense = densify(pts, 0.8), edge = new THREE.Color('#8f8468');
+  const N = 10;
+  let prev = null;
+  for (let k = 0; k < dense.length; k += 2) {
+    const p = k > 0 ? k - 2 : k, q = k + 2 < dense.length ? k + 2 : k;
+    let dx = dense[q] - dense[p], dz = dense[q + 1] - dense[p + 1];
+    const len = Math.hypot(dx, dz) || 1;
+    dx /= len; dz /= len;
+    const py = sc._pathY(dense[k], dense[k + 1], w / 2 + 0.5);
+    const yc = isNaN(py) ? sc.surfaceAt(dense[k], dense[k + 1]) : py;
+    const row = [];
+    for (let j = 0; j <= N; j++) {
+      const t = j / N - 0.5, x = dense[k] - dz * t * w, z = dense[k + 1] + dx * t * w, lim = 0.3 + 0.12 * Math.abs(t) * w;
+      const col = j === 0 || j === N - 1 ? edge : COBBLE[Math.floor(hash(Math.round(dense[k] * 7) + j * 31, Math.round(dense[k + 1] * 7) - j * 17) * COBBLE.length)];
+      row.push({ v: [x, (isNaN(py) ? Math.max(yc - lim, Math.min(yc + lim, sc.surfaceAt(x, z))) : yc) - sc.h0 + 0.2, z], col });
+    }
+    if (prev) {
+      for (let j = 0; j < N; j++) m.quadC(prev[j].v, row[j].v, row[j + 1].v, prev[j + 1].v, row[j].col, row[j].col, row[j].col, row[j].col);
+      sc._corr?.push(prev[N].v, prev[0].v, row[N].v, row[0].v);
     }
     prev = row;
   }
