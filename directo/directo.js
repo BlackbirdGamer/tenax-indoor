@@ -8,7 +8,7 @@ import { initChat } from './chat.js?v=5';
 import { flagImg } from '../js/flags.js?v=204';
 import { PLANETS, PLANET_ROUTES, loadPlanetWindow, planetMap } from '../js/planets.js?v=190';
 
-const LIVE_VERSION = 'v2.13'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
+const LIVE_VERSION = 'v2.14'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 const ownBridge = (() => { try { return JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}').workerUrl || ''; } catch { return ''; } })();
@@ -103,7 +103,7 @@ const chat = initChat({ $, send: (o) => { if (sock?.readyState !== 1) return fal
 // Se carga aparte y después: si su archivo no llegara o fallara, el directo funciona igual, solo que sin comentarista.
 const cmtIdle = { start() {}, sample() {}, place() {}, cheer() {}, conn() {}, end() {}, reset() {} };
 let cmt = cmtIdle, cmtInfo = null;
-import('./comenta-ui.js?v=8').then((m) => { cmt = m.initComenta({ $ }) || cmtIdle; if (cmtInfo && cur) cmt.start(cmtInfo); }).catch((e) => console.warn('Comentarista no disponible', e));
+import('./comenta-ui.js?v=9').then((m) => { cmt = m.initComenta({ $ }) || cmtIdle; if (cmtInfo && cur) cmt.start(cmtInfo); }).catch((e) => console.warn('Comentarista no disponible', e));
 
 // ---------- ánimos: llegan al directo de todos y, con el campo de datos TENAX, le vibra el reloj ----------
 const CHEER_KEY = 'tenax.live.name';
