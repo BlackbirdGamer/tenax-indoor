@@ -7,7 +7,7 @@
 // Se pide por tesela (≈ 2 km de lado), así que no se envía el recorrido exacto a ningún servicio.
 // Sin DOM: se prueba con Node (tools/comenta-estudio-test.mjs).
 import { decodeMvt } from '../js/mvt.js?v=214';
-import { passes } from './comenta.js?v=3';
+import { passes } from './comenta.js?v=4';
 
 const OFM = 'https://tiles.openfreemap.org/planet';
 const Z = 14, N = 2 ** Z, MAX_TILES = 420;

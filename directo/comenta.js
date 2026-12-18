@@ -14,7 +14,7 @@
 //  · Habla poco y a tiempo: un comentario cada minuto o dos, y siempre en los momentos importantes.
 //
 // Sin DOM: recibe datos y devuelve frases. Así se prueba entero en Node (tools/comenta-test.mjs).
-import { FRASES, SITIOS, PROHIBIDAS } from './comenta-frases.js?v=3';
+import { FRASES, SITIOS, PROHIBIDAS } from './comenta-frases.js?v=4';
 
 const nf1 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const nf0 = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 });
@@ -475,7 +475,8 @@ export class Comentarista {
     this.lugAt = t;
     const off = l.off >= 30 ? String(Math.round(l.off / 10) * 10) : null, ele = l.ele && !this.R.noEle ? nf0.format(l.ele) : null;
     const tail = (l.kind === 'cima' || l.kind === 'collado') && ele ? this.say('lug_ele_t', { ele, off }) || this.say('lug_ele_t', { ele }) : off ? this.say('lug_off_t', { off }) : this.rand() < 0.4 && this.total - this.prev.d > 2500 ? this.say('hito_rem') : null;
-    this.push('lugar', l.pri % 100 >= 5 ? 2 : 1, this.say('lug_' + l.kind, { hito: l.name, km: km1(l.d) }), 40, tail);
+    const tx = this.say('lug_' + l.kind, { hito: l.name, km: km1(l.d) });
+    this.push('lugar', l.pri % 100 >= 5 ? 2 : 1, tx, 40, tx && /\bKm \d/.test(tx) && /\bKm\b/.test(tail || '') ? null : tail);
   }
 
   // Población (la da el mapa: js/places.js). No se dice en zona privada ni si acaba de nombrarse el mismo sitio.

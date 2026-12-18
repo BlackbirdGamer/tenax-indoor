@@ -3,7 +3,7 @@
 // sin repetir seguido, cadencia de comentarios y paradas contadas con calma.
 import { readFileSync } from 'node:fs';
 import { Comentarista, analyze, speedFor, routeHitos } from '../directo/comenta.js';
-import { FRASES, SITIOS, PROHIBIDAS, CON_GENERO, SIN_DATOS } from '../directo/comenta-frases.js';
+import { FRASES, SITIOS, PROHIBIDAS, CON_GENERO, SIN_DATOS, ESTILO_NO, ESTILO_FICHA } from '../directo/comenta-frases.js';
 import { HITOS } from '../js/hitos.js';
 import { EMBLEMS } from '../js/emblems.js';
 
@@ -25,11 +25,17 @@ for (const [k, list] of Object.entries(FRASES)) {
     if (CON_GENERO.test(f)) fail(`palabra con género en ${k}: ${f}`);
     if (SIN_DATOS.test(f)) fail(`supone algo que no sabemos en ${k}: ${f}`);
     if (/\b(a|de) \{hito\}/.test(f)) fail(`«a/de {hito}» en ${k}: ${f}`);
+    // normas de estilo (directo/COMENTARISTAS-ESTILO.md)
+    if (ESTILO_NO.test(f)) fail(`estilo: giro de anuncio o de máquina en ${k}: ${f}`);
+    if (ESTILO_FICHA.test(f)) fail(`estilo: empieza como una ficha en ${k}: ${f}`);
+    if ((f.match(/¡/g) || []).length > (/^meta|^quedan1$/.test(k) ? 3 : 1)) fail(`estilo: más de una exclamación en ${k}: ${f}`);
+    if (f.replace(/^@b /, '').length > 150) fail(`estilo: frase demasiado larga en ${k}: ${f}`);
     if (!f.startsWith('@b ') && /pedal|\bbici|\brueda\b|piñon|desarrollo|rodar\b/i.test(f)) fail(`frase de bici sin @b en ${k}: ${f}`);
   }
 }
 for (const s of Object.values(SITIOS)) for (const tx of [s.a, s.dato]) if (tx && (PROHIBIDAS.test(tx) || CON_GENERO.test(tx))) fail('sitio: ' + tx);
 for (const h of [...HITOS, ...EMBLEMS]) if (h.name && !SITIOS[h.name]) console.log(`  · aviso: «${h.name}» no tiene forma hablada en SITIOS (saldrá con la frase genérica)`);
+{ const ex = Object.values(FRASES).flat().filter((f) => f.includes('¡')).length; if (ex > total * 0.22) fail(`estilo: demasiadas exclamaciones (${ex} de ${total}; tope 22 %)`); else ok(`exclamaciones: ${ex} de ${total}`); }
 ok(`${total} frases en ${Object.keys(FRASES).length} momentos`);
 
 // ---- 2. recorridos ----
