@@ -2599,7 +2599,7 @@ export class SceneCartoon {
       }
       if (isWalk) { pavers(this, walk, lines, rd.pts, w, color); continue; }
       ribbon(roads, rd.pts, w, 0.22, color);
-      if (['primary', 'secondary', 'tertiary', 'trunk', 'motorway'].includes(rd.cls)) dashes(this, lines, rd.pts, 0.28);
+      roadMarks(this, rd, w, urban, sub.roads, lines, area);
     }
     for (const wv of sub.water) ribbon(area, wv.pts, wv.w, 0.12, GROUND.water, (k, n, x, z) => this.waterAt(x, z));
     // Puentes de piedra de la ruta: el tablero va exactamente por donde pasa la ruta
@@ -3546,19 +3546,94 @@ function densify(pts, maxSeg) {
   return out;
 }
 
-function dashes(sc, m, pts, dy) {
-  const dense = densify(pts, 1.5);
-  const white = C('#f4f1e8');
-  let acc = 0;
-  for (let k = 2; k < dense.length; k += 2) {
-    const ax = dense[k - 2], az = dense[k - 1], bx = dense[k], bz = dense[k + 1];
-    const L = Math.hypot(bx - ax, bz - az) || 1;
-    const on = acc % 9 < 3;
-    acc += L;
-    if (!on) continue;
-    const nx = (-(bz - az) / L) * 0.08, nz = ((bx - ax) / L) * 0.08;
-    const ya = sc.surfaceAt(ax, az) - sc.h0 + dy, yb = sc.surfaceAt(bx, bz) - sc.h0 + dy;
-    m.quad([ax - nx, ya, az - nz], [bx - nx, yb, bz - nz], [bx + nx, yb, bz + nz], [ax + nx, ya, az + nz], white);
+// Marcas y bordes de la carretera según su tipo (regla general, sin datos nuevos):
+//  - autovías y nacionales (motorway, trunk): línea continua en los dos bordes y discontinua entre carriles
+//  - carreteras (primary, secondary, tertiary): línea de borde continua y eje discontinuo
+//  - calles y caminos asfaltados (minor, service): sin líneas
+// En el campo, además, el borde del asfalto gastado (tono irregular en los últimos 40 cm) y una cuneta de hierba más
+// oscura junto a la calzada en carreteras y caminos asfaltados. Solo color: no cambia ninguna altura.
+// Las líneas de borde se cortan donde llega otra calle (las bocas de los cruces quedan abiertas).
+const MARK = { white: C('#f4f1e8'), worn: [C('#8d8a84'), C('#9a968d'), C('#85827c')], ditch: C('#869552') };
+function roadMarks(sc, rd, w, urban, roads, lines, area) {
+  const cls = rd.cls, hw = w / 2;
+  const big = cls === 'motorway' || cls === 'trunk', road = ['primary', 'secondary', 'tertiary'].includes(cls);
+  if (!big && !road && cls !== 'minor' && cls !== 'service') return;
+  // tramos de las calles del trozo en una rejilla de 10 m (se hace una vez por trozo y sirve para todas sus calles)
+  if (!roads._grid) {
+    const g = roads._grid = new Map();
+    for (const r2 of roads) {
+      if (r2.sub || r2.cls === 'path' || r2.cls === 'rail') continue;
+      const h2 = (ROADS[r2.cls]?.[0] ?? 4) / 2 + 0.3, p = r2.pts;
+      for (let k = 0; k + 3 < p.length; k += 2) {
+        const x0 = Math.floor((Math.min(p[k], p[k + 2]) - h2) / 10), x1 = Math.floor((Math.max(p[k], p[k + 2]) + h2) / 10);
+        const z0 = Math.floor((Math.min(p[k + 1], p[k + 3]) - h2) / 10), z1 = Math.floor((Math.max(p[k + 1], p[k + 3]) + h2) / 10);
+        for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
+          const key = i * 100000 + j;
+          let a = g.get(key); if (!a) g.set(key, a = []);
+          a.push([p[k], p[k + 1], p[k + 2], p[k + 3], h2, r2]);
+        }
+      }
+    }
+  }
+  const other = (x, z) => {
+    for (const [ax, az, bx, bz, h2, r2] of roads._grid.get(Math.floor(x / 10) * 100000 + Math.floor(z / 10)) || []) {
+      if (r2 === rd || r2.src === rd.src) continue;
+      const ex = bx - ax, ez = bz - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1)));
+      if (Math.hypot(ax + ex * t - x, az + ez * t - z) < h2) return true;
+    }
+    return false;
+  };
+  const d = densify(rd.pts, 3); // un punto cada 3 m (como la calzada, que va cada 4)
+  const n = d.length / 2, nx = new Float32Array(n), nz = new Float32Array(n), acc = new Float32Array(n);
+  for (let k = 0; k < n; k++) { // normal en cada punto (media de los dos tramos): los trozos seguidos comparten borde
+    const p = Math.max(0, k - 1), q = Math.min(n - 1, k + 1), dx = d[q * 2] - d[p * 2], dz = d[q * 2 + 1] - d[p * 2 + 1], L = Math.hypot(dx, dz) || 1;
+    nx[k] = -dz / L; nz[k] = dx / L;
+    if (k) acc[k] = acc[k - 1] + Math.hypot(d[k * 2] - d[k * 2 - 2], d[k * 2 + 1] - d[k * 2 - 1]);
+  }
+  // franja paralela al eje a «off» metros (positivo a la izquierda), de ancho «wd», con trozos de «on» cada «per» m.
+  // Las franjas estrechas toman una sola altura en cada punto (la del centro de la franja)
+  const stripe = (m, off, wd, dy, color, on, per, cut) => {
+    const o0 = off - wd / 2, o1 = off + wd / 2, thin = wd < 0.5;
+    const Y = new Float32Array(n * 2).fill(NaN);
+    const yAt = (k, side) => {
+      const c = k * 2 + (thin ? 0 : side);
+      if (isNaN(Y[c])) { const o = thin ? off : side ? o1 : o0; Y[c] = sc.surfaceAt(d[k * 2] + nx[k] * o, d[k * 2 + 1] + nz[k] * o) - sc.h0 + dy; }
+      return Y[c];
+    };
+    for (let k = 1; k < n; k++) {
+      if (per && acc[k - 1] % per >= on) continue;
+      const a = k - 1, ax = d[a * 2], az = d[a * 2 + 1], bx = d[k * 2], bz = d[k * 2 + 1];
+      const mx = (ax + bx) / 2 + (nx[a] + nx[k]) / 2 * off, mz = (az + bz) / 2 + (nz[a] + nz[k]) / 2 * off;
+      if (cut && other(mx, mz)) continue;
+      if (m === area) {
+        if (sc._nearPath(mx, mz, 2.5)) continue; // la cuneta nunca bajo el ciclista
+        // ni en un terraplén: si el terreno cae más de 60 cm justo después, no hay cuneta (quedaría una franja de
+        // hierba colgada sobre el talud y taparía el desnivel)
+        const ux = (nx[a] + nx[k]) / 2, uz = (nz[a] + nz[k]) / 2, sg = Math.sign(off), cx = (ax + bx) / 2, cz = (az + bz) / 2;
+        const at = (o) => sc.surfaceAt(cx + ux * o, cz + uz * o);
+        const edge = at(sg * (hw + 0.05));
+        if (!(at(off) > edge - 0.3 && at(off + sg * (wd / 2 + 1.5)) > edge - 0.6)) continue;
+      }
+      const col = typeof color === 'function' ? color(acc[a]) : color;
+      m.quad([ax + nx[a] * o0, yAt(a, 0), az + nz[a] * o0], [bx + nx[k] * o0, yAt(k, 0), bz + nz[k] * o0],
+        [bx + nx[k] * o1, yAt(k, 1), bz + nz[k] * o1], [ax + nx[a] * o1, yAt(a, 1), az + nz[a] * o1], col);
+    }
+  };
+  if (big) {
+    for (const sd of [-1, 1]) stripe(lines, sd * (hw - 0.45), 0.15, 0.28, MARK.white, 0, 0, true);
+    stripe(lines, 0, 0.15, 0.28, MARK.white, 3, 12, false);
+  } else if (road) {
+    for (const sd of [-1, 1]) stripe(lines, sd * (hw - 0.35), 0.12, 0.28, MARK.white, 0, 0, true);
+    stripe(lines, 0, 0.12, 0.28, MARK.white, 3, 9, false);
+  }
+  if (urban) return;
+  // borde gastado: tono irregular a trozos de 1,5 m
+  const worn = (a) => MARK.worn[Math.floor(hash(Math.round(a / 1.5), cls.length * 13 + Math.round(rd.pts[0])) * 3)];
+  for (const sd of [-1, 1]) stripe(lines, sd * (hw - 0.12), 0.24, 0.265, worn, 0, 0, true);
+  // cuneta: franja de hierba más oscura junto al asfalto (no en autovías, que tienen arcén y bionda)
+  if (!big) for (const sd of [-1, 1]) {
+    stripe(area, sd * (hw + 0.8), 1.2, 0.1, MARK.ditch, 0, 0, true);
   }
 }
 
