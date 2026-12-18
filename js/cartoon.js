@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=203';
+import { EMBLEMS } from './emblems.js?v=203';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RIDER_PARAMS, riderSet, coastCrank } from './rider-params.js?v=203';
@@ -394,6 +395,15 @@ export class SceneCartoon {
       if (this.props.crown) this.treeGeo.crown = this.props.crown;
       if (this.props.trunk) this.treeGeo.trunk = this.props.trunk;
     } catch (e) { console.warn('Sin mobiliario 3D', e); }
+    // Puntos emblemáticos (js/emblems.js): modelos hechos a mano para los sitios que todo el mundo reconoce
+    this.emblemGeo = new Map();
+    await Promise.all(EMBLEMS.map(async (e) => {
+      try {
+        const g = await new GLTFLoader().loadAsync(e.model + '?v=203');
+        const geos = []; g.scene.traverse((o) => { if (o.isMesh) geos.push(o.geometry); });
+        if (geos.length) this.emblemGeo.set(e.id, geos.length > 1 ? mergeGeometries(geos) : geos[0]);
+      } catch (err) { console.warn('Punto emblemático sin modelo', e.id, err); }
+    }));
     this.mat.prop = new THREE.MeshLambertMaterial({ vertexColors: true });
 
     // Ciclista
@@ -2624,7 +2634,7 @@ export class SceneCartoon {
     this.crowds?.delete(c.key);
     if (!c.group) return;
     this.scene.remove(c.group);
-    const shared = new Set([this.treeGeo.trunk, this.treeGeo.crown, this._rockGeo, this._bulbGeo, this._poolGeo, ...Object.values(this.props || {})]);
+    const shared = new Set([this.treeGeo.trunk, this.treeGeo.crown, this._rockGeo, this._bulbGeo, this._poolGeo, ...(this.emblemGeo?.values() || []), ...Object.values(this.props || {})]);
     c.group.traverse((o) => { if (o.userData.crowd) return; if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); o.dispose?.(); });
     c.group = null;
   }
@@ -2889,7 +2899,9 @@ export class SceneCartoon {
             solid.quad(b, a, [a[0], a[1] + 1.0, a[2]], [b[0], b[1] + 1.0, b[2]], C('#e9e5dd'));
           }
         }
-        for (let k = 0; k < L.length; k += 6) {
+        // junto a un puente emblemático (js/emblems.js) no se ponen pilares genéricos: el modelo ya es el puente
+        const nearEmblem = EMBLEMS.some((e) => e.kind === 'bridge' && this.emblemGeo?.has(e.id) && (() => { const [ex, ez] = this.xz(e.lat, e.lon); return Math.hypot(ex - rd.pts[mi], ez - rd.pts[mi + 1]) < e.r; })());
+        for (let k = 0; k < L.length && !nearEmblem; k += 6) {
           const cx = (L[k][0] + R[k][0]) / 2, cz = (L[k][2] + R[k][2]) / 2, top = (L[k][1] + R[k][1]) / 2;
           const ground = this.surfaceAt(cx, cz) - h0;
           if (top - ground > 3) box(solid, cx, cz, ground, top, 0.8, C('#cfc9bf'));
@@ -2942,7 +2954,19 @@ export class SceneCartoon {
         solid.quad(a, b, [b[0], b[1] + 1.0, b[2]], [a[0], a[1] + 1.0, a[2]], C('#cbb895'));
         solid.quad(b, a, [a[0], a[1] + 1.0, a[2]], [b[0], b[1] + 1.0, b[2]], C('#cbb895'));
       }
-      stoneBridge(this, solid, L, R, sp);
+      // ¿Es un puente emblemático (js/emblems.js)? Entonces su modelo hecho a mano en vez del genérico
+      const em = EMBLEMS.find((e) => e.kind === 'bridge' && this.emblemGeo?.has(e.id) && (() => { const [ex, ez] = this.xz(e.lat, e.lon); return Math.hypot(ex - mx, ez - mz) < e.r; })());
+      if (em) {
+        const mi = L.length >> 1, yTop = (L[mi][1] + R[mi][1]) / 2 - 0.36;
+        const dx = sp.bx - sp.ax, dz = sp.bz - sp.az, len = Math.hypot(dx, dz) || 1;
+        const mesh = new THREE.Mesh(this.emblemGeo.get(em.id), this.mat.emblem ||= new THREE.MeshLambertMaterial({ vertexColors: true }));
+        mesh.position.set((L[mi][0] + R[mi][0]) / 2, yTop, (L[mi][2] + R[mi][2]) / 2);
+        mesh.rotation.y = -Math.atan2(dz, dx); // X del modelo a lo largo de la ruta
+        mesh.scale.x = Math.max(0.85, Math.min(1.3, len / em.len));
+        mesh.userData.emblem = em.id;
+        group.add(mesh);
+        this._note(sp.i0, 0, 0, 'info', `Punto emblemático: ${em.name} (modelo propio)`);
+      } else stoneBridge(this, solid, L, R, sp);
     }
     // Pistas, campos y agua: polígonos nítidos encima del terreno (solo los pequeños y llanos)
     for (const a of areas) {
@@ -3794,37 +3818,43 @@ export class SceneCartoon {
       this._dustV = new Float32Array(N * 3); this._dustAge = new Float32Array(N).fill(9); this._dustMax = new Float32Array(N).fill(1);
       this._dustMat = new THREE.ShaderMaterial({
         transparent: true, depthWrite: false,
-        uniforms: { uColor: { value: new THREE.Color('#dcc8a0') }, uPx: { value: this.renderer.getPixelRatio() } },
-        vertexShader: `attribute float aLife; varying float vL; uniform float uPx;
+        uniforms: { uColor: { value: new THREE.Color('#dcc8a0') }, uPx: { value: this.renderer.getPixelRatio() }, uSz: { value: 1 }, uDrop: { value: 0 } },
+        vertexShader: `attribute float aLife; varying float vL; uniform float uPx; uniform float uSz;
           void main(){ vL = aLife; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
-            gl_PointSize = (aLife >= 1.0 ? 0.0 : uPx * (0.7 + 2.6 * aLife) * 260.0 / max(1.0, -mv.z)); }`,
-        fragmentShader: `uniform vec3 uColor; varying float vL;
+            gl_PointSize = (aLife >= 1.0 ? 0.0 : uSz * uPx * (0.7 + 2.6 * aLife) * 260.0 / max(1.0, -mv.z)); }`,
+        fragmentShader: `uniform vec3 uColor; uniform float uDrop; varying float vL;
           void main(){ vec2 d = gl_PointCoord - 0.5; float r = dot(d, d) * 4.0; if (r > 1.0) discard;
-            gl_FragColor = vec4(uColor, (1.0 - r) * (1.0 - vL) * (1.0 - vL) * 0.5); }`,
+            float a = mix((1.0 - r) * (1.0 - vL) * (1.0 - vL) * 0.5, (1.0 - smoothstep(0.55, 1.0, r)) * (1.0 - vL) * 0.85, uDrop);
+            gl_FragColor = vec4(uColor, a); }`,
       });
       this._dustPts = new THREE.Points(geo, this._dustMat);
       this._dustPts.frustumCulled = false;
       this.scene.add(this._dustPts);
       this._dustAcc = 0; this._dustI = 0;
     }
-    const pl = this.planet;
-    if (pl) this._dustMat.uniforms.uColor.value.set(pl.id === 'moon' ? '#a9a59c' : '#d29a6c');
+    const pl = this.planet, wet = !pl && (this._wetGround || 0) > 0.3;
+    // con el suelo mojado, en vez de polvo la rueda trasera echa agua hacia atrás (en cualquier firme)
+    this._dustMat.uniforms.uSz.value = wet ? 0.16 : 1; this._dustMat.uniforms.uDrop.value = wet ? 1 : 0;
+    this._dustMat.uniforms.uColor.value.set(wet ? '#d9e9f4' : pl ? (pl.id === 'moon' ? '#a9a59c' : '#d29a6c') : '#dcc8a0');
     const dirt = pl || (this.surf?.[fi] === 2);
-    const rate = dirt && v > 2.5 && (this._wetGround || 0) < 0.15 ? Math.min(48, v * 3.0) * (pl?.id === 'moon' ? 0.6 : 1) : 0;
+    const rate = v <= 2.5 ? 0 : wet ? Math.min(90, v * 7) : dirt && (this._wetGround || 0) < 0.15 ? Math.min(48, v * 3.0) * (pl?.id === 'moon' ? 0.6 : 1) : 0;
     const pos = this._dustPts.geometry.attributes.position, life = this._dustPts.geometry.attributes.aLife;
     const bh = this.bikeHeading ?? 0, fx = Math.sin(bh), fz = -Math.cos(bh);
     const g = pl?.id === 'moon' ? 0.3 : pl ? 0.7 : 1.4; // en la Luna el polvo sube y tarda en caer
+    const gw = wet ? 9.8 : 0; // el agua cae a plomo (las gotas no flotan como el polvo)
     this._dustAcc += rate * dt;
     while (this._dustAcc >= 1) {
       this._dustAcc--;
       const i = this._dustI = (this._dustI + 1) % N, r1 = Math.random() - 0.5, r2 = Math.random();
       pos.setXYZ(i, x - fx * 0.75 + r1 * 0.3, y + 0.08, z - fz * 0.75 + r1 * 0.3);
       // sale hacia atrás y un poco hacia arriba, más deprisa cuanto más rápido se va
-      const sp = 0.25 + 0.12 * v;
-      this._dustV[i * 3] = -fx * sp * (0.3 + 0.4 * r2) + r1 * 0.8;
-      this._dustV[i * 3 + 1] = 0.7 + 1.1 * Math.random();
-      this._dustV[i * 3 + 2] = -fz * sp * (0.3 + 0.4 * r2) - r1 * 0.8;
-      this._dustAge[i] = 0; this._dustMax[i] = 1.2 + 1.3 * Math.random();
+      const sp = wet ? 0.9 + 0.25 * v : 0.25 + 0.12 * v;
+      // el agua sale en abanico desde lo alto de la rueda («cola de gallo») y cae enseguida
+      if (wet) pos.setXYZ(i, x - fx * 0.9 + r1 * 0.12, y + 0.45 + 0.2 * r2, z - fz * 0.9 + r1 * 0.12);
+      this._dustV[i * 3] = -fx * sp * (0.3 + 0.4 * r2) + r1 * (wet ? 0.5 : 0.8);
+      this._dustV[i * 3 + 1] = wet ? 1.4 + 1.6 * Math.random() : 0.7 + 1.1 * Math.random();
+      this._dustV[i * 3 + 2] = -fz * sp * (0.3 + 0.4 * r2) - r1 * (wet ? 0.5 : 0.8);
+      this._dustAge[i] = 0; this._dustMax[i] = wet ? 0.45 + 0.35 * Math.random() : 1.2 + 1.3 * Math.random();
     }
     let any = false;
     for (let i = 0; i < N; i++) {
@@ -3832,7 +3862,7 @@ export class SceneCartoon {
       if (a >= this._dustMax[i]) { if (life.getX(i) < 1) { life.setX(i, 1); any = true; } continue; }
       this._dustAge[i] = a + dt;
       const k = i * 3, drag = Math.exp(-1.6 * dt);
-      this._dustV[k] *= drag; this._dustV[k + 2] *= drag; this._dustV[k + 1] = this._dustV[k + 1] * drag - g * 0.25 * dt;
+      this._dustV[k] *= drag; this._dustV[k + 2] *= drag; this._dustV[k + 1] = this._dustV[k + 1] * drag - (gw || g * 0.25) * dt;
       pos.setXYZ(i, pos.getX(i) + this._dustV[k] * dt, Math.max(y + 0.05, pos.getY(i) + this._dustV[k + 1] * dt), pos.getZ(i) + this._dustV[k + 2] * dt);
       life.setX(i, Math.min(0.999, (a + dt) / this._dustMax[i])); any = true;
     }
