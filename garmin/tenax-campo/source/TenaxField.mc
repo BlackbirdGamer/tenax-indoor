@@ -56,7 +56,8 @@ class TenaxField extends WatchUi.DataField {
     // Garmin no deja a un campo leer la ruta cargada en el Edge; nos situamos en él con distanceToDestination.
     private var _pa as Array<Number> or Null = null;
     private var _ps as Number = 250;
-    private var _pt as Number = 0;             // km del aparato cuando llegó esa respuesta (para avanzar entre envíos)
+    private var _pt as Number = 0;
+    private var _aheadStep as Number = 250;           // metros entre puntos del perfil que se está pintando             // km del aparato cuando llegó esa respuesta (para avanzar entre envíos)
     private var _cheerSeen as Number = -1;
     private var _cheerUntil as Number = 0;
     private var _cheerName as String = "";
@@ -685,12 +686,29 @@ class TenaxField extends WatchUi.DataField {
         var i = f.toNumber(); if (i >= pa.size() - 1) { return pa[pa.size() - 1].toFloat(); }
         return pa[i] + (pa[i + 1] - pa[i]) * (f - i);
     }
+    // Lo que viene (lo que se pinta abajo). Primero el detalle fino de TENAX Live (cada 100 m, próximos 6 km), que se va
+    // recortando con lo que ruedas; cuando quedan menos de 2 km de ese detalle (Edge 530: llega cada 5 min), se usa el
+    // perfil completo guardado (cada 250 m, 10 km por delante).
     private function aheadArr() as Array<Number> or Null {
+        var pn = liveOn() && _live != null ? (_live as Dictionary)["pn"] : null;
+        if (pn instanceof Array && (pn as Array).size() > 2) {
+            var arr = pn as Array, f = (_dist - _liveDist) / 100.0; if (f < 0.0) { f = 0.0; }
+            var i0 = f.toNumber();
+            if (arr.size() - 1 - i0 >= 20) {
+                var out = [] as Array<Number>, t = f - i0;
+                out.add(((arr[i0] as Number) + ((arr[i0 + 1] as Number) - (arr[i0] as Number)) * t).toNumber());
+                for (var i = i0 + 1; i < arr.size(); i++) { out.add(arr[i] as Number); }
+                _aheadStep = 100;
+                return out;
+            }
+        }
+        if (_pa == null) { return null; }
         var a = along();
         if (a < 0 || a >= _pt - _ps) { return null; }
-        var out = [] as Array<Number>;
-        for (var d = a.toFloat(); d <= _pt && d <= a + 10000.0 && out.size() < 41; d += _ps) { out.add(paAt(d).toNumber()); }
-        return out.size() > 2 ? out : null;
+        var out2 = [] as Array<Number>;
+        for (var d = a.toFloat(); d <= _pt && d <= a + 10000.0 && out2.size() < 41; d += _ps) { out2.add(paAt(d).toNumber()); }
+        _aheadStep = _ps;
+        return out2.size() > 2 ? out2 : null;
     }
     // Lo que queda por subir en toda la ruta (suma de las subidas del perfil desde donde estás)
     private function ascentLeft() as Number {
@@ -848,7 +866,7 @@ class TenaxField extends WatchUi.DataField {
         }
         var span = hi - lo; if (span < 40) { span = 40; }
         var pd = num(_live, "pd");
-        var step = done ? _altStep : (mode == 2 ? _ps.toFloat() : (pd > 0 ? pd.toFloat() : 400.0));
+        var step = done ? _altStep : (mode == 2 ? _aheadStep.toFloat() : (pd > 0 ? pd.toFloat() : 400.0));
         var light = fg == Graphics.COLOR_WHITE ? Graphics.COLOR_DK_GRAY : Graphics.COLOR_LT_GRAY;
         // Cuadrícula fina
         dc.setColor(light, Graphics.COLOR_TRANSPARENT);
@@ -879,7 +897,7 @@ class TenaxField extends WatchUi.DataField {
         dc.setColor(ORANGE, Graphics.COLOR_TRANSPARENT); dc.fillCircle(cx, cy, 4);
         // Etiquetas dentro del recuadro: qué es y cuánto sube
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
-        var tot = done ? _dist.toNumber() : (mode == 2 ? _ps * (n - 1) : (pd > 0 ? pd * (n - 1) : 0));
+        var tot = done ? _dist.toNumber() : (mode == 2 ? _aheadStep * (n - 1) : (pd > 0 ? pd * (n - 1) : 0));
         var lab = (done ? "HECHO" : "LO QUE VIENE") + (tot > 0 ? " " + km(tot) + " KM" : "");
         dc.drawText(x + 3, y + 1, Graphics.FONT_XTINY, lab, Graphics.TEXT_JUSTIFY_LEFT);
         dc.drawText(x + w - 3, y + 1, Graphics.FONT_XTINY, (hi - lo).toString() + " M", Graphics.TEXT_JUSTIFY_RIGHT);
