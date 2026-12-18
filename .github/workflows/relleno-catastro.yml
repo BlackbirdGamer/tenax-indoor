@@ -1,0 +1,63 @@
+# Rellena poco a poco la caché compartida de edificios del Catastro (puente de TENAX en Cloudflare, R2).
+# Cada hora pide unas cuantas zonas de 500 m con edificios (de más a menos edificios), sin Claude y sin claves.
+# La lista de zonas sale de OpenStreetMap (Geofabrik) y se guarda en la caché de Actions.
+name: Relleno del Catastro
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      rehacer_lista:
+        description: 'Volver a calcular la lista de zonas desde OpenStreetMap'
+        type: boolean
+        default: false
+concurrency:
+  group: relleno-catastro
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  relleno:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - name: Lista de zonas (caché)
+        id: lista
+        uses: actions/cache/restore@v4
+        with:
+          path: relleno/lista.txt.gz
+          key: relleno-lista-v1-ninguna
+          restore-keys: relleno-lista-v1-
+      - name: Calcular la lista desde OpenStreetMap
+        if: hashFiles('relleno/lista.txt.gz') == '' || inputs.rehacer_lista
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          mkdir -p relleno
+          curl -sSfL -o spain.osm.pbf https://download.geofabrik.de/europe/spain-latest.osm.pbf
+          osmium tags-filter -o edificios.osm.pbf spain.osm.pbf w/building r/building
+          osmium export edificios.osm.pbf -f geojsonseq --geometry-types=polygon -o - | python3 tools/relleno_lista.py relleno/lista.txt.gz
+          rm -f spain.osm.pbf edificios.osm.pbf
+      - name: Guardar la lista
+        if: hashFiles('relleno/lista.txt.gz') == '' || inputs.rehacer_lista
+        uses: actions/cache/save@v4
+        with:
+          path: relleno/lista.txt.gz
+          key: relleno-lista-v1-${{ github.run_id }}
+      - name: Por dónde íbamos
+        uses: actions/cache/restore@v4
+        with:
+          path: relleno/pos.txt
+          key: relleno-pos-${{ github.run_id }}
+          restore-keys: relleno-pos-
+      - name: Pedir zonas al puente
+        run: python3 tools/relleno.py relleno/lista.txt.gz relleno/pos.txt --minutos 50 --max 1200
+      - name: Guardar por dónde vamos
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: relleno/pos.txt
+          key: relleno-pos-${{ github.run_id }}
