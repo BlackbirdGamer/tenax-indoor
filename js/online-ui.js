@@ -1,8 +1,8 @@
 // Online en la pantalla «Entrenar en ruta»: el interruptor con el apodo, «Ahora online» (rutas con gente),
 // «N online» en cada tarjeta de ruta y las salidas en grupo (quedar a una hora en una ruta).
-import { loadOnline, saveOnline, roomOf, rememberRoom, knownRooms, fixedRoom } from './online.js?v=214';
-import { loadCfg, countryName } from './compe.js?v=214';
-import { flagImg } from './flags.js?v=214';
+import { loadOnline, saveOnline, roomOf, rememberRoom, knownRooms, fixedRoom } from './online.js?v=215';
+import { loadCfg, countryName } from './compe.js?v=215';
+import { flagImg } from './flags.js?v=215';
 
 const OPEN_BEFORE = 15 * 60e3, OPEN_AFTER = 60 * 60e3; // se puede «Entrar» desde 15 min antes hasta 1 h después de la hora
 

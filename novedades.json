@@ -1,6 +1,11 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.140", "fecha": "2026-12-18", "novedades": [
+      "La Legión 101, cuesta del Cachondeo: el fotógrafo de la carrera te espera en el camino empedrado y hay ciclistas parados haciéndose la foto con el Puente Nuevo a la espalda (cada vez son distintos)",
+      "Desde ese punto ya se ve el Puente Nuevo al fondo, en lo alto del Tajo: no lo tapan ni casas ni el relieve",
+      "El camino de la cuesta se dibuja empedrado, como es de verdad"
+    ] },
     { "version": "v0.9.139", "fecha": "2026-12-18", "novedades": [
       "Parrilla de salida: en la salida ya nadie aparece por delante de la línea, ni los ciclistas simulados ni los online",
       "Los ciclistas se colocan en filas detrás de la línea, con hueco entre ellos y hacia atrás, en lugar de amontonarse; vale para el visor, la carrera, tu grupeta y las salidas en grupo"
