@@ -498,7 +498,17 @@ class TenaxField extends WatchUi.DataField {
         // 2. El dato grande (lo elige el usuario; por defecto, vatios de 3 s con su zona)
         var bk = Application.Properties.getValue("big");
         var bigK = bk instanceof Number ? bk as Number : 15;
+        // Reparto del alto: que siempre quepa el perfil (mín. 36 px en reloj, 50 en Edge). Si no cabe, primero el número
+        // grande baja un tamaño y, si aun así no cabe, se quita una fila de recuadros.
+        var cells = gridCells();
+        var maxRows = h >= 280 ? 3 : 2;            // como mucho 4-6 recuadros: el perfil nunca queda pequeño
+        var rows = (cells.size() + 1) / 2; if (rows > maxRows) { rows = maxRows; }
+        var vf = Graphics.FONT_NUMBER_MILD, vh = dc.getFontHeight(vf);
+        var rowH = vh + xh - 2;
+        var room = h - y - (round ? h / 12 : 4) - xh - (round ? 36 : 50);
         var pf = Graphics.FONT_NUMBER_HOT, ph = dc.getFontHeight(pf);
+        if (ph * 7 / 8 + rows * rowH > room) { pf = Graphics.FONT_NUMBER_MEDIUM; ph = dc.getFontHeight(pf); }
+        while (rows > 1 && ph * 7 / 8 + rows * rowH > room) { rows -= 1; }
         var bv = _pow >= 0 ? _pow.toString() : "--", bl = "W";
         if (bigK != 15) { var c0 = cell(bigK); bv = c0[0] as String; bl = c0[1] as String; }
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
@@ -517,11 +527,6 @@ class TenaxField extends WatchUi.DataField {
         y += ph - ph / 8;
 
         // 3. Cuadrícula de datos (2 columnas; 2 filas en reloj, 3 en Edge alto). El mensaje del directo nunca la tapa: sale en la franja TENAX.
-        var cells = gridCells();
-        var maxRows = h >= 280 ? 3 : 2;            // como mucho 4-6 recuadros: el perfil nunca queda pequeño
-        var rows = (cells.size() + 1) / 2; if (rows > maxRows) { rows = maxRows; }
-        var vf = Graphics.FONT_NUMBER_MILD, vh = dc.getFontHeight(vf);
-        var rowH = vh + xh - 2;
         var gTop = y;
         dc.setColor(line, Graphics.COLOR_TRANSPARENT);
         dc.drawLine(round ? w / 6 : 4, gTop, round ? w * 5 / 6 : w - 4, gTop);
