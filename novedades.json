@@ -1,6 +1,9 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.110", "fecha": "2026-12-18", "novedades": [
+      "Ruta 3D en España: el campo tiene las parcelas reales del SIGPAC, y los olivares, frutales y viñedos salen en filas solo donde de verdad los hay."
+    ] },
     { "version": "v0.9.109", "fecha": "2026-12-18", "novedades": [
       "Rutas en España con relieve de 5 m del IGN: cuestas, laderas y barrancos mucho más fieles a la realidad.",
       "Las calles que se cruzan con la ruta llegan a su altura sin escalones, y los puentes siguen la pendiente real."
