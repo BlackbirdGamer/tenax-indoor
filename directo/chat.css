@@ -34,4 +34,55 @@
 @media (orientation: landscape) and (max-height: 520px) { .chat { left: auto; right: 8px; width: 290px; top: 8px; bottom: 8px; max-height: none; } }
 .chat-tip { margin: 0; padding: 8px 12px 10px; background: #1b1f0b; border-top: 1px solid rgba(255,255,255,.1); font-size: 12.5px; line-height: 1.35; color: rgba(255,255,255,.8); text-align: center; }
 .chat-tip b { color: #ffb37a; }
-.cheer-fx { top: calc(252px + env(safe-area-inset-top)); }
+.cheer-fx { top: calc(232px + env(safe-area-inset-top)); }
+
+/* ---------- vista del espectador más limpia: manda el mapa 3D ---------- */
+.wflag img { display: block; width: 24px; height: 16px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+.wflag:empty { display: none; }
+.cheer { gap: 6px; }
+.cheer-list #cheer-name { grid-column: 1 / -1; width: auto; font-size: 14px; padding: 7px 9px; }
+/* panel de datos plegable */
+.panel-tg { display: block; margin: 0 auto 4px; border: 0; background: none; color: #fff; padding: 2px 14px 4px; cursor: pointer; }
+.panel-tg i { display: block; width: 44px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.55); margin: 0 auto 3px; }
+.panel-tg span { font: 600 11px/1 Inter, sans-serif; opacity: .8; letter-spacing: .03em; }
+.mini { display: none; grid-template-columns: repeat(3, 1fr) auto; align-items: end; gap: 6px 10px; padding: 2px 4px 4px; cursor: pointer; }
+.mini div { min-width: 0; }
+.mini small { display: block; font-size: 9.5px; text-transform: uppercase; letter-spacing: .08em; opacity: .75; }
+.mini b { font: 800 26px/1 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; }
+.mini em { font-style: normal; font-size: 11px; opacity: .75; margin-left: 3px; }
+.mini-more { align-self: center; font: 700 11.5px/1 Inter, sans-serif; background: rgba(255,255,255,.16); border-radius: 999px; padding: 7px 10px; white-space: nowrap; }
+.panel.min { background: linear-gradient(rgba(20,24,12,0), rgba(20,24,12,.82) 38%); padding-top: 18px; }
+.panel.min .mini { display: grid; }
+.panel.min .panel-tg, .panel.min .tiles, .panel.min .race-stats, .panel.min .race-next, .panel.min .prog-txt { display: none; }
+.panel.min .race { margin-bottom: 4px; }
+.panel.min .race-bar { height: 13px; }
+.panel.min #profile { height: 26px; }
+.panel.min .prog { margin-top: 2px; }
+.tile[hidden] { display: none; }
+@media (max-width: 600px) {
+  /* arriba: nombre con bandera y maillot, y solo el aviso de EN DIRECTO */
+  .wbar { gap: 7px; padding-left: 8px; padding-right: 8px; }
+  .wbar .back { width: 36px; height: 36px; border-radius: 10px; font-size: 24px; }
+  .wbar .upd2:not(.new) { display: none; }
+  .wmode { display: none; }
+  .who-name { font-size: 20px; }
+  /* a la derecha: cámara pequeña y dos botones redondos (chat y ánimo) */
+  .camsw { top: calc(64px + env(safe-area-inset-top)); right: 8px; }
+  .camsw button { padding: 6px 9px; font-size: 12px; }
+  .cheer { top: calc(104px + env(safe-area-inset-top)); right: 8px; }
+  .cheer > button { width: 46px; height: 46px; padding: 0; border-radius: 50%; display: grid; place-items: center; font-size: 15px; }
+  .cheer > button .e { font-size: 22px; line-height: 1; }
+  .cheer > button .t { display: none; }
+  .cheer > button.busy .e { display: none; }
+  .cheer > button.busy .t { display: inline; font-size: 18px; }
+  .cheer .chat-btn { margin-top: 0; }
+  .cheer-fx { top: calc(104px + env(safe-area-inset-top)); right: 62px; left: 8px; align-items: flex-end; }
+  .place { top: calc(64px + env(safe-area-inset-top)); left: 8px; max-width: calc(100% - 190px); }
+}
+@media (orientation: landscape) and (max-height: 520px) { .panel.min { padding-top: calc(70px + env(safe-area-inset-top)); } .mini { grid-template-columns: repeat(3, 1fr); } .mini-more { grid-column: 1 / -1; text-align: center; } }
+@media (max-width: 600px) {
+  .who-name { font-size: 18px; gap: 5px; }
+  .wbar .jersey svg { width: 20px; height: 20px; }
+  .wflag img { width: 21px; height: 14px; }
+  .wstate { font-size: 11px; padding: 4px 6px; gap: 4px; letter-spacing: .06em; }
+}

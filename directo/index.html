@@ -12,7 +12,7 @@
   <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.js"></script>
   <link href="directo.css?v=9" rel="stylesheet" />
-  <link href="chat.css?v=1" rel="stylesheet" />
+  <link href="chat.css?v=2" rel="stylesheet" />
 </head>
 <body>
   <!-- Portada: quién está entrenando ahora -->
@@ -48,7 +48,7 @@
       <button id="back" class="back" aria-label="Ver todos los directos">‹</button>
       <button id="upd2" class="back upd2" aria-label="Actualizar TENAX Live" title="Actualizar TENAX Live"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button>
       <div class="who">
-        <div class="who-name"><span id="w-jersey" class="jersey"></span><b id="w-name">—</b><span id="w-bib" class="bib" hidden></span></div>
+        <div class="who-name"><span id="w-jersey" class="jersey"></span><b id="w-name">—</b><span id="w-flag" class="wflag"></span><span id="w-bib" class="bib" hidden></span></div>
         <div class="who-route" id="w-route"></div>
       </div>
       <div class="wright"><div id="w-state" class="wstate"><i></i><span>EN DIRECTO</span></div><span id="w-mode" class="wmode"></span></div>
@@ -59,10 +59,10 @@
     <div id="place" class="place" hidden><b id="pl-street"></b><span id="pl-town"></span></div>
     <div id="msg" class="msg" hidden></div>
     <div id="cheer" class="cheer" hidden>
-      <button id="cheer-btn" type="button" aria-expanded="false">💪 ¡Ánimo!</button>
+      <button id="chat-btn" class="chat-btn" type="button" aria-expanded="false" aria-controls="chat" aria-label="Abrir el chat"><span class="e">💬</span><span class="t"> Chat</span><i id="chat-n" hidden></i></button>
+      <button id="cheer-btn" type="button" aria-expanded="false" aria-label="Mandar un ánimo"><span class="e">💪</span><span class="t"> ¡Ánimo!</span></button>
       <div id="cheer-list" class="cheer-list" hidden></div>
       <input id="cheer-name" maxlength="16" placeholder="Tu nombre" autocomplete="nickname" aria-label="Tu nombre">
-      <button id="chat-btn" class="chat-btn" type="button" aria-expanded="false" aria-controls="chat">💬 Chat<i id="chat-n" hidden></i></button>
     </div>
     <div id="cheer-fx" class="cheer-fx" aria-live="polite"></div>
     <aside id="chat" class="chat" hidden aria-label="Chat del directo">
@@ -78,7 +78,9 @@
       </form>
       <p class="chat-tip">💌 <b>Déjale un mensaje de ánimo.</b> Al terminar su carrera o entrenamiento los leerá todos.</p>
     </aside>
-    <footer class="panel">
+    <footer class="panel" id="panel">
+      <button id="panel-tg" class="panel-tg" type="button" aria-expanded="true" aria-controls="panel"><i></i><span>Ocultar datos</span></button>
+      <div id="mini" class="mini" role="button" tabindex="0" aria-label="Ver todos los datos"></div>
       <div id="race" class="race" hidden>
         <div class="race-bar"><i id="r-bar"></i><span id="r-pct"></span></div>
         <div class="race-stats">
@@ -96,6 +98,10 @@
         <div class="tile"><small>Cadencia</small><b id="t-cad">–</b><em>rpm</em></div>
         <div class="tile"><small id="l-g">Pendiente</small><b id="t-g">–</b><em id="u-g">%</em></div>
         <div class="tile"><small>Tiempo</small><b id="t-el">–</b></div>
+        <div class="tile" hidden><small>Altitud</small><b id="t-alt">–</b><em>m</em></div>
+        <div class="tile" hidden><small>Subido</small><b id="t-up">–</b><em>m</em></div>
+        <div class="tile" hidden><small>Media</small><b id="t-avg">–</b><em>km/h</em></div>
+        <div class="tile" hidden><small>Batería móvil</small><b id="t-bat">–</b><em>%</em></div>
       </div>
       <div class="prog">
         <div class="prog-txt"><b id="t-d">0,0</b><span id="tot-wrap"> de <span id="t-tot">–</span></span> km · <span id="t-ele">–</span> m</div>

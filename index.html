@@ -13,15 +13,16 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=203" rel="stylesheet" />
-  <link href="css/mobile.css?v=203" rel="stylesheet" />
-  <link href="css/update.css?v=203" rel="stylesheet" />
-  <link href="css/achv.css?v=203" rel="stylesheet" />
-  <link href="css/shell.css?v=203" rel="stylesheet" />
-  <link href="css/account.css?v=203" rel="stylesheet" />
-  <link href="css/rings.css?v=203" rel="stylesheet" />
-  <script src="js/mobile.js?v=203"></script>
-  <link href="css/compe.css?v=203" rel="stylesheet" />
+  <link href="css/style.css?v=204" rel="stylesheet" />
+  <link href="css/mobile.css?v=204" rel="stylesheet" />
+  <link href="css/update.css?v=204" rel="stylesheet" />
+  <link rel="stylesheet" href="css/livechat.css?v=1" />
+  <link href="css/achv.css?v=204" rel="stylesheet" />
+  <link href="css/shell.css?v=204" rel="stylesheet" />
+  <link href="css/account.css?v=204" rel="stylesheet" />
+  <link href="css/rings.css?v=204" rel="stylesheet" />
+  <script src="js/mobile.js?v=204"></script>
+  <link href="css/compe.css?v=204" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -500,7 +501,10 @@
           <label class="chk wide"><input id="set-liveOn" type="checkbox" /> <span><b>Autorizo emitir mis entrenamientos en directo</b> en la web de TENAX Live (cualquiera con el enlace o que entre en ella mientras entreno puede verlos)</span></label>
           <div class="form">
             <label class="fld">Nombre que se verá en el directo<input id="set-liveName" type="text" maxlength="40" placeholder="Tu nombre o apodo" autocomplete="off" /></label>
+            <label class="fld">Tu bandera<select id="set-liveCountry"></select></label>
+            <label class="fld">Maillot junto a tu nombre (gratis, el que quieras)<select id="set-liveJersey"></select></label>
           </div>
+          <div id="live-prev" class="live-prev" aria-label="Así se verá tu nombre en el directo"></div>
           <label class="chk wide"><input id="set-livePrivate" type="checkbox" /> <span>Zona privada: no mostrar los primeros ni los últimos 400 m de la ruta (por si sale de tu casa)</span></label>
           <div id="live-share" class="live-share">
             <span class="mut small">Tu canal:</span>
@@ -528,6 +532,14 @@
           <div class="rbtns"><label class="ghost filebtn"><span id="race-file-tx">Cargar el track (GPX, FIT o TCX)</span><input id="race-file" type="file" accept=".gpx,.fit,.tcx,application/gpx+xml" hidden /></label><button id="race-save" class="go" type="button">Guardar carrera</button><button id="race-clear" class="ghost" type="button" hidden>Quitar carrera</button></div>
           <div id="race-card" class="race-card" hidden></div>
           <p id="race-state" class="mut small"></p>
+        </div>
+        <div class="block" id="live-msgs">
+          <h3>💬 Mensajes de tus directos</h3>
+          <p class="mut small">Quien te ve en directo puede escribirte en el chat y mandarte stickers. Mientras ruedas no los lees, pero aquí se quedan guardados todos, por salida y con su hora, para que veas el apoyo que te dieron.</p>
+          <label class="chk wide"><input id="lc-on" type="checkbox" checked /> <span>Permitir el chat en mis directos</span></label>
+          <div class="rbtns"><button id="lc-load" class="go" type="button">Ver mis mensajes</button><button id="lc-clear" class="ghost" type="button" hidden>Borrar todos</button></div>
+          <p id="lc-state" class="mut small"></p>
+          <div id="lc-list" class="lc-list"></div>
         </div>
         <div class="block" id="live-gps">
           <h3>📱 Salir a la calle sin TENAX abierto</h3>
@@ -705,6 +717,7 @@
         <!-- Créditos (norma del CEO): citas a webs y autores solo aquí, al final de Configuración -->
         <details class="block log" id="cfg-credits">
           <summary>Créditos</summary>
+          <p class="mut small">Stickers del chat de TENAX Live: <a href="https://github.com/googlefonts/noto-emoji" target="_blank" rel="noopener">Noto Emoji</a>, de Google (licencia Apache 2.0).</p>
           <p class="mut small">Movimientos del público y de la gente de los avituallamientos: <a href="https://github.com/Mesh2Motion/mesh2motion-assets" target="_blank" rel="noopener">Mesh2Motion</a> (CC0, dominio público). Cuerpos hechos con <a href="https://static.makehumancommunity.org/mpfb.html" target="_blank" rel="noopener">MPFB / MakeHuman</a> (CC0). Ropa de montaña: <a href="https://static.makehumancommunity.org/assets/assetpacks.html" target="_blank" rel="noopener">packs de MakeHuman</a> (CC0; camisetas de Elvaerwyn y Joel Palmius, pantalón de Cortu).</p>
         </details>
       </div>
@@ -937,9 +950,9 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/account.js?v=203"></script>
-  <script type="module" src="js/app.js?v=203"></script>
-  <script src="js/update.js?v=203" defer></script>
-  <script src="js/shell.js?v=203" defer></script>
+  <script type="module" src="js/account.js?v=204"></script>
+  <script type="module" src="js/app.js?v=204"></script>
+  <script src="js/update.js?v=204" defer></script>
+  <script src="js/shell.js?v=204" defer></script>
 </body>
 </html>

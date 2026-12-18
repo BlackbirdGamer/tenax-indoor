@@ -5,6 +5,7 @@
 import { TENAX_BRIDGE } from '../js/connect.js?v=145';
 import { PlaceNamer } from '../js/places.js?v=126';
 import { initChat } from './chat.js?v=1';
+import { flagImg } from '../js/flags.js?v=204';
 import { PLANETS, PLANET_ROUTES, loadPlanetWindow, planetMap } from '../js/planets.js?v=190';
 
 const LIVE_VERSION = 'v1.8'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
@@ -110,6 +111,7 @@ function cheerFx(name, k) {
   while ($('cheer-fx').children.length > 3) $('cheer-fx').firstChild.remove();
 }
 $('cheer-list').innerHTML = CHEERS.map((t, k) => `<button type="button" data-k="${k}">${esc(t)}</button>`).join('');
+$('cheer-list').prepend($('cheer-name')); // el nombre va dentro del desplegable: menos cosas encima del mapa
 $('cheer-btn').onclick = () => { const l = $('cheer-list'); l.hidden = !l.hidden; $('cheer-btn').setAttribute('aria-expanded', String(!l.hidden)); };
 $('cheer-list').onclick = (e) => {
   const k = +e.target.closest('button[data-k]')?.dataset.k;
@@ -120,8 +122,8 @@ $('cheer-list').onclick = (e) => {
   else if (sock?.readyState === 1) sock.send(JSON.stringify({ t: 'cheer', name, k }));
   else return;
   $('cheer-list').hidden = true;
-  let n = 10; b.disabled = true; b.textContent = `💪 ${n}`;
-  const t = setInterval(() => { if (--n <= 0) { clearInterval(t); b.disabled = false; b.textContent = '💪 ¡Ánimo!'; } else b.textContent = `💪 ${n}`; }, 1000);
+  let n = 10; const tx = b.querySelector('.t'); b.disabled = true; b.classList.add('busy'); tx.textContent = ' ' + n;
+  const t = setInterval(() => { if (--n <= 0) { clearInterval(t); b.disabled = false; b.classList.remove('busy'); tx.textContent = ' ¡Ánimo!'; } else tx.textContent = ' ' + n; }, 1000);
 };
 
 // ---------- demostración (sin nadie emitiendo): un ciclista simulado en La Legión, Ronda ----------
@@ -229,8 +231,8 @@ function startWatch(m) {
   $('watch').classList.toggle('racing', !!race);
   $('race').hidden = !race;
   if (race) raceSetup();
-  $('l-g').textContent = out ? 'Altitud' : 'Pendiente';
-  $('u-g').textContent = out ? 'm' : '%';
+  setTiles(race ? 'race' : out ? 'out' : 'in');
+  $('w-flag').innerHTML = /^[A-Z]{2}$/.test(m.kit?.cc || '') ? flagImg(m.kit.cc) : '';
   $('tot-wrap').hidden = out;
   $('w-jersey').innerHTML = jerseySvg(m.kit);
   $('t-tot').textContent = fmt1(m.route.total / 1000);
@@ -264,12 +266,27 @@ function liveState(s) {
   }
   if (!last || Math.abs(s.d - shown) > 300) shown = s.d; // primera vez o salto grande
   last = s; lastAt = now;
-  $('t-p').textContent = (cur.out || cur.race) && !s.p ? '–' : Math.round(s.p);
+  const street = cur.out || cur.race; // en la calle: posición del móvil (Traccar…) y, en carrera, el track
+  $('t-p').textContent = street && !s.p ? '–' : Math.round(s.p);
   $('t-hr').textContent = s.hr ? Math.round(s.hr) : '–';
   $('t-v').textContent = fmt1(s.v * 3.6);
   $('t-cad').textContent = s.cad ? Math.round(s.cad) : '–';
-  $('t-g').textContent = cur.out ? (s.alt != null ? Math.round(s.alt) : '–') : fmt1(s.g);
+  $('t-g').textContent = fmt1(s.g || 0);
   $('t-el').textContent = fmtT(s.el || 0);
+  if (street) {
+    $('t-alt').textContent = s.alt != null ? Math.round(s.alt).toLocaleString('es-ES') : '–';
+    $('t-bat').textContent = s.bat != null ? Math.round(s.bat) : '–';
+    tileOn('t-bat', s.bat != null);
+    // potencia, pulso y cadencia solo salen si de verdad llegan (un sensor o un reloj conectado)
+    tileOn('t-p', s.p > 0); tileOn('t-hr', s.hr > 0); tileOn('t-cad', s.cad > 0);
+    if (cur.out) {
+      const gd = s.d || 0, el = s.el || 0;
+      $('t-avg').textContent = el > 60 && gd > 300 ? fmt1((gd / el) * 3.6) : '–';
+      $('t-up').textContent = Math.round(trailClimb()).toLocaleString('es-ES');
+    }
+    bigTiles();
+  }
+  miniUpdate();
   setState(s.pause ? 'pause' : 'live', s.pause ? 'EN PAUSA' : 'EN DIRECTO');
 }
 
@@ -281,6 +298,49 @@ function addTrail(q, minStep) {
   p.push(q);
   routeSet = false; // se redibuja en el siguiente fotograma
 }
+// ---------- qué datos se enseñan según el directo ----------
+// Rodillo: potencia, pulso, velocidad, cadencia, pendiente, tiempo. En la calle (móvil con Traccar o GPS): lo que da
+// la posición (velocidad, altitud, subido, media, tiempo, batería del móvil) y, en carrera, lo que da el track.
+const TILE_SETS = { in: ['t-p', 't-hr', 't-v', 't-cad', 't-g', 't-el'], race: ['t-v', 't-g', 't-el', 't-alt', 't-up'], out: ['t-v', 't-alt', 't-el', 't-up', 't-avg'] };
+const tileOf = (id) => $(id).closest('.tile');
+function tileOn(id, on) { const t = tileOf(id); if (t.hidden === on) { t.hidden = !on; } }
+function bigTiles() { let n = 0; for (const t of document.querySelectorAll('#watch .tiles .tile')) if (!t.hidden) t.classList.toggle('big', n++ < 3); }
+function setTiles(kind) {
+  for (const t of document.querySelectorAll('#watch .tiles .tile')) t.hidden = !TILE_SETS[kind].includes(t.querySelector('b').id);
+  for (const id of ['t-alt', 't-up', 't-avg', 't-bat']) $(id).textContent = '–';
+  bigTiles();
+  miniUpdate();
+}
+// Desnivel subido en una salida sin track: con las altitudes del GPS, contando solo subidas de más de 4 m (el GPS baila)
+let climbMemo = { n: -1, up: 0 };
+function trailClimb() {
+  const p = cur?.pts || [];
+  if (p.length === climbMemo.n) return climbMemo.up;
+  let up = 0, ref = null;
+  for (const q of p) { const e = q[2]; if (e == null || Number.isNaN(e)) continue; if (ref == null) ref = e; else if (e - ref >= 4) { up += e - ref; ref = e; } else if (ref - e >= 4) ref = e; }
+  climbMemo = { n: p.length, up };
+  return up;
+}
+// ---------- panel de datos plegable: en el móvil manda el mapa 3D; los datos, a un toque ----------
+const MINI = { in: [['Potencia', 't-p', 'W'], ['Pulso', 't-hr', 'ppm'], ['Velocidad', 't-v', 'km/h']], race: [['Quedan', 'r-rem', 'km'], ['Llegada', 'r-eta', ''], ['Velocidad', 't-v', 'km/h']], out: [['Velocidad', 't-v', 'km/h'], ['Distancia', 't-d', 'km'], ['Tiempo', 't-el', '']] };
+function miniUpdate() {
+  const kind = cur?.race ? 'race' : cur?.out ? 'out' : 'in', m = $('mini');
+  if (m.dataset.kind !== kind) { m.dataset.kind = kind; m.innerHTML = MINI[kind].map(([l, , u]) => `<div><small>${l}</small><b>–</b>${u ? `<em>${u}</em>` : ''}</div>`).join('') + '<span class="mini-more">Más datos ▴</span>'; }
+  const bs = m.querySelectorAll('b');
+  MINI[kind].forEach(([, id], i) => { const v = $(id).textContent; if (bs[i].textContent !== v) bs[i].textContent = v; });
+}
+function setPanel(min, save) {
+  $('panel').classList.toggle('min', min);
+  $('panel-tg').setAttribute('aria-expanded', String(!min));
+  if (save) { try { localStorage.setItem('tenax.live.panel', min ? 'min' : 'full'); } catch { /* nada */ } }
+  if (map) { try { viewPad(); } catch { /* aún sin mapa */ } }
+}
+$('panel-tg').onclick = () => setPanel(true, true);
+$('mini').onclick = () => setPanel(false, true);
+$('mini').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPanel(false, true); } };
+{ let pref = ''; try { pref = localStorage.getItem('tenax.live.panel') || ''; } catch { /* nada */ }
+  setPanel(pref ? pref === 'min' : Math.min(innerWidth, innerHeight) < 700, false); }
+
 function onTrail(pts) {
   if (!cur?.out) return;
   const known = cur.pts.length ? cur.pts[0][3] : Infinity;
@@ -433,7 +493,7 @@ function loop(now) {
     lastDone = p.i;
     map.getSource('done').setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: cur.pts.slice(0, p.i + 1).map((q) => [q[1], q[0]]).concat([[p.lon, p.lat]]) } });
   }
-  if (now - lastProf > 500) { lastProf = now; drawProfile(); updatePlace(cur.out ? last.d : shown, !!p.hidden, now); if (cur.race) raceUpdate(); }
+  if (now - lastProf > 500) { lastProf = now; drawProfile(); updatePlace(cur.out ? last.d : shown, !!p.hidden, now); if (cur.race) raceUpdate(); miniUpdate(); }
 }
 
 // ---------- carrera o evento: cuánto queda, lo que falta por subir, llegada estimada y la próxima subida ----------
@@ -490,6 +550,7 @@ function raceUpdate() {
   $('r-pct').textContent = `km ${fmt1(d / 1000)} de ${fmt1(tot / 1000)} · ${Math.round(pct)} %`;
   $('r-rem').textContent = fmt1(rem / 1000);
   $('r-up').textContent = Math.max(0, Math.round(rs.cg[rs.cg.length - 1] - rs.cg[idxAt(d)])).toLocaleString('es-ES');
+  $('t-up').textContent = Math.round(rs.cg[idxAt(d)]).toLocaleString('es-ES'); // desnivel ya subido (acumulado)
   // Media y llegada: con el tiempo en marcha desde la salida y lo recorrido del track
   // (si el dato no cuadra, p. ej. empezó a emitir a mitad de carrera, se usa el tiempo desde la salida oficial)
   let el = last.el || 0, dd = d;
