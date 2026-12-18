@@ -14,10 +14,10 @@
 //  3. Nadie dentro de una casa (planta del mapa con 0,4 m de margen) ni en una pista o campo de deporte, ni en un talud o pared (desnivel con la
 //     calzada de más de 2,5 m hacia arriba o 1,5 m hacia abajo), ni encima de un puesto de avituallamiento, arco o
 //     cartel (esos ya llevan su gente).
-// Las personas son InstancedMesh (unas pocas llamadas de dibujo por tramo); solo se animan las que están cerca.
+// Las personas tienen el cuerpo del ciclista (MPFB) y movimientos de Mesh2Motion (CC0): ver crowd.js. Un InstancedMesh por
+// cuerpo y tramo; la animación la hace la tarjeta gráfica. En el móvil hay la mitad de gente (se salta uno de cada dos).
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { camo } from './feed.js?v=195';
+import { Crowd, loadCrowd } from './crowd.js?v=196';
 
 const BLOCK = 50;
 const SHIRTS = ['#d93a32', '#ffffff', '#2f6fd0', '#f2c230', '#2fa35a', '#ff6a13', '#1d1d1d', '#9b4fd1', '#4b5320', '#e85d9a', '#7fc3e8'];
@@ -26,89 +26,26 @@ const SKIN = ['#e0b48f', '#c99671', '#a8714d', '#f0c7a4', '#7a4f33'];
 const HAIR = ['#2b1e15', '#6b4a2b', '#c9a15a', '#1a1a1a', '#8a8a8a', '#a3542a'];
 const hash = (a, b = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul((b | 0) + 1013, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
-// ---------------------------------------------------------------- geometría compartida (persona mirando a -z)
-let G = null;
-function geos() {
-  if (G) return G;
-  const leg = (x) => { const g = new THREE.CapsuleGeometry(0.075, 0.62, 3, 8); g.translate(x, 0.46, 0); return g; };
-  const shoe = (x) => { const g = new THREE.BoxGeometry(0.13, 0.1, 0.26); g.translate(x, 0.05, -0.04); return g; };
-  const torso = new THREE.CapsuleGeometry(0.18, 0.4, 3, 10); torso.scale(1, 1, 0.7); torso.translate(0, 1.12, 0);
-  const head = new THREE.SphereGeometry(0.115, 12, 9); head.scale(1, 1.12, 1); head.translate(0, 1.63, 0);
-  const neck = new THREE.CylinderGeometry(0.06, 0.06, 0.1, 8); neck.translate(0, 1.47, 0);
-  const nose = new THREE.ConeGeometry(0.02, 0.05, 5); nose.rotateX(-Math.PI / 2); nose.translate(0, 1.61, -0.115);
-  const hair = new THREE.SphereGeometry(0.12, 12, 7, 0, Math.PI * 2, 0, Math.PI * 0.55); hair.rotateX(0.25); hair.translate(0, 1.65, 0.01);
-  const eyes = mergeGeometries([0, 1].map((k) => { const g = new THREE.SphereGeometry(0.016, 5, 4); g.translate(k ? 0.04 : -0.04, 1.65, -0.1); return g; }));
-  const arm = new THREE.CapsuleGeometry(0.055, 0.5, 3, 8); arm.translate(0, -0.3, 0);
-  const hand = new THREE.SphereGeometry(0.05, 7, 5); hand.translate(0, -0.6, 0);
-  const strip = (g) => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k); return g; };
-  G = {
-    legs: mergeGeometries([leg(-0.1), leg(0.1), shoe(-0.1), shoe(0.1)].map(strip)),
-    torso: strip(torso),
-    head: mergeGeometries([head, neck, nose].map(strip)),
-    hair: strip(hair), eyes: strip(eyes),
-    arm: mergeGeometries([arm, hand].map(strip)),
-  };
-  return G;
-}
-const MAT = {};
-const mat = (k) => MAT[k] ||= (k === 'camo' ? camo(1) : new THREE.MeshLambertMaterial({ color: k === 'eyes' ? '#1d1a18' : '#ffffff' }));
-
-// Un lote de personas: legs, torso, cabeza, pelo/gorra, ojos y brazos (2 por persona)
+// ---------------------------------------------------------------- personas (cuerpos y movimientos en crowd.js)
+const ACT = ['cheer', 'wave', 'clap', 'idle'];
+const WALK_V = 1.1; // m/s
 function makeBatch(list, soldier) {
-  const g = geos(), n = list.length, col = new THREE.Color();
-  const im = (geo, m, cnt) => { const o = new THREE.InstancedMesh(geo, m, cnt); o.frustumCulled = false; o.matrixAutoUpdate = false; return o; };
-  const body = soldier ? mat('camo') : mat('white');
-  const parts = { legs: im(g.legs, body, n), torso: im(g.torso, body, n), head: im(g.head, mat('white'), n), hair: im(g.hair, soldier ? mat('camo') : mat('white'), n), eyes: im(g.eyes, mat('eyes'), n), arms: im(g.arm, soldier ? mat('camo') : mat('white'), n * 2) };
-  list.forEach((p, k) => {
-    if (!soldier) {
-      parts.legs.setColorAt(k, col.set(p.pants)); parts.torso.setColorAt(k, col.set(p.shirt)); parts.hair.setColorAt(k, col.set(p.hair));
-      parts.arms.setColorAt(2 * k, col.set(p.skin)); parts.arms.setColorAt(2 * k + 1, col.set(p.skin));
-    }
-    parts.head.setColorAt(k, col.set(p.skin));
-  });
-  const group = new THREE.Group();
-  for (const o of Object.values(parts)) group.add(o);
-  const b = { group, parts, list };
-  tickBatch(b, 0);
-  return b;
-}
-const M = new THREE.Matrix4(), A = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3();
-function tickBatch(b, t) {
-  const { parts, list } = b;
-  for (let k = 0; k < list.length; k++) {
-    const p = list[k], s = p.seed;
-    let x = p.x, z = p.z, y = p.y, yaw = p.yaw, ar = 0, al = 0, xr = 0, xl = 0;
-    if (p.walk) { // anda por el arcén, siempre paralelo a la carretera
-      const w = p.walk, ph = Math.sin(t * w.rate + s), u = ph * w.half;
-      x = w.x + w.ux * u; z = w.z + w.uz * u;
-      const i = Math.max(0, Math.min(w.ys.length - 1, Math.round((u + w.half) / 2)));
-      y = w.ys[i];
-      const dir = Math.cos(t * w.rate + s) >= 0 ? 1 : -1; // hacia dónde va
-      yaw = Math.atan2(-w.ux * dir, -w.uz * dir);
-      const sw = Math.sin(t * 5 + s) * 0.45; xr = sw; xl = -sw;
-      y += Math.abs(Math.sin(t * 5 + s)) * 0.03;
-    } else if (p.act === 0) { // brazos arriba y saltos
-      const w = 0.3 * Math.sin(t * 8 + s); ar = -2.55 - w; al = 2.55 - w;
-      y += 0.22 * Math.max(0, Math.sin(t * 6 + s));
-    } else if (p.act === 1) { // saluda con un brazo
-      ar = -2.5 - 0.45 * Math.sin(t * 7 + s); al = 0.12;
-    } else if (p.act === 2) { // aplaude
-      xr = xl = 1.15; const c = 0.22 + 0.18 * Math.sin(t * 14 + s); ar = c; al = -c;
-    } else { // de pie mirando, se balancea un poco
-      al = 0.12; ar = -0.12; xr = xl = 0.05 * Math.sin(t * 1.3 + s);
-      yaw += 0.15 * Math.sin(t * 0.4 + s);
-    }
-    Q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
-    M.compose(P.set(x, y, z), Q, S);
-    for (const n of ['legs', 'torso', 'head', 'hair', 'eyes']) parts[n].setMatrixAt(k, M);
-    for (let a = 0; a < 2; a++) {
-      const sx = a ? 1 : -1;
-      E.set(a ? xl : xr, 0, a ? al : ar, 'ZXY'); Q.setFromEuler(E);
-      A.compose(P.set(sx * 0.23, 1.36, 0), Q, S);
-      parts.arms.setMatrixAt(2 * k + a, A.premultiply(M));
-    }
+  for (const p of list) {
+    p.soldier = soldier;
+    p.do = p.walk ? 'walk' : ACT[p.act] || 'idle';
+    if (p.walk) p.move = walkMove;
   }
-  for (const o of Object.values(parts)) o.instanceMatrix.needsUpdate = true;
+  return new Crowd(list);
+}
+// anda por el arcén a paso constante, de un extremo al otro, siempre paralelo a la carretera
+function walkMove(p, t) {
+  const w = p.walk, per = (4 * w.half) / WALK_V, ph = (((t + p.seed * 7) / per) % 1 + 1) % 1;
+  const go = ph < 0.5, u = go ? -w.half + 4 * w.half * ph : w.half - 4 * w.half * (ph - 0.5);
+  p.x = w.x + w.ux * u; p.z = w.z + w.uz * u;
+  const i = Math.max(0, Math.min(w.ys.length - 1, Math.round((u + w.half) / 2)));
+  p.y = w.ys[i];
+  const dir = go ? 1 : -1;
+  p.yaw = Math.atan2(-w.ux * dir, -w.uz * dir);
 }
 
 // ---------------------------------------------------------------- reparto por la ruta
@@ -119,9 +56,11 @@ export class RoadFans {
     this.mil = sc.raceType === 'militar';
     this.live = new Map(); // bloque -> { group, batches, x, z }
     this.next = 0;
+    this.thin = document.documentElement.classList.contains('m'); // móvil: la mitad de gente
+    loadCrowd();
   }
   dispose() { for (const b of this.live.values()) this._drop(b); this.live.clear(); }
-  _drop(b) { if (b?.group) this.sc.scene.remove(b.group); }
+  _drop(b) { if (b?.group) this.sc.scene.remove(b.group); for (const c of b?.batches || []) c.dispose(); }
 
   manage(distance) {
     if (!this.T) return;
@@ -140,7 +79,7 @@ export class RoadFans {
   tick(t) {
     const cp = this.sc.camera?.position;
     if (!cp) return;
-    for (const b of this.live.values()) if (b.batches && Math.hypot(b.x - cp.x, b.z - cp.z) < 220) for (const bt of b.batches) tickBatch(bt, t);
+    for (const b of this.live.values()) if (b.batches && Math.hypot(b.x - cp.x, b.z - cp.z) < 260) for (const bt of b.batches) bt.update(t, cp);
   }
 
   // ---- ambiente del tramo: 0 campo, 1 afueras, 2 calle con casas, 3 centro
@@ -234,6 +173,7 @@ export class RoadFans {
       for (let row = 0; row < g.rows; row++) {
         for (let s = g.s0 + (row ? g.gap / 2 : 0); s <= g.s1 + 1e-6; s += g.gap) {
           const d = d0 + s, fi = d / step, i = Math.round(fi);
+          if (this.thin && !g.field && hash(k * 131 + Math.round(s * 10), row + 3) < 0.5) continue;
           if (d < 0 || d > this.T || sc.flag?.[i] || busy.some(([bd, r]) => Math.abs(bd - d) < r)) continue;
           const F = br._frame(fi), seed = k * 977 + s * 13 + row * 5 + g.side;
           const j = (hash(seed | 0, 1) - 0.5) * 0.35;
@@ -276,6 +216,7 @@ export class RoadFans {
     if (!batches.length) return out;
     const group = new THREE.Group();
     for (const b of batches) group.add(b.group);
+    group.userData.crowd = true;
     return Object.assign(out, { group, batches });
   }
 

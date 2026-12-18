@@ -1,6 +1,11 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.121", "fecha": "2026-12-18", "novedades": [
+      "El público y la gente de los avituallamientos tienen ahora cuerpos de verdad, como tu ciclista, con ropa variada",
+      "Se mueven con movimientos reales: animan, aplauden, saludan, andan y te tienden el bidón con la mano",
+      "Los soldados de las carreras militares van de camuflaje"
+    ] },
     { "version": "v0.9.120", "fecha": "2026-12-18", "novedades": [
       "El sexo de tu ciclista también se elige en Configuración",
       "La ropa de calle de la ciclista cae mejor: sin huecos en el bajo de la sudadera"

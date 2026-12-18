@@ -3,9 +3,10 @@
 // ruta: todo se coloca fuera de la calzada (con su anchura real del mapa), no se mete en edificios ni en otra pasada
 // de la propia ruta, y se apoya en el suelo que haya en cada pata. Se crea al acercarse y se quita al dejarlo atrás.
 import * as THREE from 'three';
-import { makeFeed, tickPeople } from './feed.js?v=195';
-import { RoadFans } from './fans.js?v=195';
-import { BRANDS } from './shop-brands.js?v=195';
+import { makeFeed, tickPeople } from './feed.js?v=196';
+import { RoadFans } from './fans.js?v=196';
+import { crowdTick } from './crowd.js?v=196';
+import { BRANDS } from './shop-brands.js?v=196';
 
 const OLIVE = '#4b5320', OLIVE_D = '#353b16', ORANGE = '#ff6a13', WHITE = '#f6f6f2', INK = '#17181b';
 const WORD = BRANDS.find((b) => b.id === 'tenax')?.word;
@@ -267,7 +268,12 @@ export class TenaxBrand {
   }
 
   // movimiento de los voluntarios y soldados (cada fotograma, solo los puestos cercanos)
-  tick(t) { for (const list of this.people.values()) tickPeople(list, t); this.fans?.tick(t); }
+  tick(t) {
+    crowdTick(t);
+    const cp = this.sc.camera?.position;
+    for (const c of this.people.values()) tickPeople(c, t, cp);
+    this.fans?.tick(t);
+  }
 
   dispose() {
     this.fans?.dispose();
@@ -277,7 +283,8 @@ export class TenaxBrand {
   _drop(o) {
     if (!o) return;
     this.sc.scene.remove(o);
-    o.traverse((m) => { if (m.geometry) m.geometry.dispose(); });
+    o.userData.people?.dispose?.(); // gente del puesto (crowd.js): sus cuerpos son compartidos, solo suelta lo suyo
+    o.traverse((m) => { if (m.geometry && !m.userData.crowd) m.geometry.dispose(); });
   }
 
   // cada ~20 fotogramas desde SceneCartoon._manage

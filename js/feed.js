@@ -4,6 +4,7 @@
 // Marco local de cada puesto: x a lo largo de la carretera (sentido de la marcha), z hacia fuera de la calzada
 // (z = 0 en el borde), y arriba. gy(x, z) da la altura del suelo en ese punto (respecto al origen).
 import * as THREE from 'three';
+import { Crowd } from './crowd.js?v=196';
 
 const OLIVE = '#4b5320', ORANGE = '#ff6a13', WHITE = '#f6f6f2', INK = '#17181b';
 const ARMY = '#5a6240', ARMY_D = '#3f4530', SKIN = ['#e0b48f', '#c99671', '#a8714d', '#f0c7a4'];
@@ -129,68 +130,21 @@ function table(L = 1.8, cloth = WHITE, items = 'mix', military = false) {
 }
 
 // ---------------------------------------------------------------- personas
-// Persona sencilla (1,75 m) mirando hacia -z (la carretera). offer: lo que tiende con el brazo derecho.
+// Voluntarios, soldados y público del puesto: cuerpos y movimientos de crowd.js, mirando hacia -z (la carretera).
+// offer: lo que tienden con la mano derecha (bidón, plátano, naranja o barrita), que sigue a la mano.
 function person({ shirt = OLIVE, pants = '#2b2c30', skin = SKIN[0], hair = '#2b1e15', hat = null, offer = null, soldier = false, vest = false, seed = 0, cheer = false } = {}) {
-  const g = new THREE.Group();
-  const cam = soldier ? camo(1) : null;
-  const legM = cam || lam(pants), shirtM = cam || lam(shirt);
-  for (const sx of [-1, 1]) {
-    g.add(at(new THREE.Mesh(once('leg', () => new THREE.CapsuleGeometry(0.075, 0.62, 3, 8)), legM), sx * 0.1, 0.46, 0));
-    g.add(at(box(0.13, 0.1, 0.26, lam(soldier ? '#1c1c1e' : '#e9e9e4')), sx * 0.1, 0.05, -0.04)); // botas o zapatillas
-  }
-  const torso = new THREE.Mesh(once('torso', () => new THREE.CapsuleGeometry(0.18, 0.4, 3, 10)), shirtM);
-  torso.scale.z = 0.7; g.add(at(torso, 0, 1.12, 0));
-  if (vest) { const v = new THREE.Mesh(once('torso', () => new THREE.CapsuleGeometry(0.18, 0.4, 3, 10)), lam('#d7f23a')); v.scale.set(1.04, 0.72, 0.75); g.add(at(v, 0, 1.17, 0)); }
-  g.add(at(cyl(0.06, 0.1, lam(skin), 8), 0, 1.47, 0)); // cuello
-  const head = new THREE.Mesh(once('head', () => new THREE.SphereGeometry(0.115, 14, 10)), lam(skin));
-  head.scale.y = 1.12; g.add(at(head, 0, 1.63, 0));
-  for (const sx of [-1, 1]) g.add(at(new THREE.Mesh(once('eye', () => new THREE.SphereGeometry(0.016, 6, 5)), lam('#1d1a18')), sx * 0.04, 1.65, -0.1)); // ojos
-  g.add(at(new THREE.Mesh(once('nose', () => new THREE.ConeGeometry(0.02, 0.05, 6)), lam(skin)), 0, 1.61, -0.115).rotateX(-Math.PI / 2));
-  if (hat === 'cap') { // gorra
-    g.add(at(new THREE.Mesh(once('capG', () => new THREE.SphereGeometry(0.12, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2)), lam(shirt)), 0, 1.66, 0));
-    g.add(at(box(0.16, 0.015, 0.12, lam(shirt)), 0, 1.67, -0.12));
-  } else if (hat === 'patrol') { // gorra militar de campaña
-    g.add(at(cyl(0.12, 0.09, cam || lam(ARMY), 14, 0.125), 0, 1.72, 0));
-    g.add(at(box(0.17, 0.015, 0.09, cam || lam(ARMY)), 0, 1.68, -0.12));
-  } else if (hat === 'helmet') {
-    g.add(at(new THREE.Mesh(once('helG', () => new THREE.SphereGeometry(0.14, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2)), cam || lam(ARMY)), 0, 1.65, 0));
-  } else { // pelo
-    const h = new THREE.Mesh(once('hairG', () => new THREE.SphereGeometry(0.12, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55)), lam(hair));
-    h.rotation.x = 0.25; g.add(at(h, 0, 1.65, 0.01));
-  }
-  // brazos: el derecho (x -) tendido hacia la carretera con algo en la mano, el izquierdo abajo
-  const arm = (sx) => {
-    const p = new THREE.Group(); p.position.set(sx * 0.23, 1.36, 0);
-    p.add(at(new THREE.Mesh(once('arm', () => new THREE.CapsuleGeometry(0.055, 0.5, 3, 8)), shirtM), 0, -0.3, 0));
-    p.add(at(new THREE.Mesh(once('hand', () => new THREE.SphereGeometry(0.05, 8, 6)), lam(skin)), 0, -0.6, 0));
-    g.add(p); return p;
-  };
-  const right = arm(-1), left = arm(1);
-  left.rotation.z = 0.12;
+  const p = { x: 0, y: 0, z: 0, yaw: 0, seed: Math.abs(seed) % 97 * 0.37 + 0.11, skin, soldier,
+    hair: soldier ? (hat === 'helmet' ? '#3f4530' : hat === 'patrol' ? ARMY : hair) : hat === 'cap' ? shirt : hair,
+    shirt: vest ? '#d7f23a' : shirt, pants, do: offer ? 'give' : cheer ? 'cheer' : 'idle' };
   if (offer) {
     const it = offer === 'bottle' ? bottle(soldier ? '#7d8758' : WHITE, soldier ? '#3e4630' : ORANGE) : offer === 'banana' ? banana() : offer === 'orange' ? orange() : at(box(0.12, 0.03, 0.05, lam(ORANGE)), 0, 0, 0);
     if (offer === 'bottle') it.rotation.x = Math.PI / 2;
-    it.position.set(0, -0.66, 0); right.add(it);
+    p.hold = new THREE.Group(); p.hold.add(it);
   }
-  g.userData.arm = right; g.userData.arm2 = left; g.userData.offer = !!offer; g.userData.cheer = cheer; g.userData.seed = seed;
-  return g; // mira hacia -z (la carretera)
+  return p;
 }
-// Movimiento: los que ofrecen algo levantan el brazo hacia la carretera; los demás se balancean un poco
-export function tickPeople(list, t) {
-  for (const p of list) {
-    const s = p.userData.seed || 0, a = p.userData.arm;
-    if (p.userData.y0 === undefined) p.userData.y0 = p.position.y;
-    if (p.userData.cheer) { // animan: brazos arriba y saltitos
-      const w = 0.3 * Math.sin(t * 8 + s);
-      a.rotation.set(0, 0, -2.55 - w); p.userData.arm2.rotation.set(0, 0, 2.55 - w);
-      p.position.y = p.userData.y0 + 0.22 * Math.max(0, Math.sin(t * 6 + s));
-      continue;
-    }
-    if (p.userData.offer) a.rotation.x = 1.25 + 0.18 * Math.sin(t * 2.2 + s);
-    else a.rotation.x = 0.05 * Math.sin(t * 1.3 + s);
-    p.rotation.z = 0.02 * Math.sin(t * 0.9 + s * 2);
-  }
-}
+// Movimiento: lo hace la tarjeta gráfica; aquí solo el nivel de detalle y lo que llevan en la mano.
+export function tickPeople(crowd, t, cam) { crowd?.update?.(t, cam); }
 
 // ---------------------------------------------------------------- estructuras civiles
 // Carpa plegable (w a lo largo de la carretera, d hacia fuera) con faldón impreso
@@ -340,7 +294,7 @@ function ammoCrates(n = 3) { // cajas de víveres (madera pintada)
 export function makeFeed(military, variant, gy = () => 0, compact = false) {
   const g = new THREE.Group(), people = [];
   const put = (o, x, z, ry = 0) => { o.position.set(x, gy(x, z), z); o.rotation.y = ry; g.add(o); return o; };
-  const pp = (opts, x, z) => { const p = person({ ...opts, seed: x * 3.1 + z }); put(p, x, z, 0); people.push(p); return p; };
+  const pp = (opts, x, z) => { const p = person({ ...opts, seed: x * 3.1 + z }); p.x = x; p.z = z; p.y = gy(x, z); people.push(p); return p; };
   const sk = (k) => SKIN[k % SKIN.length];
   const v = Math.abs(variant | 0) % 3;
   if (!military) {
@@ -393,10 +347,12 @@ export function makeFeed(military, variant, gy = () => 0, compact = false) {
       sol(0, -2.8, 0.35, 'bottle'); sol(1, -0.6, 0.3, 'orange'); sol(2, 1.4, 0.35, 'bottle'); sol(3, 3.3, 0.4, 'banana'); sol(4, 6.2, 1.2, null, 'patrol');
     }
     // soldados animando a los lados
-    sol(6, -6.4, 0.25, null, 'patrol').userData.cheer = true; sol(7, 7.3, 0.3, null, 'patrol').userData.cheer = true;
-    sol(8, 8.0, 1.0, null, 'helmet').userData.cheer = true; if (!compact) sol(9, -7.0, 1.3, null, 'patrol').userData.cheer = true;
+    sol(6, -6.4, 0.25, null, 'patrol').do = 'cheer'; sol(7, 7.3, 0.3, null, 'patrol').do = 'cheer';
+    sol(8, 8.0, 1.0, null, 'helmet').do = 'clap'; if (!compact) sol(9, -7.0, 1.3, null, 'patrol').do = 'cheer';
     put(feedSign(true), -8.5, 0.6, 0);
   }
   g.traverse((o) => { o.frustumCulled = true; });
-  return { group: g, people };
+  const crowd = new Crowd(people);
+  g.add(crowd.group);
+  return { group: g, people: crowd };
 }

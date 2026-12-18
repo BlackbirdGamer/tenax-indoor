@@ -2,8 +2,8 @@
 // Mismo montaje que home3d.js (DEPARTAMENTO de Diseño): mallas de models/calle_<tipo>.glb enganchadas a los huesos del ciclista.
 // Lo usa la vista 3D de la tienda para enseñar la ropa de calle puesta.
 import * as THREE from 'three';
-import { ITEM } from './shop-data.js?v=195';
-import { riderSet } from './rider-params.js?v=195';
+import { ITEM } from './shop-data.js?v=196';
+import { riderSet } from './rider-params.js?v=196';
 
 export const STREET_V = 9;
 const GLASSES_KEY = 'rodillo3d.homeGlasses';

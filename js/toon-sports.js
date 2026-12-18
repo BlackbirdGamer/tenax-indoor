@@ -1,6 +1,7 @@
 // Instalaciones deportivas del modo cartoon: pista de atletismo con calles, campo de fútbol con
 // líneas y porterías, y gradas con público animando cuando el campo está dentro de un estadio.
 import * as THREE from 'three';
+import { Crowd, crowdTick } from './crowd.js?v=196';
 
 const WHITE = new THREE.Color('#f6f4ee');
 
@@ -418,36 +419,27 @@ export class Sports {
     this.meshes.push(h, c1, c2, base);
   }
 
-  // Público: cuerpos y cabezas en dos InstancedMesh; los que animan saltan (ver tick)
+  // Público de las gradas: de pie en cada escalón, con cuerpos y movimientos de crowd.js (uno de cada tres anima)
   crowd(group) {
     if (!this.people.length) return null;
-    const n = this.people.length;
-    const body = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.2, 0.45, 2, 6), new THREE.MeshLambertMaterial(), n);
-    const head = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 6, 5), new THREE.MeshLambertMaterial({ color: '#e0b48f' }), n);
-    const shirts = ['#d93a32', '#ffffff', '#2f6fd0', '#f2c230', '#2fa35a', '#e86a1f', '#1d1d1d', '#9b4fd1'].map((c) => new THREE.Color(c));
-    this.people.forEach((p, k) => body.setColorAt(k, shirts[p[4] % shirts.length]));
-    body.frustumCulled = head.frustumCulled = false;
-    const c = { body, head, people: this.people };
-    tickCrowd(c, 0);
-    group.add(body, head);
-    return c;
+    const shirts = ['#d93a32', '#ffffff', '#2f6fd0', '#f2c230', '#2fa35a', '#e86a1f', '#1d1d1d', '#9b4fd1'];
+    const pants = ['#2b2c30', '#3b4a6b', '#6b5a43', '#1d2a44', '#d8d2c0'], skin = ['#e0b48f', '#c99671', '#a8714d', '#f0c7a4', '#7a4f33'];
+    const hair = ['#2b1e15', '#6b4a2b', '#c9a15a', '#1a1a1a', '#8a8a8a'];
+    const thin = document.documentElement.classList.contains('m'); // móvil: la mitad
+    const list = [];
+    for (const [x, y, z, yaw, c, cheer] of this.people) {
+      if (thin && c % 2) continue;
+      list.push({ x, y, z, yaw: yaw + Math.PI, seed: c * 0.731 + 0.05, do: cheer ? 'cheer' : ['clap', 'idle', 'wave', 'idle'][c % 4],
+        shirt: shirts[c % shirts.length], pants: pants[(c >> 3) % pants.length], skin: skin[(c >> 2) % skin.length], hair: hair[(c >> 4) % hair.length] });
+    }
+    const cr = new Crowd(list);
+    group.add(cr.group);
+    return cr;
   }
 }
 
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-export function tickCrowd(c, t) {
-  const { body, head, people } = c;
-  for (let k = 0; k < people.length; k++) {
-    const [x, y, z, yaw, seed, cheer] = people[k];
-    const j = cheer ? Math.max(0, Math.sin(t * 7 + seed)) * 0.3 : 0;
-    Q.setFromAxisAngle(UP, yaw);
-    M.compose(P.set(x, y + 0.42 + j, z), Q, S);
-    body.setMatrixAt(k, M);
-    M.compose(P.set(x, y + 0.92 + j, z), Q, S);
-    head.setMatrixAt(k, M);
-  }
-  body.instanceMatrix.needsUpdate = head.instanceMatrix.needsUpdate = true;
-}
+// cada fotograma: nivel de detalle (la animación la hace la tarjeta gráfica)
+export function tickCrowd(c, t, cam) { crowdTick(t); c.update(t, cam); }
 
 function hash2(a, b) { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 
