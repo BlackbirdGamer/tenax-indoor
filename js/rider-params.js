@@ -4,14 +4,14 @@
 // la app solo elige el instante de la vuelta según la cadencia y gira las ruedas.
 export const RIDER_PARAMS = {
   carretera: { model: 'ciclista2_carretera.glb', v: 7, menuV: 3, standV: 2, ttV: 1, bb: [0, 0.27, 0], crank: 0.1725, wheelR: 0.34, axleR: [0, 0.34, -0.41], axleF: [0, 0.34, 0.6] },
-  montana: { model: 'ciclista2_montana.glb', v: 7, menuV: 3, standV: 2, bb: [0, 0.31, 0], crank: 0.175, wheelR: 0.37, axleR: [0, 0.37, -0.41], axleF: [0, 0.37, 0.72] },
+  montana: { model: 'ciclista2_montana.glb', v: 8, menuV: 3, standV: 2, bb: [0, 0.31, 0], crank: 0.175, wheelR: 0.37, axleR: [0, 0.37, -0.41], axleF: [0, 0.37, 0.72] },
 };
 
 // Ciclista mujer (sexo en Datos personales): mismos huesos, UV y materiales; archivos *_mujer.glb.
 // WOMAN[tipo] = versiones de sus archivos; si un tipo no está, se usa el hombre.
 export const WOMAN = {
   carretera: { v: 1, menuV: 1, standV: 1, ttV: 1, streetV: 2 },
-  montana: { v: 1, menuV: 1, standV: 1, streetV: 2 },
+  montana: { v: 2, menuV: 1, standV: 1, streetV: 2 },
 };
 export function riderSex() {
   try { return JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}').sex === 'mujer' ? 'mujer' : 'hombre'; } catch { return 'hombre'; }

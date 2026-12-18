@@ -2,8 +2,8 @@
 // Mismo montaje que home3d.js (DEPARTAMENTO de Diseño): mallas de models/calle_<tipo>.glb enganchadas a los huesos del ciclista.
 // Lo usa la vista 3D de la tienda para enseñar la ropa de calle puesta.
 import * as THREE from 'three';
-import { ITEM } from './shop-data.js?v=196';
-import { riderSet } from './rider-params.js?v=196';
+import { ITEM } from './shop-data.js?v=197';
+import { riderSet } from './rider-params.js?v=197';
 
 export const STREET_V = 9;
 const GLASSES_KEY = 'rodillo3d.homeGlasses';
@@ -41,6 +41,9 @@ export async function streetOn(m, kind, loader) {
   }
   // zapatillas de ciclismo del modelo: se esconden cuando van las de calle
   m.traverse((o) => { if (o.isMesh && [].concat(o.material).some((mm) => /^kit_(shoes|sole)$/.test(mm.name))) out.cleats.push(o); });
+  // camiseta y pantalón de montaña: se quitan al ir de calle (si no, asomarían por la sudadera)
+  out.mtb = [];
+  m.traverse((o) => { if (o.isMesh && [].concat(o.material).some((mm) => /^mtb_/.test(mm?.name || ''))) out.mtb.push(o); });
   return (m.userData.street = out);
 }
 
@@ -66,6 +69,7 @@ export function dressStreet(m, look, on) {
     for (const x of st.pants) x.visible = on;
     for (const x of st.shoes) x.visible = on;
     for (const x of st.cleats) x.visible = !on || !st.shoes.length;
+    for (const x of st.mtb || []) x.visible = !on;
     const nTop = top.franjas ?? 2, nBot = bot.franjas ?? 2;
     const paint = (list, c1, c2, n) => {
       for (const x of list) {

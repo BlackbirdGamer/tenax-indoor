@@ -1,6 +1,11 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.122", "fecha": "2026-12-18", "novedades": [
+      "Cada disciplina con su ropa: en montaña, camiseta holgada, pantalón ancho y casco con visera",
+      "En contrarreloj, con la bici de acoples, mono de una pieza y casco de crono",
+      "Los rivales también llevan el casco adecuado a la carrera"
+    ] },
     { "version": "v0.9.121", "fecha": "2026-12-18", "novedades": [
       "El público y la gente de los avituallamientos tienen ahora cuerpos de verdad, como tu ciclista, con ropa variada",
       "Se mueven con movimientos reales: animan, aplauden, saludan, andan y te tienden el bidón con la mano",

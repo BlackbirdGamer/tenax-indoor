@@ -1,0 +1,13 @@
+Ropa de montaña del ciclista (tools/ropa/makehuman) - licencia CC0 1.0 (dominio público)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Origen: MakeHuman Community asset packs, https://static.makehumancommunity.org/assets/assetpacks.html
+  - Pack «shirts01» (shirts01_cc0.zip):
+      elvs_crude_t-shirt_male      - autor: Elvaerwyn     - CC0 - http://www.makehumancommunity.org/node/1416
+      joepal_crude_t-shirt_female  - autor: Joel Palmius  - CC0 - http://www.makehumancommunity.org/node/894
+  - Pack «pants01» (pants01_cc0.zip):
+      cortu_jeans_shorts           - autor: Cortu (Cortu Johnstone) - CC0
+
+Archivos sin cambios (.mhclo, .obj, .mhmat y texturas). build_rider.py los usa con la opción «mtb»,
+les pone los materiales mtb_jersey y mtb_shorts y los separa de la piel (7 mm la camiseta, 12 mm el pantalón).
+(En main no van jean_shorts_diff.png ni jean_shorts_norm.png, que pesan 7 MB: están en la rama ropa-mtb.)

@@ -5,9 +5,9 @@
 // espalda del maillot (máscara models/kit_back.png: posición en la espalda de cada píxel) y en calcomanías planas
 // pegadas al tubo diagonal y a las llantas.
 import * as THREE from 'three';
-import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=196';
-import { buildGear, paintGear } from './gear.js?v=196';
-import { BRANDS } from './shop-brands.js?v=196';
+import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=197';
+import { buildGear, paintGear } from './gear.js?v=197';
+import { BRANDS } from './shop-brands.js?v=197';
 
 const BRAND = Object.fromEntries(BRANDS.map((b) => [b.id, b]));
 // rótulos TENAX en 3D del modelo, y casco y gafas de Blender (se cambian por los de gear.js, hechos a la medida de la cabeza)
@@ -24,6 +24,8 @@ const MATS = {
   kit_shoes: ['zapatillas', 'up'], kit_sole: ['zapatillas', 'sole'],
   bike_frame: ['bici', 'frame'], bike_olive: ['bici', 'c1'], bike_orange: ['bici', 'c2'],
   bike_tape: ['bici', 'tape'], bike_saddle: ['bici', 'saddle'], bike_rim: ['bici', 'rim'],
+  // ropa de montaña (MakeHuman CC0, en ciclista2_montana*.glb): camiseta holgada del color del maillot, pantalón ancho del culote
+  mtb_jersey: ['maillot', 'm'], mtb_shorts: ['culote', 'b'],
 };
 
 const imgData = {};
@@ -42,10 +44,10 @@ function loadImgData(url) {
   }
   return imgData[url];
 }
-const loadMask = () => loadImgData('models/kit_mask.png?v=196');
-const loadBack = () => loadImgData('models/kit_back.png?v=196');
-const loadLimb = () => loadImgData('models/kit_limb.png?v=196');
-const loadPos = () => loadImgData('models/kit_pos.png?v=196');
+const loadMask = () => loadImgData('models/kit_mask.png?v=197');
+const loadBack = () => loadImgData('models/kit_back.png?v=197');
+const loadLimb = () => loadImgData('models/kit_limb.png?v=197');
+const loadPos = () => loadImgData('models/kit_pos.png?v=197');
 
 // Dibujos del maillot (sobre el color principal): p = { type, c, ... }. x = lado (+ izquierda), h = altura de pie (m).
 // Devuelve la mezcla 0..1 del color del dibujo, con borde suavizado (E m) para que no salga dentado.
@@ -107,6 +109,29 @@ export function lookColors(equip, bikeKind) {
   }
   const bk = bikeKind === 'montana' ? 'bici_montana' : 'bici_carretera';
   out.bici = out[bk] || null;
+  // Ropa adecuada a cada disciplina (norma del CEO, 18-dic): en contrarreloj, mono de una pieza (culote del color del
+  // maillot, sin corte en la cintura) y casco de crono; en montaña, casco de montaña con visera; en carretera, nunca el de
+  // crono ni el de montaña (pasan a su versión de carretera). Los colores y la talla del casco comprado se respetan.
+  out.disc = st ? 'calle' : bikeKind === 'montana' ? 'mtb' : out.bici?.tt ? 'tt' : 'ruta';
+  if (!st) {
+    const cas = { ...(out.casco || DEFAULT_COLORS.casco) };
+    if (out.disc === 'tt') cas.shape = 'aero';
+    else if (out.disc === 'mtb') cas.shape = 'mtb';
+    else if (cas.shape === 'aero') cas.shape = 'aerocarretera';
+    else if (cas.shape === 'mtb') cas.shape = 'carretera';
+    out.casco = cas;
+  }
+  // montaña: el maillot y el culote pintados en la piel van del color de la camiseta y del pantalón, por si asoman
+  if (out.disc === 'mtb') {
+    const mj = { ...DEFAULT_COLORS.maillot, ...(out.maillot || {}) }, cu = { ...DEFAULT_COLORS.culote, ...(out.culote || {}) };
+    out.maillot = { ...mj, s: mj.m, w: mj.m, a: mj.m, t: mj.m };
+    out.culote = { b: cu.b, h: cu.b };
+  }
+  if (out.disc === 'tt') {
+    const mj = { ...DEFAULT_COLORS.maillot, ...(out.maillot || {}) };
+    out.culote = { b: mj.m, h: mj.s };
+    out.skinsuit = true;
+  }
   // marcas y color de los rótulos
   const jer = ITEM[equip?.maillot], bike = ITEM[equip?.[bk]];
   out.jerseyBrand = jer?.brand || 'tenax';
@@ -150,6 +175,7 @@ export async function applyKit(root, equip, bikeKind) {
       const k = MATS[m.name];
       if (!k || !m.color) continue;
       if (!m.userData.c0) m.userData.c0 = m.color.clone();
+      if (m.name.startsWith('mtb_') && m.map) { m.map = null; m.needsUpdate = true; }
       const hex = look[k[0]]?.[k[1]];
       if (hex) m.color.set(hex); else m.color.copy(m.userData.c0);
     }
