@@ -17,6 +17,7 @@ import { ITEM } from './shop-data.js?v=200';
 import { equipped } from './shop.js?v=200';
 import { decodeMvt } from './mvt.js?v=200';
 import { catGet, catPut, catParts, catBuildings } from './catcache.js?v=200';
+import { TENAX_BRIDGE } from './connect.js?v=200';
 import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=200';
 import { Ortho, orthoCovers } from './ortho.js?v=200';
 import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=200';
@@ -1781,22 +1782,27 @@ export class SceneCartoon {
         let bi = 0, bv = Infinity;
         this._catQ.forEach((s, k) => { const dd = s.d - cur, v = dd >= -300 ? Math.abs(dd) : 1e6 - dd; if (v < bv) { bv = v; bi = k; } });
         const j = this._catQ.splice(bi, 1)[0];
-        j.resolve(await this._catFetch(j.box));
+        j.resolve(await this._catFetch(j.box, j.key));
       }
     };
     while (this._catActive < 2) { this._catActive++; run().finally(() => this._catActive--); }
   }
 
   // un trozo entero; si el servidor tarda (el centro de un pueblo), en cuatro cuartos
-  async _catFetch(box) {
-    const one = async (kind, bb, ms) => {
-      const u = 'https://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx?service=WFS&version=2.0.0&request=GetFeature&typeNames=' + (kind === 'b' ? 'BU:Building' : 'BU:BuildingPart') +
+  // primero el puente de TENAX (caché compartida en Cloudflare: cada zona se pide al Catastro una sola vez para
+  // todos los usuarios, ver worker/catastro.js); si el puente no está o falla, directamente al Catastro
+  async _catFetch(box, key) {
+    const one = async (kind, bb, ms, zp) => {
+      const direct = 'https://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx?service=WFS&version=2.0.0&request=GetFeature&typeNames=' + (kind === 'b' ? 'BU:Building' : 'BU:BuildingPart') +
         '&srsName=EPSG::4326&bbox=' + bb.map((v) => v.toFixed(6)).join(',') + ',urn:ogc:def:crs:EPSG::4326';
+      let skipBridge = false;
       for (let a = 1; a <= 3; a++) {
-        const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
+        const bridge = !skipBridge && !this._catBridgeOff && !!TENAX_BRIDGE;
+        const u = bridge ? `${TENAX_BRIDGE}/catastro/${kind}/${zp}` : direct;
+        const ac = new AbortController(), tm = setTimeout(() => ac.abort(), bridge ? ms + 5000 : ms);
         try {
           const res = await fetch(u, { signal: ac.signal });
-          if (res.status === 403 || res.status === 429 || res.status === 503) {
+          if (bridge ? res.status === 429 : res.status === 403 || res.status === 429 || res.status === 503) {
             // vamos demasiado deprisa: se espera; a la tercera seguida, se deja de preguntar en esta salida
             this._catDenied = (this._catDenied || 0) + 1;
             if (this._catDenied >= 3) { this._catOff = true; console.warn('El Catastro no deja más consultas ahora: se siguen los edificios del mapa'); return null; }
@@ -1808,22 +1814,30 @@ export class SceneCartoon {
           const txt = await res.text();
           if (!/FeatureCollection/.test(txt)) throw new Error('respuesta sin edificios');
           this._catDenied = 0; this._catStat.net++;
+          if (bridge) this._catBridgeFail = 0;
           return kind === 'b' ? catBuildings(txt) : catParts(txt, bb);
-        } catch (e) { if (a >= 2 || this._catOff) return null; }
+        } catch (e) {
+          if (bridge) { // el puente falló: esta vez al Catastro directamente; a la tercera seguida, ya siempre
+            skipBridge = true; a--;
+            if (++this._catBridgeFail >= 3 && !this._catBridgeOff) { this._catBridgeOff = true; console.warn('Puente de edificios no disponible: se pregunta al Catastro directamente', e); }
+            continue;
+          }
+          if (a >= 2 || this._catOff) return null;
+        }
         finally { clearTimeout(tm); }
       }
       return null;
     };
-    const P = await one('p', box, 30000);
-    if (P) { const B = await one('b', box, 30000); return [P, B || {}]; }
+    const P = await one('p', box, 30000, key);
+    if (P) { const B = await one('b', box, 30000, key); return [P, B || {}]; }
     if (this._catOff) return null;
     const [la0, lo0, la1, lo1] = box, parts = [], attrs = {};
-    for (const [a, b] of [[0, 0], [0, 1], [1, 0], [1, 1]]) {
+    for (const [qi, [a, b]] of [[0, 0], [0, 1], [1, 0], [1, 1]].entries()) {
       const q = [la0 + (la1 - la0) * a / 2, lo0 + (lo1 - lo0) * b / 2, la0 + (la1 - la0) * (a + 1) / 2, lo0 + (lo1 - lo0) * (b + 1) / 2];
-      const p = await one('p', q, 60000);
+      const p = await one('p', q, 60000, key + '/' + qi);
       if (!p) return null; // un cuarto sin datos: mejor el trozo entero como estaba que medio pueblo
       parts.push(...p);
-      Object.assign(attrs, (await one('b', q, 60000)) || {});
+      Object.assign(attrs, (await one('b', q, 60000, key + '/' + qi)) || {});
     }
     return [parts, attrs];
   }
