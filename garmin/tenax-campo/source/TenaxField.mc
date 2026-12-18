@@ -51,6 +51,7 @@ class TenaxField extends WatchUi.DataField {
     private var _live as Dictionary or Null = null;   // última respuesta de TENAX Live
     private var _liveAt as Number = 0;                // Time.now().value() de esa respuesta
     private var _liveCode as Number = 0;
+    private var _liveDist as Float = 0.0;             // km del aparato cuando llegó esa respuesta (para avanzar entre envíos)
     private var _cheerSeen as Number = -1;
     private var _cheerUntil as Number = 0;
     private var _cheerName as String = "";
@@ -192,6 +193,7 @@ class TenaxField extends WatchUi.DataField {
         if (!(t instanceof Number) || (t as Number) == _liveAt) { return; }
         _liveAt = t as Number;
         _liveCode = st["c"] instanceof Number ? st["c"] as Number : 0;
+        _liveDist = _dist;
         var d = st["d"];
         if (d instanceof Dictionary) {
             _live = d as Dictionary;
@@ -318,6 +320,14 @@ class TenaxField extends WatchUi.DataField {
         for (var i = 0; i < 6; i++) { if (r < ZONE_TOPS[i]) { return i; } }
         return 6;
     }
+    // Lo que queda según TENAX Live, descontando lo rodado desde la última respuesta (en Edge 530/Fenix 6 llega cada 5 min)
+    private function liveRem() as Number {
+        if (_live == null || !liveOn()) { return -1; }
+        var r = num(_live, "rem");
+        if (r < 0) { return -1; }
+        r -= (_dist - _liveDist).toNumber();
+        return r < 0 ? 0 : r;
+    }
     private function liveOn() as Boolean {
         return _live != null && _liveCode == 200 && Time.now().value() - _liveAt < 420;
     }
@@ -348,7 +358,7 @@ class TenaxField extends WatchUi.DataField {
     // Todo sale de tu propio aparato o del track de la carrera: no hay clasificación oficial ni dorsales ajenos.
     private function lines() as Array<String> {
         var out = [] as Array<String>;
-        var rem = _live != null && liveOn() ? num(_live, "rem") : -1;
+        var rem = liveRem();
         var left = rem >= 0 ? rem.toFloat() : _toDest;
         if (left > 0) {
             var eta = "";
@@ -694,7 +704,7 @@ class TenaxField extends WatchUi.DataField {
     }
     private function cell(k as Number) as Array {
         if (k == 1 || k == 2) {
-            var rem = _live != null && liveOn() ? num(_live, "rem") : -1;
+            var rem = liveRem();
             var left = rem >= 0 ? rem.toFloat() : _toDest;
             if (k == 1) { return [left > 0 ? km(left) : "--", "KM QUEDAN"]; }
             if (left <= 0 || _avgSpeed <= 1.0) { return ["--", "LLEGADA"]; }
@@ -785,8 +795,14 @@ class TenaxField extends WatchUi.DataField {
             x0 = x1; y0 = y1;
         }
         // Dónde estás
-        var cx = done ? x + w : x;
-        var cy = y + h - 1 - ((pf[done ? n - 1 : 0] as Number) - lo) * (h - 4) / span;
+        var cx = done ? x + w : x, cy = 0;
+        if (done) { cy = y + h - 1 - ((pf[n - 1] as Number) - lo) * (h - 4) / span; }
+        else { // lo que viene: el punto avanza con lo rodado desde que llegó el perfil (no espera al siguiente envío)
+            var f = (_dist - _liveDist) / step; if (f < 0.0) { f = 0.0; } if (f > (n - 1).toFloat()) { f = (n - 1).toFloat(); }
+            var i0 = f.toNumber(); var i1 = i0 + 1 < n ? i0 + 1 : i0; var t = f - i0;
+            var ev = (pf[i0] as Number) + ((pf[i1] as Number) - (pf[i0] as Number)) * t;
+            cx = x + (w * f / (n - 1)).toNumber(); cy = (y + h - 1 - (ev - lo) * (h - 4) / span).toNumber();
+        }
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT); dc.fillCircle(cx, cy, 6);
         dc.setColor(ORANGE, Graphics.COLOR_TRANSPARENT); dc.fillCircle(cx, cy, 4);
         // Etiquetas dentro del recuadro: qué es y cuánto sube
