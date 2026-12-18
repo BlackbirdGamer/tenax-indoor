@@ -1,0 +1,45 @@
+/* TENAX Live · comentarista: micrófono metálico de radio + texto casi transparente, minimizable */
+.cmt { position: absolute; left: 8px; top: calc(140px + env(safe-area-inset-top)); z-index: 2; display: flex; align-items: flex-start; gap: 6px; width: min(400px, calc(100% - 150px)); pointer-events: none; }
+.cmt[hidden] { display: none; }
+.cmt-mic { pointer-events: auto; position: relative; flex: none; width: 46px; height: 68px; padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 2px 5px rgba(0,0,0,.55)); transition: width .25s, height .25s, opacity .25s; -webkit-tap-highlight-color: transparent; }
+.cmt-mic svg { width: 100%; height: 100%; display: block; }
+.cmt-mic i { position: absolute; right: 1px; top: 0; width: 11px; height: 11px; border-radius: 50%; background: var(--red, #ff3b30); border: 2px solid #fff; display: none; }
+.cmt-mic.new i { display: block; animation: blink 1.4s infinite; }
+.cmt-mic.talk svg { animation: cmtTalk .9s ease; transform-origin: 50% 90%; }
+@keyframes cmtTalk { 0%, 100% { transform: none; } 20% { transform: rotate(-7deg) scale(1.06); } 45% { transform: rotate(5deg) scale(1.04); } 70% { transform: rotate(-3deg); } }
+.cmt-box { pointer-events: auto; flex: 1; min-width: 0; background: rgba(20,24,12,.34); border: 1px solid rgba(255,255,255,.16); border-radius: 12px; padding: 5px 9px 8px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.95), 0 0 8px rgba(0,0,0,.6); }
+.cmt-box header { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+.cmt-box header b { font: 800 12.5px/1 'Barlow Condensed', sans-serif; letter-spacing: .14em; opacity: .9; }
+.cmt-air { display: inline-flex; align-items: center; gap: 4px; font: 700 9.5px/1 Inter, sans-serif; letter-spacing: .08em; color: #ffd2cf; margin-right: auto; white-space: nowrap; }
+.cmt-air i { width: 6px; height: 6px; border-radius: 50%; background: var(--red, #ff3b30); animation: blink 1.4s infinite; }
+.cmt-box header button { flex: none; width: 30px; height: 26px; border: 0; border-radius: 8px; background: rgba(255,255,255,.14); color: #fff; font-size: 14px; line-height: 1; cursor: pointer; text-shadow: none; }
+.cmt-box header button:hover, .cmt-box header button:focus-visible { background: rgba(255,255,255,.28); }
+#cmt-min { font-size: 18px; font-weight: 700; }
+.cmt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.cmt-list li { font-size: 14.5px; line-height: 1.28; font-weight: 600; overflow-wrap: anywhere; }
+.cmt-list li:first-child { animation: cmtIn .45s ease; }
+.cmt-list li.hot:first-child { color: #ffe3c9; font-size: 15.5px; }
+.cmt-list li:nth-child(2) { font-size: 12.5px; font-weight: 500; opacity: .62; }
+.cmt-list li:nth-child(3) { font-size: 12px; font-weight: 500; opacity: .38; }
+.cmt-list:empty::before { content: 'El comentarista entra en antena en cuanto lleguen datos…'; font-size: 13px; opacity: .7; }
+@keyframes cmtIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: none; } }
+/* recogido: solo el micrófono, pequeño y medio transparente */
+.cmt.min { width: auto; }
+.cmt.min .cmt-box { display: none; }
+.cmt.min .cmt-mic { width: 30px; height: 44px; opacity: .6; }
+.cmt.min .cmt-mic.new, .cmt.min .cmt-mic:hover { opacity: 1; }
+@media (max-width: 700px) {
+  .cmt { width: calc(100% - 132px); }
+  .cmt-mic { width: 36px; height: 54px; }
+  .cmt-list li { font-size: 13.5px; }
+  .cmt-list li:nth-child(2) { font-size: 12px; }
+  .cmt-list li:nth-child(3) { display: none; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .cmt { top: calc(124px + env(safe-area-inset-top)); width: min(250px, calc(100% - 440px)); }
+  .cmt-mic { width: 26px; height: 40px; }
+  .cmt-box { padding: 3px 7px 6px; }
+  .cmt-air { font-size: 0; gap: 0; }
+  .cmt-list li { font-size: 12.5px; } .cmt-list li:nth-child(n+2) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .cmt-mic.talk svg, .cmt-list li:first-child { animation: none; } }
