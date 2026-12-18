@@ -1,19 +1,12 @@
 # TENAX · campo de datos para Garmin (gratis)
 
-Campo de datos de Connect IQ con el estilo de TENAX. Enseña:
+**Solo TENAX Live** (decisión del CEO, 18-dic, para ahorrar recursos): todo lo demás (vatios, zonas, km, llegada, perfil, ClimbPro…) lo ponen los campos de Garmin. Este campo es un recuadro pequeño que puedes poner en cualquier hueco de tu pantalla de datos:
 
-1. **Franja TENAX**: punto rojo si estás en TENAX Live, cuánta gente te ve y `+N` si hay mensajes esperando.
-2. **Vatios (3 s) y zona** por colores, con barra y tu FTP marcado (el FTP se pone en los ajustes del campo).
-3. **Vuelta o bloque**: número, tiempo y vatios medios. (Garmin no deja a un campo de datos leer el objetivo de cada paso del entreno; por eso enseñamos el bloque y sus vatios.)
-4. **Lo que falta**: km hasta meta (track de la carrera en TENAX Live, o el recorrido que sigues en el aparato) y hora de llegada a tu ritmo.
-5. **Próxima subida** (del track de la carrera): a cuánto empieza, cuánto mide y su pendiente.
-6. **Pulso y cadencia** de tus sensores.
+1. **Manda al directo** tu posición, pulso, potencia, cadencia y distancia.
+2. **Estado real del directo**: «● EN DIRECTO (N)» con cuánta gente te ve (y `+N` si hay mensajes esperando), o por qué no lo estás: SIN ENLACE, SIN GPS TODAVIA, CONECTANDO, SIN CONEXION, ENLACE MAL, ERROR.
+3. **Ánimos de quien te sigue**, con su nombre delante («LAURA: ¡ÁNIMO!», agrupados «LAURA +2: ¡ÁNIMO!»): el recuadro se pone naranja 6 s por mensaje y salen siempre al llegar. Aviso como mucho una vez por minuto: pitido en los Edge (no vibran) y vibración en relojes, respetando si los tienes apagados.
 
-No enseña puesto ni rivales: no tenemos la clasificación oficial ni los dorsales de los demás.
-7. **Perfil de los próximos 10 km** (o el dibujo de tu recorrido).
-8. **Mensajes de quien te sigue** («¡Ánimo!», «¡Suerte!», «¡Qué animal!»…): se agrupan (×3), salen de uno en uno 6 s, avisa como mucho una vez por minuto (vibración en relojes, pitido corto en los Edge, que no vibran; respeta si tienes tonos o vibración apagados). Salen siempre al llegar, también subiendo o a tope.
-
-Según el hueco de pantalla se ve la versión pequeña (zona + vatios), mediana o completa.
+La letra se adapta al tamaño del hueco. Pesa unos 13 KB (antes 27 KB).
 
 ## Cada cuánto habla con TENAX Live
 - **Connect IQ 5 o más** (Edge 540/840/1040/1050, Fenix 7/8, Forerunner 265/965, Venu 3…): cada 15 s.
@@ -36,13 +29,8 @@ Baja el código, instala Java si falta, crea la clave en Documentos\TENAX-clave-
 3. Precio: gratis. Pon capturas del simulador, descripción y el icono. Garmin lo revisa (suele tardar unos días).
 4. **Guarda bien `developer_key.der`**: sin ella no se pueden publicar actualizaciones.
 
-## Recuadros a tu gusto
-En los ajustes del campo eliges 1 dato grande (por defecto, vatios de 3 s con su zona) y hasta 6 recuadros pequeños (en reloj redondo caben 2 a 4 según la letra del reloj: el campo reparte el alto para que el perfil siempre quepa) para que el perfil no quede pequeño: km que quedan, hora de llegada, km hechos, tiempo, velocidad, velocidad media, pulso, cadencia, pendiente, desnivel acumulado, tiempo de la vuelta o bloque, vatios de la vuelta, vatios medios o altitud. «Nada» deja el hueco libre y el perfil crece.
-
 ## Ajustes del campo (desde Garmin Connect en el móvil)
-- **Enlace de tu canal**: cópialo de TENAX › Live (el mismo que usa el campo TENAX Live).
-- **Tu FTP**.
-- **Dato grande** y **Recuadro 1 a 6**: qué dato va en cada uno.
+- **Enlace de tu canal**: cópialo de TENAX › Live. Es el único ajuste.
 
 ## Cómo viajan los datos (puentes)
 `Reloj/Edge → Bluetooth → app Garmin Connect del móvil → Internet → puente TENAX (Cloudflare) → TENAX Live`, y la respuesta (mensajes, subida, perfil, km que faltan) vuelve por el mismo camino.

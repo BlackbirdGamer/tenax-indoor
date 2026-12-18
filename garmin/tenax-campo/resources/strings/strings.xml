@@ -1,28 +1,4 @@
 <strings>
     <string id="AppName">TENAX</string>
     <string id="PushUrlTitle">Enlace de tu canal (cópialo de TENAX › Live)</string>
-    <string id="FtpTitle">Tu FTP (vatios)</string>
-    <string id="Slot1">Recuadro 1</string>
-    <string id="Slot2">Recuadro 2</string>
-    <string id="Slot3">Recuadro 3</string>
-    <string id="Slot4">Recuadro 4</string>
-    <string id="Slot5">Recuadro 5</string>
-    <string id="Slot6">Recuadro 6</string>
-    <string id="Opt0">Nada</string>
-    <string id="Opt1">Km que quedan</string>
-    <string id="Opt2">Hora de llegada</string>
-    <string id="Opt3">Km hechos</string>
-    <string id="Opt4">Tiempo</string>
-    <string id="Opt5">Velocidad</string>
-    <string id="Opt6">Velocidad media</string>
-    <string id="Opt7">Pulso</string>
-    <string id="Opt8">Cadencia</string>
-    <string id="Opt9">Pendiente</string>
-    <string id="Opt10">Desnivel acumulado</string>
-    <string id="Opt11">Tiempo de la vuelta o bloque</string>
-    <string id="Opt12">Vatios de la vuelta</string>
-    <string id="Opt13">Vatios medios</string>
-    <string id="Opt14">Altitud</string>
-    <string id="Opt15">Potencia (3 s)</string>
-    <string id="BigTitle">Dato grande</string>
 </strings>

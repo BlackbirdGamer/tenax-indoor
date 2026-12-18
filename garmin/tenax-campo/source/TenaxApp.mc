@@ -1,7 +1,5 @@
 // TENAX · campo de datos de Connect IQ (gratis).
-// En el reloj o Edge enseña, con el estilo de TENAX: potencia por zonas, la vuelta o el bloque del entreno,
-// lo que queda de ruta, y, con TENAX Live, tu carrera (puesto, rivales, próxima subida, perfil) y los ánimos
-// de quien te sigue. Habla con TENAX Live a través de la app Garmin Connect del móvil:
+// Solo TENAX Live: manda tus datos al directo y enseña quién te ve y los ánimos. El resto, con los campos de Garmin.
 //  - relojes y Edge con Connect IQ 5 o superior: cada 15 s, desde el propio campo;
 //  - los anteriores (Fenix 6, Forerunner 945, Edge 530/830/1030…): cada 5 minutos, en segundo plano,
 //    que es lo que Garmin permite a un campo de datos en esos equipos.
