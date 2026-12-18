@@ -391,7 +391,31 @@ class TenaxField extends WatchUi.DataField {
     // Para las cifras grandes: las letras de números de Garmin (p. ej. Edge 530) no traen la coma; se usa el punto
     private function kmN(m as Number or Float) as String {
         var k = m.toFloat() / 1000.0;
-        return k >= 100.0 ? k.format("%.0f") : k.format("%.1f");
+        if (k >= 100.0) { return k.format("%.0f"); }
+        var t = (k * 10.0 + 0.5).toNumber();
+        return (t / 10).toString() + "," + (t % 10).toString();
+    }
+    private function dec1(v as Float) as String {
+        var neg = v < 0.0, t = ((neg ? -v : v) * 10.0 + 0.5).toNumber();
+        return (neg && t > 0 ? "-" : "") + (t / 10).toString() + "," + (t % 10).toString();
+    }
+    // Cifra grande centrada. Las letras de números de Garmin (Edge 530…) no traen la coma: si la cifra lleva coma,
+    // se pinta la parte entera, una coma dibujada a mano (punto + rabito, del tamaño de la letra) y los decimales.
+    private function drawNum(dc as Graphics.Dc, cx as Number, y as Number, f as Graphics.FontDefinition, t as String) as Void {
+        var i = t.find(",");
+        if (i == null) { dc.drawText(cx, y, f, t, Graphics.TEXT_JUSTIFY_CENTER); return; }
+        var a = t.substring(0, i), b = t.substring(i + 1, t.length());
+        var fh = dc.getFontHeight(f);
+        var base = (Graphics has :getFontAscent) ? y + Graphics.getFontAscent(f) : y + fh * 4 / 5; // línea de apoyo de las cifras
+        var r = fh / 14; if (r < 2) { r = 2; }
+        var cw = r * 3;
+        var wa = dc.getTextWidthInPixels(a, f), wb = dc.getTextWidthInPixels(b, f);
+        var x = cx - (wa + cw + wb) / 2;
+        dc.drawText(x, y, f, a, Graphics.TEXT_JUSTIFY_LEFT);
+        var mx = x + wa + cw / 2;
+        dc.fillCircle(mx, base - r, r);
+        dc.fillPolygon([[mx, base - r], [mx + r, base - r], [mx - r, base + r * 2]]);
+        dc.drawText(x + wa + cw, y, f, b, Graphics.TEXT_JUSTIFY_LEFT);
     }
     private function km(m as Number or Float) as String {
         var k = m.toFloat() / 1000.0;
@@ -622,7 +646,7 @@ class TenaxField extends WatchUi.DataField {
         if (bigK == 15) { drawBigPower(dc, w, y, pf, ph, fg, round); }
         else {
             dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w / 2, y - ph / 12, pf, bv, Graphics.TEXT_JUSTIFY_CENTER);
+            drawNum(dc, w / 2, y - ph / 12, pf, bv);
             dc.setColor(dim, Graphics.COLOR_TRANSPARENT);
             dc.drawText(w / 2, y + ph - ph / 4, xf, bl, Graphics.TEXT_JUSTIFY_CENTER);
             y += xh / 2;
@@ -668,7 +692,7 @@ class TenaxField extends WatchUi.DataField {
                 var c = cells[ci]; ci += 1;
                 var cx2 = col == 0 ? w / 4 + (round ? w / 24 : 0) : w * 3 / 4 - (round ? w / 24 : 0);
                 dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
-                dc.drawText(cx2, ry, vf, c[0] as String, Graphics.TEXT_JUSTIFY_CENTER);
+                drawNum(dc, cx2, ry, vf, c[0] as String);
                 dc.setColor(dim, Graphics.COLOR_TRANSPARENT);
                 dc.drawText(cx2, ry + vh - 3, xf, c[1] as String, Graphics.TEXT_JUSTIFY_CENTER);
             }
@@ -828,11 +852,11 @@ class TenaxField extends WatchUi.DataField {
         }
         if (k == 3) { return [kmN(routeDone()), "KM HECHOS"]; }
         if (k == 4) { return [clock(_timer / 1000), "TIEMPO"]; }
-        if (k == 5) { return [(_speed * 3.6).format("%.1f"), "KM/H"]; }
-        if (k == 6) { return [(_avgSpeed * 3.6).format("%.1f"), "KM/H MEDIA"]; }
+        if (k == 5) { return [dec1(_speed * 3.6), "KM/H"]; }
+        if (k == 6) { return [dec1(_avgSpeed * 3.6), "KM/H MEDIA"]; }
         if (k == 7) { return [_hr > 0 ? _hr.toString() : "--", "PULSO"]; }
         if (k == 8) { return [_cad > 0 ? _cad.toString() : "--", "CADENCIA"]; }
-        if (k == 9) { return [_grade.format("%.1f"), "% PENDIENTE"]; }
+        if (k == 9) { return [dec1(_grade), "% PENDIENTE"]; }
         if (k == 10) { return [_ascent.toString(), "M ACUMULADOS"]; }
         if (k == 11) { return [clock(_lapSec), (_workout ? "BLOQUE " : "VUELTA ") + _lapN.toString()]; }
         if (k == 12) { return [_lapPow.toString(), "W VUELTA"]; }
