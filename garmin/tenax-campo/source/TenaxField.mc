@@ -69,6 +69,10 @@ class TenaxField extends WatchUi.DataField {
     private var _lat as Array<Float> = [] as Array<Float>;
     private var _lon as Array<Float> = [] as Array<Float>;
     private var _gap as Float = 40.0;
+    // Perfil de lo que llevas: altitud cada 100 m (se reduce a la mitad al llegar a 80 puntos)
+    private var _alts as Array<Number> = [] as Array<Number>;
+    private var _altStep as Float = 100.0;
+    private var _altNext as Float = 0.0;
 
     // Ajustes del usuario, leídos fuera del dibujo (leerlos dentro de onUpdate desbordaba la pila del Edge 530)
     private var _url as String = "";
@@ -109,6 +113,14 @@ class TenaxField extends WatchUi.DataField {
         if (info.altitude != null) {
             var al = info.altitude as Float;
             _alt = al.toNumber();
+            if (_dist >= _altNext) {
+                _alts.add(_alt); _altNext = _dist + _altStep;
+                if (_alts.size() >= 80) {
+                    var a = [] as Array<Number>;
+                    for (var i = 0; i < _alts.size(); i += 2) { a.add(_alts[i]); }
+                    _alts = a; _altStep = _altStep * 2.0;
+                }
+            }
             if (_gDist < 0 || _dist < _gDist) { _gDist = _dist; _gAlt = al; }
             else if (_dist - _gDist >= 50.0) { // cada 50 m, suavizada
                 var g = (al - _gAlt) / (_dist - _gDist) * 100.0;
@@ -274,6 +286,7 @@ class TenaxField extends WatchUi.DataField {
         _lapN = 1; _lapT0 = 0; _lapSum = 0; _lapCnt = 0; _workout = false;
         _cq = [] as Array<Array>; _cheerUntil = 0;
         _lat = [] as Array<Float>; _lon = [] as Array<Float>; _gap = 40.0;
+        _alts = [] as Array<Number>; _altStep = 100.0; _altNext = 0.0;
         Application.Storage.deleteValue("live"); _live = null; _cheerSeen = -1;
     }
     private function newLap() as Void { _lapN += 1; _lapT0 = _timer; _lapSum = 0; _lapCnt = 0; }
@@ -360,7 +373,7 @@ class TenaxField extends WatchUi.DataField {
         if (!linked()) { return ""; }
         if (liveOn()) {
             var v = num(_live, "viewers"), pc = pendingCheers();
-            return (v > 0 ? v.toString() : "LIVE") + (pc > 0 ? "  +" + pc.toString() : ""); // +N = mensajes esperando
+            return "EN DIRECTO" + (v > 0 ? " · " + v.toString() + " TE VEN" : "") + (pc > 0 ? " · +" + pc.toString() : ""); // +N = mensajes esperando
         }
         if (_liveCode == 403) { return "ENLACE MAL"; }
         return "";
@@ -460,7 +473,7 @@ class TenaxField extends WatchUi.DataField {
         var gy = y + 4, gh = h - gy - h / 10, gx = w / 5, gw = w * 3 / 5;
         if (gh < 24) { return; }
         var pfArr = liveOn() && _live != null ? (_live as Dictionary)["pf"] : null;
-        if (pfArr instanceof Array && (pfArr as Array).size() > 2) { drawProfile(dc, pfArr as Array, gx, gy, gw, gh, fg); }
+        if (pfArr instanceof Array && (pfArr as Array).size() > 2) { drawProfile(dc, pfArr as Array, gx, gy, gw, gh, fg, false); }
         else if (_lat.size() > 1) { drawTrack(dc, gx, gy, gw, gh); }
     }
 
@@ -524,7 +537,7 @@ class TenaxField extends WatchUi.DataField {
             dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
             dc.fillPolygon([[mx - 6, y + 15], [mx + 6, y + 15], [mx, y + 8]]);
         }
-        y += 16;
+        y += 18;
         return y;
     }
     private function drawBigGrid(dc as Graphics.Dc, w as Number, h as Number, y as Number, fg as Number, bg as Number, round as Boolean) as Number {
@@ -539,15 +552,15 @@ class TenaxField extends WatchUi.DataField {
         var maxRows = h >= 280 ? 3 : 2;            // como mucho 4-6 recuadros: el perfil nunca queda pequeño
         var rows = (cells.size() + 1) / 2; if (rows > maxRows) { rows = maxRows; }
         var vf = Graphics.FONT_NUMBER_MILD, vh = dc.getFontHeight(vf);
-        var rowH = vh + xh - 2;
+        var rowH = vh + xh + 2;
         var room = h - y - (round ? h / 12 : 4) - xh - (round ? 36 : 50);
         var pf = Graphics.FONT_NUMBER_HOT, ph = dc.getFontHeight(pf);
-        if (ph * 7 / 8 + rows * rowH > room) { pf = Graphics.FONT_NUMBER_MEDIUM; ph = dc.getFontHeight(pf); }
-        while (rows > 1 && ph * 7 / 8 + rows * rowH > room) { rows -= 1; }
+        if (ph * 11 / 12 + rows * rowH > room) { pf = Graphics.FONT_NUMBER_MEDIUM; ph = dc.getFontHeight(pf); }
+        while (rows > 1 && ph * 11 / 12 + rows * rowH > room) { rows -= 1; }
         var bv = _pow >= 0 ? _pow.toString() : "--", bl = "W";
         if (bigK != 15) { var c0 = cell(bigK); bv = c0[0] as String; bl = c0[1] as String; }
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, y - ph / 8, pf, bv, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(w / 2, y - ph / 12, pf, bv, Graphics.TEXT_JUSTIFY_CENTER);
         var pw = dc.getTextWidthInPixels(bv, pf);
         if (bigK == 15) {
             if (z >= 0) { // pastilla de color con la zona (en letra suelta, la «Z» del Edge parecía un 7)
@@ -564,7 +577,7 @@ class TenaxField extends WatchUi.DataField {
             dc.drawText(w / 2, y + ph - ph / 4, xf, bl, Graphics.TEXT_JUSTIFY_CENTER);
             y += xh / 2;
         }
-        y += ph - ph / 8;
+        y += ph - ph / 12;
 
         // 3. Cuadrícula de datos (2 columnas; 2 filas en reloj, 3 en Edge alto). El mensaje del directo nunca la tapa: sale en la franja TENAX.
         drawGrid(dc, w, y, rows, rowH, cells, fg, round);
@@ -586,7 +599,7 @@ class TenaxField extends WatchUi.DataField {
                 dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
                 dc.drawText(cx2, ry, vf, c[0] as String, Graphics.TEXT_JUSTIFY_CENTER);
                 dc.setColor(dim, Graphics.COLOR_TRANSPARENT);
-                dc.drawText(cx2, ry + vh - 4, xf, c[1] as String, Graphics.TEXT_JUSTIFY_CENTER);
+                dc.drawText(cx2, ry + vh - 3, xf, c[1] as String, Graphics.TEXT_JUSTIFY_CENTER);
             }
             dc.setColor(line, Graphics.COLOR_TRANSPARENT);
             dc.drawLine(w / 2, ry + 4, w / 2, ry + rowH - 4);
@@ -606,8 +619,8 @@ class TenaxField extends WatchUi.DataField {
         var gx = round ? w / 4 : 8, gw = round ? w / 2 : w - 16, gh = h - y - (round ? h / 12 : 4);
         if (gh < 18) { return; }
         var pfArr = liveOn() && _live != null ? (_live as Dictionary)["pf"] : null;
-        if (pfArr instanceof Array && (pfArr as Array).size() > 2) { drawProfile(dc, pfArr as Array, gx, y + 2, gw, gh - 2, fg); }
-        else if (_lat.size() > 1) { drawTrack(dc, gx, y + 2, gw, gh - 2); }
+        if (pfArr instanceof Array && (pfArr as Array).size() > 2) { drawProfile(dc, pfArr as Array, gx, y + 2, gw, gh - 2, fg, false); }
+        else if (_alts.size() > 2) { drawProfile(dc, _alts, gx, y + 2, gw, gh - 2, fg, true); }
     }
 
     // Etiqueta TENAX con el punto del directo, quién te ve y los mensajes esperando
@@ -709,7 +722,8 @@ class TenaxField extends WatchUi.DataField {
     }
 
     // Perfil de los próximos km (llega de TENAX Live en carrera): relleno verde, el punto naranja = tú
-    private function drawProfile(dc as Graphics.Dc, pf as Array, x as Number, y as Number, w as Number, h as Number, fg as Number) as Void {
+    // done = false: lo que queda (perfil del directo, punto al principio); true: lo que llevas hecho (punto al final)
+    private function drawProfile(dc as Graphics.Dc, pf as Array, x as Number, y as Number, w as Number, h as Number, fg as Number, done as Boolean) as Void {
         var n = pf.size();
         var lo = 99999, hi = -99999;
         for (var i = 0; i < n; i++) {
@@ -731,13 +745,18 @@ class TenaxField extends WatchUi.DataField {
         dc.setPenWidth(2);
         for (var i = 0; i < n - 1; i++) { dc.drawLine(px[i], py[i], px[i + 1], py[i + 1]); }
         dc.setPenWidth(1);
+        var cur = done ? n - 1 : 0;
         dc.setColor(ORANGE, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(px[0], py[0], 5);
+        dc.fillCircle(px[cur], py[cur], 5);
+        // Etiquetas pequeñas dentro del hueco, sin salirse de la pantalla: qué es y desnivel del tramo
+        var xf = Graphics.FONT_XTINY;
         dc.setColor(fg == Graphics.COLOR_WHITE ? Graphics.COLOR_LT_GRAY : Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
         var pd = num(_live, "pd");
-        var tot = pd > 0 ? pd * (n - 1) : 0;
-        if (tot > 0) { dc.drawText(x + w, y + h - dc.getFontHeight(Graphics.FONT_XTINY), Graphics.FONT_XTINY, km(tot) + " KM", Graphics.TEXT_JUSTIFY_LEFT); }
-        dc.drawText(x - 4, py[0] - 6, Graphics.FONT_XTINY, (hi - lo).toString() + "m", Graphics.TEXT_JUSTIFY_RIGHT);
+        var tot = done ? _dist.toNumber() : (pd > 0 ? pd * (n - 1) : 0);
+        var lab = done ? "HECHO" : "LO QUE VIENE";
+        if (tot > 0) { lab = lab + " " + km(tot) + " KM"; }
+        dc.drawText(x + 2, y, xf, lab, Graphics.TEXT_JUSTIFY_LEFT);
+        dc.drawText(x + w - 2, y, xf, (hi - lo).toString() + " M", Graphics.TEXT_JUSTIFY_RIGHT);
     }
 
     // Dibujo del recorrido hecho (norte arriba), línea naranja y punto verde TENAX
