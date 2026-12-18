@@ -1,6 +1,6 @@
 // Luces y sombras avanzadas del modo cartoon («tipo rayos, en baja calidad»):
 //  - sombras del sol de verdad (edificios, árboles, público y ciclistas las echan sobre la calle), en un cuadro de
-//    220 m alrededor del ciclista;
+//    170 m alrededor del ciclista;
 //  - oclusión ambiental (rincones y bajos de las fachadas algo más oscuros);
 //  - resplandor al anochecer y de noche (ventanas encendidas, farolas, sol bajo).
 // No es trazado de rayos real: son las técnicas clásicas que lo imitan y que un navegador puede mover.
@@ -14,6 +14,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const AUTO_KEY = 'rodillo3d.lightAuto';
+const SPAN = 85; // media anchura (m) del cuadro con sombras alrededor del ciclista
 
 export class Lighting {
   constructor(sc) {
@@ -53,9 +54,9 @@ export class Lighting {
     if (high) {
       const s = sun.shadow, c = s.camera;
       s.mapSize.set(2048, 2048);
-      c.left = c.bottom = -110; c.right = c.top = 110; c.near = 20; c.far = 700;
+      c.left = c.bottom = -SPAN; c.right = c.top = SPAN; c.near = 20; c.far = 700;
       c.updateProjectionMatrix();
-      s.bias = -0.0004; s.normalBias = 0.35;
+      s.bias = -0.001; s.normalBias = 0;
       if (!sun.target.parent) sc.scene.add(sun.target);
       this._build();
     } else {
@@ -133,8 +134,13 @@ export class Lighting {
     // el sol de las sombras sigue al ciclista (o a la cámara en la vista de pájaro)
     const g = sc._overview || !sc.riderGroup ? sc.camera.position : sc.riderGroup.position;
     if (sc._sunDir) this._dir.copy(sc._sunDir).normalize();
-    const lowSun = this._dir.y < 0.06;
+    // con el sol a menos de 9° las sombras serían larguísimas y saldrían rayas en el suelo: se quitan
+    const lowSun = this._dir.y < 0.16;
     sun.castShadow = direct > 0.05 && !lowSun;
+    // margen de profundidad según lo tumbado que esté el sol (un suelo llano visto de refilón necesita más),
+    // para que la calzada no se haga sombra a sí misma
+    const texel = 2 * SPAN / 2048, tanE = this._dir.y / Math.max(0.05, Math.hypot(this._dir.x, this._dir.z));
+    sun.shadow.bias = -Math.min(2.2, 0.12 + 2.5 * texel / tanE) / 680;
     // con sombras de verdad, algo menos de luz ambiente y algo más de sol: la zona en sombra queda a la mitad de
     // la soleada (con el reparto normal apenas se distinguía) y lo que está al sol se ve casi igual que antes
     if (sc._hemiI != null) {

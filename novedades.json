@@ -2,8 +2,10 @@
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
     { "version": "v0.9.128", "fecha": "2026-12-18", "novedades": [
-      "Al anochecer los pueblos cobran vida: las ventanas se van encendiendo una a una y de noche brillan casi la mitad.",
-      "Las farolas se encienden de noche y dejan su círculo de luz en la acera."
+      "Los pueblos cobran vida de noche: ventanas que se encienden una a una y farolas con su círculo de luz en la acera.",
+      "Fachadas con relieve de verdad: toldos, balcones, contraventanas y cornisas salen de la pared, y las calles tienen bordillo.",
+      "Nuevo ajuste «Luces y sombras» al elegir ruta: sombras del sol, rincones más marcados y resplandor nocturno. En automático se adapta a tu aparato.",
+      "La Legión estrena el Puente Nuevo de Ronda modelado al detalle, fotógrafos en el recorrido, polvo en los caminos, salpicaduras con lluvia y público con paraguas."
     ] },
     { "version": "v0.9.127", "fecha": "2026-12-18", "novedades": [
       "Los edificios del Catastro se comparten entre todos: si alguien ya ha hecho una ruta, los recibes al momento en vez de esperar al Catastro."

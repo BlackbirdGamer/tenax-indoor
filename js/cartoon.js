@@ -2966,7 +2966,7 @@ export class SceneCartoon {
       if (em) {
         const mi = L.length >> 1, yTop = (L[mi][1] + R[mi][1]) / 2 - 0.36;
         const dx = sp.bx - sp.ax, dz = sp.bz - sp.az, len = Math.hypot(dx, dz) || 1;
-        const mesh = new THREE.Mesh(this.emblemGeo.get(em.id), this.mat.emblem ||= new THREE.MeshLambertMaterial({ vertexColors: true }));
+        const mesh = new THREE.Mesh(this.emblemGeo.get(em.id), this.mat.emblem ||= new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, color: new THREE.Color(1.45, 1.42, 1.38) }));
         mesh.position.set((L[mi][0] + R[mi][0]) / 2, yTop, (L[mi][2] + R[mi][2]) / 2);
         mesh.rotation.y = -Math.atan2(dz, dx); // X del modelo a lo largo de la ruta
         mesh.scale.x = Math.max(0.85, Math.min(1.3, len / em.len));
@@ -3298,7 +3298,7 @@ export class SceneCartoon {
           // Las plantas se cuentan desde el suelo que hay junto a cada esquina de la pared (más la acera), no desde
           // el punto más bajo del edificio: en cuesta, puertas, cocheras y ventanas nunca quedan bajo el suelo
           const top = base + height, gcache = new Map();
-          for (let k = 0; k < uv.count; k++) {
+          const groundOf = (k) => {
             const x = ps.getX(k), z = ps.getZ(k), key = Math.round(x * 10) * 1e6 + Math.round(z * 10);
             let g = gcache.get(key);
             if (g === undefined) {
@@ -3308,17 +3308,32 @@ export class SceneCartoon {
               g = g - h0 + 0.25;
               gcache.set(key, g);
             }
+            return g;
+          };
+          // Regla de las fachadas en cuesta fuerte (cualquier ruta): si entre las dos esquinas de un paño de pared el
+          // suelo cambia más de un 8 % (borde de un tajo, calle muy empinada), las plantas se cuentan para todo el paño
+          // desde la esquina alta. Así las ventanas quedan horizontales y debajo se ve un zócalo liso; antes cada
+          // esquina contaba desde su suelo y las filas de ventanas salían torcidas en diagonal.
+          const gq = new Float32Array(uv.count);
+          for (let k = 0; k < uv.count; k += 6) {
+            const n6 = Math.min(6, uv.count - k);
+            let lo = Infinity, hi = -Infinity, len = 0;
+            for (let j = 0; j < n6; j++) { const g = groundOf(k + j); gq[k + j] = g; lo = Math.min(lo, g); hi = Math.max(hi, g); len = Math.max(len, Math.hypot(ps.getX(k + j) - ps.getX(k), ps.getZ(k + j) - ps.getZ(k))); }
+            if (hi - lo > 0.3 + 0.08 * len) for (let j = 0; j < n6; j++) gq[k + j] = hi;
+          }
+          for (let k = 0; k < uv.count; k++) {
+            const g = gq[k];
             const fl = Math.max(1, Math.round((top - g) / 3.0));
             const v = look.plain || height < 4 || top - g < 2.6 ? -1 : ((ps.getY(k) - g) / (top - g)) * fl;
             uv.setXY(k, uv.getX(k) / 3.2 + seed, Math.min(fl - 1e-3, v));
           }
-          if (this.relief !== false) facadeRelief(this, relief, part, wall);
+          if (this.relief !== false && !this.mobile) facadeRelief(this, relief, part, wall);
           wallGeos.push(part);
         }
       }
       geo.dispose();
     }
-    { const g = relief.geometry(); if (g) group.add(new THREE.Mesh(g, this.mat.solid)); }
+    { const g = relief.geometry(); if (g) { const rm = new THREE.Mesh(g, this.mat.solid); rm.userData.relief = true; group.add(rm); } }
     if (wallGeos.length) { c.walls = new THREE.Mesh(mergeGeometries(wallGeos), this.mat.walls); group.add(c.walls); }
     if (roofGeos.length) group.add(new THREE.Mesh(mergeGeometries(roofGeos), this.mat.roofs));
     for (const g of [...wallGeos, ...roofGeos]) g.dispose();
@@ -4153,8 +4168,8 @@ function kerbs(sc, m, edges, rd, roads) {
 // Relieve de las fachadas: lo que el atlas trae pintado (toldo de la tienda, balcón, contraventanas, alféizares,
 // marco de la puerta, dintel de la cochera) sale de verdad de la pared unos centímetros, y arriba va una cornisa.
 // Vale para cualquier edificio de cualquier ruta: se lee de la propia pared (posición y uv ya calculados) y se usa
-// el mismo azar que el sombreado para saber qué módulo hay en cada hueco. Solo cerca de la ruta (45 m) y nunca en
-// paredes pegadas a la trayectoria (menos de 1,6 m).
+// el mismo azar que el sombreado para saber qué módulo hay en cada hueco. Solo cerca de la ruta (28 m), nunca en
+// paredes pegadas a la trayectoria (menos de 1,6 m) y no en móvil ni tablet (son muchos triángulos).
 const RELIEF = (() => {
   const px = (x0, x1, y0, y1, d, hex, kind) => ({ x0: x0 / 256, x1: x1 / 256, y0: 1 - y1 / 240, y1: 1 - y0 / 240, d, c: new THREE.Color(hex), kind });
   return {
@@ -4183,7 +4198,7 @@ function facadeRelief(sc, m, part, wall) {
     let u0 = Infinity, u1 = -Infinity, v1 = -Infinity, y1 = -Infinity, mx = 0, mz = 0;
     for (let k = 0; k < 6; k++) { u0 = Math.min(u0, T[k][0]); u1 = Math.max(u1, T[k][0]); v1 = Math.max(v1, T[k][1]); y1 = Math.max(y1, P[k][1]); mx += P[k][0] / 6; mz += P[k][2] / 6; }
     if (u1 - u0 < 0.3) continue;
-    if (!sc._nearPath(mx, mz, 45) || sc._nearPath(mx, mz, 1.6)) continue;
+    if (!sc._nearPath(mx, mz, 28) || sc._nearPath(mx, mz, 1.6)) continue;
     // normal hacia fuera (la de la cara) y dirección a lo largo de la pared
     const e1 = [P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]], e2 = [P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]];
     let nx = e1[1] * e2[2] - e1[2] * e2[1], nz = e1[0] * e2[1] - e1[1] * e2[0];
