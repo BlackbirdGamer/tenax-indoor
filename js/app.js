@@ -1,36 +1,36 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=189';
-import { BikePhysics } from './physics.js?v=189';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=189';
-import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=189';
-import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=189';
-import { readActivityFiles, summarize } from './activity.js?v=189';
-import { Scene3D } from './scene.js?v=189';
-import { Hud, toast } from './hud.js?v=189';
-import { download } from './tcx.js?v=189';
-import { buildFit } from './fit.js?v=189';
-import { Bridge } from './connect.js?v=189';
-import { PlaceNamer } from './places.js?v=189';
-import { ViewerSim } from './viewsim.js?v=189';
-import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=189';
-import { initCreator } from './creator.js?v=189';
-import { planetOf, toVirtual, PLANET_ROUTES, PLANETS, loadPlanetWindow } from './planets.js?v=189';
-import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=189';
-import { TrainerDiag } from './diag.js?v=189';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=190';
+import { BikePhysics } from './physics.js?v=190';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=190';
+import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=190';
+import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=190';
+import { readActivityFiles, summarize } from './activity.js?v=190';
+import { Scene3D } from './scene.js?v=190';
+import { Hud, toast } from './hud.js?v=190';
+import { download, buildTcx } from './tcx.js?v=190';
+import { buildFit } from './fit.js?v=190';
+import { Bridge } from './connect.js?v=190';
+import { PlaceNamer } from './places.js?v=190';
+import { ViewerSim } from './viewsim.js?v=190';
+import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=190';
+import { initCreator } from './creator.js?v=190';
+import { planetOf, toVirtual, PLANET_ROUTES, PLANETS, loadPlanetWindow, planetWindowAt, planetMap, toReal } from './planets.js?v=190';
+import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=190';
+import { TrainerDiag } from './diag.js?v=190';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=189';
-import { Weather, PRESETS } from './weather.js?v=189';
-import { initShop, renderShop, stopShopPreview, releaseShopPreview, points, pointsFor, shopState, setShopState, equipped } from './shop.js?v=189';
-import { initAchv, renderAchv, achvCheck, achvOverview, achvSummaryText } from './achievements.js?v=189';
-import { showHome3D, releaseHome3D } from './home3d.js?v=189';
-import { initBoxDrag } from './boxdrag.js?v=189';
-import { ringsHtml, statsHtml, saveGoals } from './homestats.js?v=189';
-import { LiveCast, liveIdentity, liveLink } from './live.js?v=189';
-import { OutdoorRide } from './outdoor.js?v=189';
-import { activeRace, loadRace, initRaceUI } from './race.js?v=189';
-import { Race, fmtHMS, country3 } from './compe.js?v=189';
-import { initCompeUI } from './compe-ui.js?v=189';
-import { flagImg } from './flags.js?v=189';
+import { MiniEarth } from './minimap3d.js?v=190';
+import { Weather, PRESETS } from './weather.js?v=190';
+import { initShop, renderShop, stopShopPreview, releaseShopPreview, points, pointsFor, shopState, setShopState, equipped } from './shop.js?v=190';
+import { initAchv, renderAchv, achvCheck, achvOverview, achvSummaryText } from './achievements.js?v=190';
+import { showHome3D, releaseHome3D } from './home3d.js?v=190';
+import { initBoxDrag } from './boxdrag.js?v=190';
+import { ringsHtml, statsHtml, saveGoals } from './homestats.js?v=190';
+import { LiveCast, liveIdentity, liveLink } from './live.js?v=190';
+import { OutdoorRide } from './outdoor.js?v=190';
+import { activeRace, loadRace, initRaceUI } from './race.js?v=190';
+import { Race, fmtHMS, country3 } from './compe.js?v=190';
+import { initCompeUI } from './compe-ui.js?v=190';
+import { flagImg } from './flags.js?v=190';
 const mini = new MiniEarth('minimap3d');
 mini.onFail = () => { $('minimap3d').hidden = true; $('minimap').hidden = false; };
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
@@ -52,7 +52,7 @@ function miniTick(now) {
 const namer = new PlaceNamer();
 
 // Al subir la versión, añade arriba en novedades.json lo que trae (se enseña antes de actualizar).
-const APP_VERSION = 'v0.9.114';
+const APP_VERSION = 'v0.9.115';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -429,19 +429,19 @@ async function pickRoute(key) {
     const r = PLANET_ROUTES.find((o) => 'p' + o.id === key);
     $('rd-name').textContent = r.name;
     setRouteStatus('Cargando ruta…');
-    try { await loadPlanetWindow(`samples/planet-${r.id}.dem.json?v=189`); } catch (e) { console.warn('Relieve recortado no disponible', e); }
-    const t = await (await fetch(`samples/planet-${r.id}.gpx?v=189`)).text();
-    if (selectedKey === key) await loadText(t, r.name, r.name);
+    try { await loadPlanetWindow(`samples/planet-${r.id}.dem.json?v=190`); } catch (e) { console.warn('Relieve recortado no disponible', e); }
+    const t = await (await fetch(`samples/planet-${r.id}.gpx?v=190`)).text();
+    if (selectedKey === key) { await loadText(t, r.name, r.name); if (route) route.pid = r.id; }
     return;
   }
   if (key[0] === 's') {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
     setRouteStatus('Cargando ruta…');
-    const r = await fetch(x.file + '?v=189');
+    const r = await fetch(x.file + '?v=190');
     await loadText(await r.text(), x.label, x.label);
     // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=189';
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=190';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
@@ -1085,7 +1085,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=189');
+      const { SceneCartoon } = await import('./cartoon.js?v=190');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
@@ -1569,7 +1569,8 @@ function finish(completed) {
   if (raceRes?.race) $('summary-race').innerHTML = raceTable(raceRes);
   $('summary-title').textContent = completed ? (raceRes?.me?.place === 1 ? '¡Has ganado la carrera!' : raceRes?.me ? `¡Carrera terminada! ${raceRes.me.place}º` : '¡Ruta completada!') : 'Sesión terminada';
   $('summary-table').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
-  $('strava-up').textContent = bridge.strava ? 'Tu Strava está conectado: se sube con un toque.' : 'Se descarga el archivo y se abre Strava: pulsa «Elegir archivo» y elige el .fit descargado.';
+  try { drawPlanetMap(); } catch (e) { console.warn('Mapa del planeta', e); }
+  $('strava-up').textContent = bridge.strava ? 'Tu Strava está conectado: se sube con un toque.' : `Se descarga el archivo y se abre Strava: pulsa «Elegir archivo» y elige el ${route.world ? '.tcx' : '.fit'} descargado.`;
   $('btn-strava-manual').hidden = !!bridge.strava;
   $('btn-upload-strava').disabled = false;
   $('summary').hidden = false;
@@ -1591,7 +1592,71 @@ function raceTable(res) {
   }
   return `<h3>Clasificación · ${res.rows.length} ciclistas</h3><table class="race-tbl">${html}</table>`;
 }
-const sessionFit = () => buildFit(stats.sec, { startTime, kcal: stats.kcal, ascent: stats.ascent });
+// ---------- Salidas en Marte o la Luna: se guardan y se suben «de allí» ----------
+// Coordenadas reales del planeta (no las virtuales del motor), la altitud real de su relieve (MOLA o LOLA),
+// título «Luna · Mar de la Tranquilidad» y el planeta en la descripción. Strava y Garmin solo dibujan la Tierra:
+// el trazado sale en esas coordenadas sobre su mapa. Con PLANET_UPLOAD_GPS = false se suben sin posición (sin mapa).
+const PLANET_UPLOAD_GPS = true;
+function sessionSamples(upload) {
+  const pl = route?.world;
+  if (!pl) return stats.sec;
+  const gps = !upload || PLANET_UPLOAD_GPS;
+  return stats.sec.map((s) => { const [lat, lon] = toReal(pl, s.lat, s.lon); return { ...s, lat: gps ? lat : undefined, lon: gps ? lon : undefined }; });
+}
+const planetTitle = () => `${route.world.name} · ${route.name.split(':')[0].trim()}`;
+// El FIT no admite altitudes por debajo de −500 m ni por encima de 12.600 m (Gale, Jezero o la Luna quedan por
+// debajo): entonces la altitud se cuenta desde el punto más bajo de la salida y se dice en la descripción.
+// El TCX (el que se sube a Strava y a Garmin desde una salida en otro planeta) lleva siempre la altitud real.
+function fitAltShift(samples) {
+  let lo = Infinity, hi = -Infinity;
+  for (const s of samples) if (Number.isFinite(s.ele)) { lo = Math.min(lo, s.ele); hi = Math.max(hi, s.ele); }
+  return lo < -500 || hi > 12600 ? -lo : 0;
+}
+function sessionDescription() {
+  const pl = route?.world;
+  if (!pl) return 'Entrenamiento en rodillo con TENAX Indoor';
+  const where = pl.id === 'moon' ? 'en la Luna' : 'en Marte';
+  return `Entrenamiento en rodillo con TENAX Indoor ${where}: ${route.name}. Recorrido y relieve reales ${pl.id === 'moon' ? 'de la Luna' : 'de Marte'} ` +
+    `(coordenadas del planeta; ${pl.credit}). Gravedad ${String(pl.g).replace('.', ',')} m/s² (${Math.round((pl.g / 9.81) * 100)} % de la Tierra).`;
+}
+const sessionFit = () => {
+  const smp = sessionSamples(false), shift = route?.world ? fitAltShift(smp) : 0;
+  return buildFit(smp, { startTime, kcal: stats.kcal, ascent: stats.ascent, altShift: shift });
+};
+const sessionTcx = (upload) => new TextEncoder().encode(buildTcx(sessionSamples(upload), { name: route.world ? planetTitle() + ' · ' + sessionDescription() : 'TENAX Indoor', startTime }));
+const tcxName = (t = startTime) => fitName(t).replace(/\.fit$/, '.tcx');
+// Archivo para subir a Strava o Garmin: en otro planeta, TCX (altitud real); en la Tierra, FIT
+const uploadFile = () => (route?.world ? { bytes: sessionTcx(true), name: tcxName(), type: 'tcx' } : { bytes: sessionFit(), name: fitName(), type: 'fit' });
+
+// Mapa del resumen en Marte o la Luna: el trazado sobre el relieve sombreado del propio planeta
+function drawPlanetMap() {
+  const cv = $('summary-map'), pl = route?.world;
+  cv.hidden = !pl;
+  if (!pl) return;
+  const W = 640, H = 320, g = cv.getContext('2d');
+  cv.width = W * 2; cv.height = H * 2; g.setTransform(2, 0, 0, 2, 0, 0);
+  const R = []; for (let i = 0; i < route.n; i += Math.max(1, Math.round(route.n / 1500))) R.push(toReal(pl, route.lat[i], route.lon[i]));
+  const done = sessionSamples(false).filter((s) => Number.isFinite(s.lat)).map((s) => [s.lat, s.lon]);
+  const m = planetMap(pl, planetWindowAt(pl.id, R[0][0], R[0][1]));
+  // se ve todo el relieve recortado (la ruta y unos 6 km alrededor); sin él, la ruta con un margen
+  let la0 = 90, la1 = -90, lo0 = 180, lo1 = -180;
+  for (const [la, lo] of R) { la0 = Math.min(la0, la); la1 = Math.max(la1, la); lo0 = Math.min(lo0, lo); lo1 = Math.max(lo1, lo); }
+  const fill = m.bounds ? 1 : 0.8;
+  if (m.bounds) [lo0, la0, lo1, la1] = m.bounds;
+  const kx = Math.cos(((la0 + la1) / 2) * Math.PI / 180);
+  const sc = Math.min((W * fill) / Math.max(1e-6, (lo1 - lo0) * kx), (H * fill) / Math.max(1e-6, la1 - la0));
+  const cx = (lo0 + lo1) / 2, cy = (la0 + la1) / 2;
+  const X = (lo) => W / 2 + (lo - cx) * kx * sc, Y = (la) => H / 2 - (la - cy) * sc;
+  g.fillStyle = pl.dark; g.fillRect(0, 0, W, H);
+  if (m.bounds) { const [w, s, e, n] = m.bounds; g.drawImage(m.canvas, X(w), Y(n), X(e) - X(w), Y(s) - Y(n)); }
+  const line = (P, col, wd) => { g.beginPath(); P.forEach(([la, lo], i) => (i ? g.lineTo(X(lo), Y(la)) : g.moveTo(X(lo), Y(la)))); g.strokeStyle = col; g.lineWidth = wd; g.lineJoin = g.lineCap = 'round'; g.stroke(); };
+  line(R, 'rgba(255,255,255,.85)', 6); line(R, '#9a9a9a', 3);
+  if (done.length > 1) line(done, '#ff6a13', 3.5);
+  const dot = ([la, lo], c) => { g.beginPath(); g.arc(X(lo), Y(la), 6, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); };
+  dot(R[0], '#2e9d4a'); dot(R[R.length - 1], '#d23a2a');
+  g.font = '600 12px system-ui, sans-serif'; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, H - 22, W, 22); g.fillStyle = '#fff';
+  g.fillText(`${planetTitle()} · ${R[0][0].toFixed(3)}°, ${R[0][1].toFixed(3)}° · relieve ${pl.id === 'moon' ? 'LOLA' : 'MOLA'} (NASA/USGS)`, 8, H - 7);
+}
 const fitName = (t = startTime) => `tenax-indoor-${new Date(t).toISOString().slice(0, 16).replace(/[:T]/g, '-')}.fit`;
 const STRAVA_UPLOAD = 'https://www.strava.com/upload/select';
 const GARMIN_IMPORT = 'https://connect.garmin.com/modern/import-data';
@@ -1609,11 +1674,13 @@ $('btn-export').onclick = () => {
 };
 $('btn-strava-manual').onclick = () => {
   if (!stats.sec.length) return toast('No hay datos que subir todavía');
-  fitTo(sessionFit(), fitName(), STRAVA_UPLOAD, MSG_STRAVA);
+  const f = uploadFile();
+  fitTo(f.bytes, f.name, STRAVA_UPLOAD, MSG_STRAVA.replace('.fit', '.' + f.type));
 };
 $('btn-garmin-up').onclick = () => {
   if (!stats.sec.length) return toast('No hay datos que subir todavía');
-  fitTo(sessionFit(), fitName(), GARMIN_IMPORT, MSG_GARMIN);
+  const f = uploadFile();
+  fitTo(f.bytes, f.name, GARMIN_IMPORT, MSG_GARMIN.replace('.fit', '.' + f.type));
 };
 // Botones de cada sesión guardada en «Últimas sesiones»
 async function fillHistoryFiles() {
@@ -1988,9 +2055,11 @@ $('btn-upload-strava').onclick = async () => {
   const st = $('strava-up');
   st.textContent = 'Subiendo a Strava…';
   try {
-    const id = await bridge.stravaUpload(sessionFit(), {
-      name: `TENAX Indoor · ${route.name}`,
-      description: 'Entrenamiento en rodillo con TENAX Indoor',
+    const f = uploadFile();
+    const id = await bridge.stravaUpload(f.bytes, {
+      name: route.world ? planetTitle() : `TENAX Indoor · ${route.name}`,
+      description: sessionDescription(),
+      dataType: f.type,
       externalId: 'tenax-' + startTime,
       onStatus: (t) => { st.textContent = t; },
     });

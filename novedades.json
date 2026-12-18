@@ -2,6 +2,15 @@
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
     {
+      "version": "v0.9.115",
+      "fecha": "2026-12-18",
+      "novedades": [
+        "Salidas en Marte y la Luna: se guardan y se suben «de allí», con las coordenadas y el relieve reales del planeta, y el título y la descripción dicen dónde has rodado (por ejemplo «Luna · Mar de la Tranquilidad»).",
+        "Al terminar ves tu recorrido sobre el mapa de relieve del propio planeta, y en TENAX Live quien te sigue también lo ve sobre ese mapa, no sobre uno de la Tierra.",
+        "Strava y Garmin solo saben dibujar mapas de la Tierra: allí el trazado sale en esas coordenadas sobre su mapa."
+      ]
+    },
+    {
       "version": "v0.9.114",
       "fecha": "2026-12-18",
       "novedades": [

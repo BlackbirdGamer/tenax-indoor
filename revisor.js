@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { parseGpx, fillMissingElevation, buildRoute } from './js/gpx.js?v=119';
 import { SceneCartoon } from './js/cartoon.js?v=119';
-import { planetOf, toVirtual, loadPlanetWindow } from './js/planets.js?v=189'; // misma versión que importa cartoon.js
+import { planetOf, toVirtual, loadPlanetWindow } from './js/planets.js?v=190'; // misma versión que importa cartoon.js
 
 const Q = new URLSearchParams(location.search);
 const out = document.getElementById('out');

@@ -165,11 +165,12 @@ export class Bridge {
   }
 
   // Sube la sesión (FIT) y espera a que Strava la procese. Devuelve el id de la actividad.
-  async stravaUpload(fit, { name, description, externalId, onStatus } = {}) {
+  // dataType: 'fit' o 'tcx' (las salidas en Marte o la Luna van en TCX, que admite su altitud real)
+  async stravaUpload(fit, { name, description, externalId, onStatus, dataType = 'fit' } = {}) {
     const tok = await this.stravaAccess();
     const fd = new FormData();
-    fd.append('file', new Blob([fit], { type: 'application/octet-stream' }), 'tenax-indoor.fit');
-    fd.append('data_type', 'fit');
+    fd.append('file', new Blob([fit], { type: 'application/octet-stream' }), 'tenax-indoor.' + dataType);
+    fd.append('data_type', dataType);
     fd.append('name', name || 'TENAX Indoor');
     if (description) fd.append('description', description);
     fd.append('trainer', '1');

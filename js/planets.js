@@ -149,8 +149,51 @@ function winPx(id, px, py) {
 }
 export async function loadPlanetWindow(url) {
   const w = await (await fetch(url)).json();
-  if (!wins[w.planet].some((o) => o.x0 === w.x0 && o.y0 === w.y0)) wins[w.planet].push({ ...w, data: Float32Array.from(w.data) });
+  let o = wins[w.planet].find((q) => q.x0 === w.x0 && q.y0 === w.y0);
+  if (!o) wins[w.planet].push((o = { ...w, data: Float32Array.from(w.data) }));
+  return o;
 }
+// Ventana ya cargada que contiene el punto (coordenadas reales del planeta), o null
+export function planetWindowAt(id, lat, lon) {
+  const h = HEAD[id], px = (lon + 180) * h.ppd - h.half, py = (90 - lat) * h.ppd - h.half;
+  return wins[id]?.find((w) => px >= w.x0 && py >= w.y0 && px < w.x0 + w.w && py < w.y0 + w.h) || null;
+}
+
+// Mapa del propio planeta (nunca uno de la Tierra): el relieve real de la ventana, sombreado con el sol del
+// noroeste y teñido con los colores del suelo de cada sitio. Devuelve el lienzo y sus límites en grados reales
+// [oeste, sur, este, norte]. Sin ventana (ruta importada), un fondo liso del color del suelo.
+export function planetMap(pl, w, maxW = 900) {
+  const cv = document.createElement('canvas');
+  if (!w) { cv.width = cv.height = 4; const g = cv.getContext('2d'); g.fillStyle = pl.ground[0]; g.fillRect(0, 0, 4, 4); return { canvas: cv, bounds: null }; }
+  const h = HEAD[pl.id], s = Math.max(1, Math.min(8, Math.floor(maxW / w.w)));
+  const W = (w.w - 1) * s, H = (w.h - 1) * s;
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), img = g.createImageData(W, H);
+  const at = (x, y) => w.data[Math.min(w.h - 1, y) * w.w + Math.min(w.w - 1, x)];
+  const el = (fx, fy) => { const x = Math.floor(fx), y = Math.floor(fy), tx = fx - x, ty = fy - y; return (at(x, y) * (1 - tx) + at(x + 1, y) * tx) * (1 - ty) + (at(x, y + 1) * (1 - tx) + at(x + 1, y + 1) * tx) * ty; };
+  let lo = Infinity, hi = -Infinity;
+  for (const v of w.data) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  const dark = hex(pl.dark), light = hex(pl.ground[pl.ground.length - 1]);
+  const mpp = (Math.PI * pl.R) / 180 / h.ppd / s; // metros por píxel del mapa (de norte a sur)
+  const midLat = 90 - (w.y0 + w.h / 2 + h.half) / h.ppd, kx = Math.cos((midLat * Math.PI) / 180);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const fx = x / s, fy = y / s, e = el(fx, fy);
+    const dzx = (el(Math.min(w.w - 1.001, fx + 1 / s), fy) - el(Math.max(0, fx - 1 / s), fy)) / (2 * mpp * kx);
+    const dzy = (el(fx, Math.min(w.h - 1.001, fy + 1 / s)) - el(fx, Math.max(0, fy - 1 / s))) / (2 * mpp);
+    // sol del noroeste a 45°: luz = normal · sol
+    const nl = Math.hypot(dzx, dzy, 1), shade = Math.max(0.25, Math.min(1.5, (0.5 * dzx + 0.5 * dzy + 0.707) / nl / 0.707));
+    const t = hi > lo ? (e - lo) / (hi - lo) : 0.5, i = (y * W + x) * 4;
+    for (let c = 0; c < 3; c++) img.data[i + c] = Math.min(255, (dark[c] + (light[c] - dark[c]) * (0.25 + 0.75 * t)) * shade);
+    img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const lonOf = (px) => (px + h.half) / h.ppd - 180, latOf = (py) => 90 - (py + h.half) / h.ppd;
+  return { canvas: cv, bounds: [lonOf(w.x0), latOf(w.y0 + w.h - 1), lonOf(w.x0 + w.w - 1), latOf(w.y0)] };
+}
+
+// Coordenadas reales del planeta a partir de las virtuales con que trabaja el motor (ver toVirtual)
+export const toReal = (pl, lat, lon) => [lat / pl.k, lon / pl.k];
 // Recorta la ventana de una ruta (para generar los archivos de samples/; no se usa al rodar)
 export async function cutPlanetWindow(pl, pts, marginM = 6000) {
   const { ppd } = HEAD[pl.id], mPerDeg = (Math.PI * pl.R) / 180;

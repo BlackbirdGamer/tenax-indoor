@@ -2,7 +2,7 @@
 // No se emite vídeo: solo datos ligeros (distancia en la ruta, vatios, pulso, cadencia, velocidad, pendiente)
 // una vez por segundo, más la ruta y los colores del maillot al empezar. La web espectadora reconstruye la vista.
 // Va por el puente de TENAX (Cloudflare Worker + Durable Object, worker/). Desactivado por defecto: el usuario lo autoriza.
-import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=189';
+import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=190';
 
 const ID_KEY = 'rodillo3d.live';
 const PRIVATE_M = 400; // con «zona privada», los primeros y últimos 400 m no se ven en el mapa
@@ -60,7 +60,9 @@ export class LiveCast {
       t: 'hello', mode: outdoor ? 'out' : 'in', name: (name || 'Ciclista TENAX').slice(0, 40), start: Date.now(),
       kit,
       route: outdoor ? (race?.pts?.length ? { name: race.track || race.event || 'Recorrido', total: Math.round(race.total), pts: race.pts } : { name: 'Salida en exterior', total: 0, pts: [] })
-        : { name: route.name, total: Math.round(route.total), pts: routePoints(route, hide), hide },
+        : route.world // Marte o la Luna: coordenadas reales del planeta y el planeta en el nombre (el espectador pone su mapa)
+          ? { name: `${route.world.name} · ${route.name}`.slice(0, 80), total: Math.round(route.total), pts: routePoints(route, hide).map(([la, lo, e, d]) => [Math.round((la / route.world.k) * 1e5) / 1e5, Math.round((lo / route.world.k) * 1e5) / 1e5, e, d]), hide }
+          : { name: route.name, total: Math.round(route.total), pts: routePoints(route, hide), hide },
     };
     if (outdoor && race) this.hello.race = { event: race.event || '', bib: race.bib || '', start: race.start || 0 };
     this.on = true; this.retry = 0;

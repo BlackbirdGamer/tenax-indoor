@@ -8,7 +8,8 @@ export function buildTcx(samples, { name = 'TENAX Indoor', startTime }) {
     .map((s) => {
       const hr = s.hr > 0 ? `<HeartRateBpm><Value>${Math.round(s.hr)}</Value></HeartRateBpm>` : '';
       const cad = s.cadence > 0 ? `<Cadence>${Math.round(s.cadence)}</Cadence>` : '';
-      return `<Trackpoint><Time>${new Date(s.t).toISOString()}</Time><Position><LatitudeDegrees>${s.lat.toFixed(7)}</LatitudeDegrees><LongitudeDegrees>${s.lon.toFixed(7)}</LongitudeDegrees></Position><AltitudeMeters>${s.ele.toFixed(1)}</AltitudeMeters><DistanceMeters>${s.distance.toFixed(1)}</DistanceMeters>${hr}${cad}<Extensions><ns3:TPX><ns3:Speed>${s.speed.toFixed(2)}</ns3:Speed><ns3:Watts>${Math.round(s.power)}</ns3:Watts></ns3:TPX></Extensions></Trackpoint>`;
+      const pos = Number.isFinite(s.lat) && Number.isFinite(s.lon) ? `<Position><LatitudeDegrees>${s.lat.toFixed(7)}</LatitudeDegrees><LongitudeDegrees>${s.lon.toFixed(7)}</LongitudeDegrees></Position>` : '';
+      return `<Trackpoint><Time>${new Date(s.t).toISOString()}</Time>${pos}<AltitudeMeters>${s.ele.toFixed(1)}</AltitudeMeters><DistanceMeters>${s.distance.toFixed(1)}</DistanceMeters>${hr}${cad}<Extensions><ns3:TPX><ns3:Speed>${s.speed.toFixed(2)}</ns3:Speed><ns3:Watts>${Math.round(s.power)}</ns3:Watts></ns3:TPX></Extensions></Trackpoint>`;
     })
     .join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>

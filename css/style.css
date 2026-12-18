@@ -1003,3 +1003,5 @@ html.touch #hud .boxsize { width: 28px; height: 28px; }
 #tab-app .rl-head { margin: 14px 2px 6px; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--mut, #8a94a6); }
 #setup .rd-planet { font-size: 13px; margin: -4px 0 10px; }
 #setup .wx-row[hidden], #setup .gfx[hidden], .wx-box[hidden] { display: none; }
+#summary .summary-map { width: 100%; aspect-ratio: 2 / 1; border-radius: 12px; display: block; margin: 12px 0 0; }
+#summary .summary-map[hidden] { display: none; }

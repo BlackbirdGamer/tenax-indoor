@@ -65,7 +65,7 @@ const semi = (deg) => (Number.isFinite(deg) ? Math.round((deg * 2 ** 31) / 180) 
 const pos = (v) => (v > 0 ? v : undefined);
 
 // samples: los de stats.sec (uno por segundo) · extra: { kcal, ascent }
-export function buildFit(samples, { startTime, kcal, ascent } = {}) {
+export function buildFit(samples, { startTime, kcal, ascent, altShift = 0 } = {}) {
   const w = new Writer();
   const t0 = startTime ?? samples[0]?.t ?? Date.now();
   const last = samples[samples.length - 1];
@@ -84,7 +84,7 @@ export function buildFit(samples, { startTime, kcal, ascent } = {}) {
   for (const s of samples) {
     w.msg('record', {
       ts: fitTs(s.t), lat: semi(s.lat), lon: semi(s.lon),
-      alt: Number.isFinite(s.ele) ? (s.ele + 500) * 5 : undefined,
+      alt: Number.isFinite(s.ele) ? Math.max(0, Math.min(65534, (s.ele + altShift + 500) * 5)) : undefined, // altShift: ver sessionFit
       hr: pos(s.hr), cad: Number.isFinite(s.cadence) ? Math.min(254, s.cadence) : undefined,
       dist: Number.isFinite(s.distance) ? s.distance * 100 : undefined,
       speed: Number.isFinite(s.speed) ? Math.min(65.5, s.speed) * 1000 : undefined,

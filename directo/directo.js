@@ -4,6 +4,7 @@
 // Mapa: MapLibre GL + satélite de Esri + relieve Terrarium (AWS Open Data). Nada de esto necesita claves.
 import { TENAX_BRIDGE } from '../js/connect.js?v=145';
 import { PlaceNamer } from '../js/places.js?v=126';
+import { PLANETS, PLANET_ROUTES, loadPlanetWindow, planetMap } from '../js/planets.js?v=190';
 
 const LIVE_VERSION = 'v1.4'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
 const $ = (id) => document.getElementById(id);
@@ -81,7 +82,7 @@ function route(id) {
   cur = null;
   stopDemo();
   if (id) { ensureMap(); resetWatch(); }
-  if (id === 'demo' || id === 'demo-carrera') { open(null); startDemo(id === 'demo-carrera'); } else open(id || null);
+  if (id === 'demo' || id === 'demo-carrera' || id === 'demo-luna') { open(null); startDemo(id === 'demo-carrera', id === 'demo-luna'); } else open(id || null);
 }
 $('demo').onclick = () => go('demo');
 $('demo-race').onclick = () => go('demo-carrera');
@@ -89,13 +90,16 @@ $('demo-race').onclick = () => go('demo-carrera');
 // ---------- demostración (sin nadie emitiendo): un ciclista simulado en La Legión, Ronda ----------
 let demoTimer = null;
 function stopDemo() { clearInterval(demoTimer); demoTimer = null; }
-async function startDemo(race) {
+async function startDemo(race, luna) {
   const { parseGpx, buildRoute } = await import('../js/gpx.js?v=119');
-  const g = parseGpx(await (await fetch('../samples/la-legion-ronda-2025.gpx')).text());
-  const r = buildRoute(g.name || 'La Legión', g.pts);
+  // ?c=demo-luna: la misma demostración en el Mar de la Tranquilidad (ver «Marte y la Luna» más abajo)
+  const g = parseGpx(await (await fetch(luna ? '../samples/planet-tranquilidad.gpx?v=190' : '../samples/la-legion-ronda-2025.gpx')).text());
+  const kp = luna ? PLANETS.moon.k : 1;
+  for (const p of g.pts) { p.lat *= kp; p.lon *= kp; }
+  const r = buildRoute(luna ? 'Luna · ' + g.name : g.name || 'La Legión', g.pts);
   const k = Math.max(1, Math.round(Math.max(25, r.total / 2000) / r.step)), pts = [];
-  for (let i = 0; i < r.n; i += k) pts.push([r.lat[i], r.lon[i], Math.round(r.ele[i]), i * r.step]);
-  if (new URLSearchParams(location.search).get('c') !== (race ? 'demo-carrera' : 'demo')) return;
+  for (let i = 0; i < r.n; i += k) pts.push([r.lat[i] / kp, r.lon[i] / kp, Math.round(r.ele[i]), i * r.step]);
+  if (new URLSearchParams(location.search).get('c') !== (race ? 'demo-carrera' : luna ? 'demo-luna' : 'demo')) return;
   if (race) startWatch({ mode: 'out', src: 'garmin', name: 'Demostración', kit: { m: '#4b5320', a: '#ff6a13' }, route: { name: r.name, total: r.total, pts }, race: { event: 'Marcha de Ronda (demostración)', bib: '127', start: Date.now() - 2400e3 } });
   else startWatch({ name: 'Demostración', kit: { m: '#4b5320', a: '#ff6a13' }, route: { name: r.name, total: r.total, pts } });
   setState('live demo-tag', 'DEMOSTRACIÓN');
@@ -198,6 +202,8 @@ function startWatch(m) {
   marker.getElement().querySelector('.rlabel').textContent = m.name;
   if (!out) marker.addTo(map); else marker.remove();
   lastDone = -1; routeSet = false; nameBase = null; nameAt = 0; shownPlace = ''; $('place').hidden = true;
+  cur.planet = planetOfRoute(m.route?.name);
+  setPlanetMap(cur.planet);
   const b = new maplibregl.LngLatBounds(); for (const p of pts) b.extend([p[1], p[0]]);
   if (pts.length && !out) map.fitBounds(b, { padding: 60, duration: 0 });
   drawProfile();
@@ -264,9 +270,51 @@ function resample(pts) { // [lat, lon, ele, d] → ruta cada 10 m como la de la 
   }
   return { n, step: 10, lat, lon, total, d0 };
 }
+// ---------- Marte y la Luna ----------
+// La app manda la ruta en coordenadas reales del planeta y con el planeta delante del nombre («Luna · …»).
+// Entonces no se pone el satélite ni el relieve de la Tierra: el relieve sombreado del propio planeta.
+function planetOfRoute(name) {
+  const mt = /^(Marte|Luna) · (.*)$/.exec(name || '');
+  if (!mt) return null;
+  const pl = Object.values(PLANETS).find((p) => p.name === mt[1]);
+  return pl ? { pl, r: PLANET_ROUTES.find((r) => r.planet === pl.id && r.name === mt[2]) || null } : null;
+}
+let planetShown = null;
+function setPlanetMap(pr) {
+  const apply = async () => {
+    const key = pr ? pr.pl.id + (pr.r?.id || '') : null;
+    if (key === planetShown) return;
+    planetShown = key;
+    map.setLayoutProperty('sat', 'visibility', pr ? 'none' : 'visible');
+    map.setTerrain(pr ? null : { source: 'dem', exaggeration: 1.25 });
+    try {
+      map.setSky(pr ? (pr.pl.id === 'moon' ? { 'sky-color': '#000000', 'horizon-color': '#111216', 'fog-color': '#111216' } : { 'sky-color': pr.pl.sky.top, 'horizon-color': pr.pl.sky.bottom, 'fog-color': pr.pl.sky.fog })
+        : { 'sky-color': '#9cc7ea', 'horizon-color': '#e8eef2', 'sky-horizon-blend': 0.6, 'fog-color': '#dfe6ea', 'horizon-fog-blend': 0.6 });
+    } catch { /* versiones sin cielo */ }
+    for (const id of ['planet', 'planet-bg', 'planet-credit']) if (map.getLayer(id)) map.removeLayer(id);
+    for (const id of ['planet', 'planet-credit']) if (map.getSource(id)) map.removeSource(id);
+    if (!pr) return;
+    map.addLayer({ id: 'planet-bg', type: 'background', paint: { 'background-color': pr.pl.dark } }, 'route-casing');
+    // la atribución del relieve del planeta (una capa vacía que solo lleva el crédito)
+    map.addSource('planet-credit', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: pr.pl.credit });
+    map.addLayer({ id: 'planet-credit', type: 'line', source: 'planet-credit' });
+    if (!pr.r) return; // ruta importada: sin relieve recortado, fondo liso del color del planeta
+    try {
+      const w = await loadPlanetWindow(`../samples/planet-${pr.r.id}.dem.json?v=190`);
+      const { canvas, bounds: [W, S, E, N] } = planetMap(pr.pl, w);
+      if (planetShown !== key) return;
+      map.addSource('planet', { type: 'image', url: canvas.toDataURL('image/jpeg', 0.88), coordinates: [[W, N], [E, N], [E, S], [W, S]] });
+      map.addLayer({ id: 'planet', type: 'raster', source: 'planet' }, 'route-casing');
+    } catch (e) { console.warn('Mapa del planeta', e); }
+  };
+  // el estilo puede no estar listo aún (y el evento «load» ya puede haber pasado): se reintenta hasta que lo esté
+  const tryApply = () => (map.isStyleLoaded() ? apply().catch((e) => console.warn('Mapa del planeta', e)) : setTimeout(tryApply, 250));
+  tryApply();
+}
+
 function updatePlace(d, hidden, now) {
   const tag = $('place');
-  if (!cur?.pts.length || hidden) { tag.hidden = true; return; }
+  if (!cur?.pts.length || hidden || cur.planet) { tag.hidden = true; return; } // en otro planeta no hay calles ni pueblos
   if (cur.out ? now - nameAt > 8000 : !nameBase) {
     nameAt = now;
     const src = cur.out ? cur.pts.filter((q) => q[3] >= d - 400) : cur.pts;
