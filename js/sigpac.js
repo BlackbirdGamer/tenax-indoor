@@ -3,7 +3,7 @@
 // forestal…) y sus lindes reales. Con eso el campo deja de ser un mosaico inventado de parcelas de 70 m: cada parcela
 // tiene su forma, y los olivos, viñas y frutales salen en filas solo donde el SIGPAC dice que los hay.
 // Teselas vectoriales públicas (MVT, EPSG:3857) en sigpac-hubcloud.es, a nivel 15 (cuatro por cada tesela de 2 km).
-import { decodeMvt } from './mvt.js?v=186';
+import { decodeMvt } from './mvt.js?v=187';
 
 const URL = 'https://sigpac-hubcloud.es/mvt/recinto@3857@pbf/15/{x}/{y}.pbf';
 

@@ -1,6 +1,13 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    {
+      "version": "v0.9.112",
+      "fecha": "2026-12-18",
+      "novedades": [
+        "Ruta 3D: las carreteras llevan sus líneas según el tipo de vía (borde continuo y eje discontinuo en carreteras, más líneas en autovías; las calles sin líneas), el borde del asfalto gastado y una cuneta de hierba en el campo. Nunca bajo tu rueda ni tapando un terraplén."
+      ]
+    },
     { "version": "v0.9.111", "fecha": "2026-12-18", "novedades": [
       "Ruta 3D: los árboles sueltos, las hileras de árboles, los muros, las vallas y los setos que marca el mapa salen en su sitio junto a la ruta (nunca en tu camino)."
     ] },
