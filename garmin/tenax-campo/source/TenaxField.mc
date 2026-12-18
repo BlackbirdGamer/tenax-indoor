@@ -416,7 +416,7 @@ class TenaxField extends WatchUi.DataField {
         if (!linked()) { return ""; }
         if (liveOn()) {
             var v = num(_live, "viewers"), pc = pendingCheers();
-            return "EN DIRECTO" + (v > 0 ? " · " + v.toString() + " TE VEN" : "") + (pc > 0 ? " · +" + pc.toString() : ""); // +N = mensajes esperando
+            return "EN DIRECTO (" + (v > 0 ? v : 0).toString() + ")" + (pc > 0 ? " · +" + pc.toString() : ""); // +N = mensajes esperando
         }
         // Estado real de la conexión, para que nunca parezca que hay directo cuando no lo hay
         if (_liveCode == 403) { return "ENLACE MAL"; }
