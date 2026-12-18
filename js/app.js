@@ -1,36 +1,36 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=193';
-import { BikePhysics } from './physics.js?v=193';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=193';
-import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=193';
-import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=193';
-import { readActivityFiles, summarize } from './activity.js?v=193';
-import { Scene3D } from './scene.js?v=193';
-import { Hud, toast } from './hud.js?v=193';
-import { download, buildTcx } from './tcx.js?v=193';
-import { buildFit } from './fit.js?v=193';
-import { Bridge } from './connect.js?v=193';
-import { PlaceNamer } from './places.js?v=193';
-import { ViewerSim } from './viewsim.js?v=193';
-import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=193';
-import { initCreator } from './creator.js?v=193';
-import { planetOf, toVirtual, PLANET_ROUTES, PLANETS, loadPlanetWindow, planetWindowAt, planetMap, toReal } from './planets.js?v=193';
-import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=193';
-import { TrainerDiag } from './diag.js?v=193';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=194';
+import { BikePhysics } from './physics.js?v=194';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=194';
+import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=194';
+import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=194';
+import { readActivityFiles, summarize } from './activity.js?v=194';
+import { Scene3D } from './scene.js?v=194';
+import { Hud, toast } from './hud.js?v=194';
+import { download, buildTcx } from './tcx.js?v=194';
+import { buildFit } from './fit.js?v=194';
+import { Bridge } from './connect.js?v=194';
+import { PlaceNamer } from './places.js?v=194';
+import { ViewerSim } from './viewsim.js?v=194';
+import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=194';
+import { initCreator } from './creator.js?v=194';
+import { planetOf, toVirtual, PLANET_ROUTES, PLANETS, loadPlanetWindow, planetWindowAt, planetMap, toReal } from './planets.js?v=194';
+import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=194';
+import { TrainerDiag } from './diag.js?v=194';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=193';
-import { Weather, PRESETS } from './weather.js?v=193';
-import { initShop, renderShop, stopShopPreview, releaseShopPreview, points, pointsFor, shopState, setShopState, equipped, homeBikeKind } from './shop.js?v=193';
-import { initAchv, renderAchv, achvCheck, achvOverview, achvSummaryText } from './achievements.js?v=193';
-import { showHome3D, releaseHome3D } from './home3d.js?v=193';
-import { initBoxDrag } from './boxdrag.js?v=193';
-import { ringsHtml, statsHtml, saveGoals } from './homestats.js?v=193';
-import { LiveCast, liveIdentity, liveLink } from './live.js?v=193';
-import { OutdoorRide } from './outdoor.js?v=193';
-import { activeRace, loadRace, initRaceUI } from './race.js?v=193';
-import { Race, fmtHMS, country3 } from './compe.js?v=193';
-import { initCompeUI } from './compe-ui.js?v=193';
-import { flagImg } from './flags.js?v=193';
+import { MiniEarth } from './minimap3d.js?v=194';
+import { Weather, PRESETS } from './weather.js?v=194';
+import { initShop, renderShop, stopShopPreview, releaseShopPreview, points, pointsFor, shopState, setShopState, equipped, homeBikeKind } from './shop.js?v=194';
+import { initAchv, renderAchv, achvCheck, achvOverview, achvSummaryText } from './achievements.js?v=194';
+import { showHome3D, releaseHome3D } from './home3d.js?v=194';
+import { initBoxDrag } from './boxdrag.js?v=194';
+import { ringsHtml, statsHtml, saveGoals } from './homestats.js?v=194';
+import { LiveCast, liveIdentity, liveLink } from './live.js?v=194';
+import { OutdoorRide } from './outdoor.js?v=194';
+import { activeRace, loadRace, initRaceUI } from './race.js?v=194';
+import { Race, fmtHMS, country3 } from './compe.js?v=194';
+import { initCompeUI } from './compe-ui.js?v=194';
+import { flagImg } from './flags.js?v=194';
 const mini = new MiniEarth('minimap3d');
 mini.onFail = () => { $('minimap3d').hidden = true; $('minimap').hidden = false; };
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
@@ -52,7 +52,7 @@ function miniTick(now) {
 const namer = new PlaceNamer();
 
 // Al subir la versión, añade arriba en novedades.json lo que trae (se enseña antes de actualizar).
-const APP_VERSION = 'v0.9.118';
+const APP_VERSION = 'v0.9.119';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -430,8 +430,8 @@ async function pickRoute(key) {
     const r = PLANET_ROUTES.find((o) => 'p' + o.id === key);
     $('rd-name').textContent = r.name;
     setRouteStatus('Cargando ruta…');
-    try { await loadPlanetWindow(`samples/planet-${r.id}.dem.json?v=193`); } catch (e) { console.warn('Relieve recortado no disponible', e); }
-    const t = await (await fetch(`samples/planet-${r.id}.gpx?v=193`)).text();
+    try { await loadPlanetWindow(`samples/planet-${r.id}.dem.json?v=194`); } catch (e) { console.warn('Relieve recortado no disponible', e); }
+    const t = await (await fetch(`samples/planet-${r.id}.gpx?v=194`)).text();
     if (selectedKey === key) { await loadText(t, r.name, r.name); if (route) route.pid = r.id; }
     return;
   }
@@ -439,10 +439,10 @@ async function pickRoute(key) {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
     setRouteStatus('Cargando ruta…');
-    const r = await fetch(x.file + '?v=193');
+    const r = await fetch(x.file + '?v=194');
     await loadText(await r.text(), x.label, x.label);
     // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=193';
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=194';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
@@ -1086,7 +1086,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=193');
+      const { SceneCartoon } = await import('./cartoon.js?v=194');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
@@ -1762,6 +1762,16 @@ liveCast.onstatus = (st) => {
   $('live-viewers').textContent = st === 'connecting' ? 'conectando…' : liveCast.viewers ? `👁 ${liveCast.viewers}` : '';
   if (outdoor?.running) renderOutdoor();
   if (st === 'nobridge') toast('El directo aún no está disponible: falta montar el puente de TENAX', 5000);
+};
+// Mensajes rápidos de quien te ve (los mismos que llegan al campo TENAX del reloj). Si llegan varios seguidos se agrupan.
+const CHEERS = ['¡Ánimo!', '¡Suerte!', '¡Ya lo tienes!', '¡Qué animal!', '¡Increíble!', '¡Tiempazo!', '¡Vas bien!', '¡Vamos!', '¡A tope!', '¡Disfruta!'];
+let cheerBox = null;
+liveCast.oncheer = (m) => {
+  const now = Date.now();
+  if (cheerBox && now - cheerBox.t < 5000) { cheerBox.n++; } else cheerBox = { n: 1, k: m.k, name: m.name, t: now };
+  cheerBox.t = now;
+  const c = cheerBox;
+  toast(`💪 ${CHEERS[c.k] || CHEERS[0]}${c.name ? ' · ' + c.name : ''}${c.n > 1 ? ` (+${c.n - 1} más)` : ''}`, 4500);
 };
 function renderLive() {
   const url = liveLink(liveIdentity().id);
