@@ -5,4 +5,118 @@
     <setting propertyKey="@Properties.ftp" title="@Strings.FtpTitle">
         <settingConfig type="numeric" min="50" max="600"/>
     </setting>
+    <setting propertyKey="@Properties.slot1" title="@Strings.Slot1">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.Opt0</listEntry>
+            <listEntry value="1">@Strings.Opt1</listEntry>
+            <listEntry value="2">@Strings.Opt2</listEntry>
+            <listEntry value="3">@Strings.Opt3</listEntry>
+            <listEntry value="4">@Strings.Opt4</listEntry>
+            <listEntry value="5">@Strings.Opt5</listEntry>
+            <listEntry value="6">@Strings.Opt6</listEntry>
+            <listEntry value="7">@Strings.Opt7</listEntry>
+            <listEntry value="8">@Strings.Opt8</listEntry>
+            <listEntry value="9">@Strings.Opt9</listEntry>
+            <listEntry value="10">@Strings.Opt10</listEntry>
+            <listEntry value="11">@Strings.Opt11</listEntry>
+            <listEntry value="12">@Strings.Opt12</listEntry>
+            <listEntry value="13">@Strings.Opt13</listEntry>
+            <listEntry value="14">@Strings.Opt14</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.slot2" title="@Strings.Slot2">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.Opt0</listEntry>
+            <listEntry value="1">@Strings.Opt1</listEntry>
+            <listEntry value="2">@Strings.Opt2</listEntry>
+            <listEntry value="3">@Strings.Opt3</listEntry>
+            <listEntry value="4">@Strings.Opt4</listEntry>
+            <listEntry value="5">@Strings.Opt5</listEntry>
+            <listEntry value="6">@Strings.Opt6</listEntry>
+            <listEntry value="7">@Strings.Opt7</listEntry>
+            <listEntry value="8">@Strings.Opt8</listEntry>
+            <listEntry value="9">@Strings.Opt9</listEntry>
+            <listEntry value="10">@Strings.Opt10</listEntry>
+            <listEntry value="11">@Strings.Opt11</listEntry>
+            <listEntry value="12">@Strings.Opt12</listEntry>
+            <listEntry value="13">@Strings.Opt13</listEntry>
+            <listEntry value="14">@Strings.Opt14</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.slot3" title="@Strings.Slot3">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.Opt0</listEntry>
+            <listEntry value="1">@Strings.Opt1</listEntry>
+            <listEntry value="2">@Strings.Opt2</listEntry>
+            <listEntry value="3">@Strings.Opt3</listEntry>
+            <listEntry value="4">@Strings.Opt4</listEntry>
+            <listEntry value="5">@Strings.Opt5</listEntry>
+            <listEntry value="6">@Strings.Opt6</listEntry>
+            <listEntry value="7">@Strings.Opt7</listEntry>
+            <listEntry value="8">@Strings.Opt8</listEntry>
+            <listEntry value="9">@Strings.Opt9</listEntry>
+            <listEntry value="10">@Strings.Opt10</listEntry>
+            <listEntry value="11">@Strings.Opt11</listEntry>
+            <listEntry value="12">@Strings.Opt12</listEntry>
+            <listEntry value="13">@Strings.Opt13</listEntry>
+            <listEntry value="14">@Strings.Opt14</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.slot4" title="@Strings.Slot4">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.Opt0</listEntry>
+            <listEntry value="1">@Strings.Opt1</listEntry>
+            <listEntry value="2">@Strings.Opt2</listEntry>
+            <listEntry value="3">@Strings.Opt3</listEntry>
+            <listEntry value="4">@Strings.Opt4</listEntry>
+            <listEntry value="5">@Strings.Opt5</listEntry>
+            <listEntry value="6">@Strings.Opt6</listEntry>
+            <listEntry value="7">@Strings.Opt7</listEntry>
+            <listEntry value="8">@Strings.Opt8</listEntry>
+            <listEntry value="9">@Strings.Opt9</listEntry>
+            <listEntry value="10">@Strings.Opt10</listEntry>
+            <listEntry value="11">@Strings.Opt11</listEntry>
+            <listEntry value="12">@Strings.Opt12</listEntry>
+            <listEntry value="13">@Strings.Opt13</listEntry>
+            <listEntry value="14">@Strings.Opt14</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.slot5" title="@Strings.Slot5">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.Opt0</listEntry>
+            <listEntry value="1">@Strings.Opt1</listEntry>
+            <listEntry value="2">@Strings.Opt2</listEntry>
+            <listEntry value="3">@Strings.Opt3</listEntry>
+            <listEntry value="4">@Strings.Opt4</listEntry>
+            <listEntry value="5">@Strings.Opt5</listEntry>
+            <listEntry value="6">@Strings.Opt6</listEntry>
+            <listEntry value="7">@Strings.Opt7</listEntry>
+            <listEntry value="8">@Strings.Opt8</listEntry>
+            <listEntry value="9">@Strings.Opt9</listEntry>
+            <listEntry value="10">@Strings.Opt10</listEntry>
+            <listEntry value="11">@Strings.Opt11</listEntry>
+            <listEntry value="12">@Strings.Opt12</listEntry>
+            <listEntry value="13">@Strings.Opt13</listEntry>
+            <listEntry value="14">@Strings.Opt14</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.slot6" title="@Strings.Slot6">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.Opt0</listEntry>
+            <listEntry value="1">@Strings.Opt1</listEntry>
+            <listEntry value="2">@Strings.Opt2</listEntry>
+            <listEntry value="3">@Strings.Opt3</listEntry>
+            <listEntry value="4">@Strings.Opt4</listEntry>
+            <listEntry value="5">@Strings.Opt5</listEntry>
+            <listEntry value="6">@Strings.Opt6</listEntry>
+            <listEntry value="7">@Strings.Opt7</listEntry>
+            <listEntry value="8">@Strings.Opt8</listEntry>
+            <listEntry value="9">@Strings.Opt9</listEntry>
+            <listEntry value="10">@Strings.Opt10</listEntry>
+            <listEntry value="11">@Strings.Opt11</listEntry>
+            <listEntry value="12">@Strings.Opt12</listEntry>
+            <listEntry value="13">@Strings.Opt13</listEntry>
+            <listEntry value="14">@Strings.Opt14</listEntry>
+        </settingConfig>
+    </setting>
 </settings>

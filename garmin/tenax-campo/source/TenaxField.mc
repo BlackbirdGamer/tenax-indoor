@@ -27,6 +27,13 @@ class TenaxField extends WatchUi.DataField {
     private var _pow as Number = -1;
     private var _hr as Number = -1;
     private var _cad as Number = -1;
+    private var _dist as Float = 0.0;
+    private var _ascent as Number = 0;
+    private var _avgPow as Number = 0;
+    private var _alt as Number = -9999;
+    private var _grade as Float = 0.0;               // pendiente: altura y distancia de los últimos ~50 m
+    private var _gAlt as Float = 0.0;
+    private var _gDist as Float = -1.0;
     // Vuelta o bloque del entreno
     private var _lapN as Number = 1;
     private var _lapT0 as Number = 0;       // timerTime (ms) al empezar la vuelta
@@ -76,6 +83,19 @@ class TenaxField extends WatchUi.DataField {
         _cad = info.currentCadence != null ? info.currentCadence as Number : -1;
         _speed = info.currentSpeed != null ? (info.currentSpeed as Float) : 0.0;
         _avgSpeed = info.averageSpeed != null ? (info.averageSpeed as Float) : 0.0;
+        _dist = info.elapsedDistance != null ? (info.elapsedDistance as Float) : 0.0;
+        _ascent = info.totalAscent != null ? info.totalAscent as Number : 0;
+        _avgPow = info.averagePower != null ? info.averagePower as Number : 0;
+        if (info.altitude != null) {
+            var al = info.altitude as Float;
+            _alt = al.toNumber();
+            if (_gDist < 0 || _dist < _gDist) { _gDist = _dist; _gAlt = al; }
+            else if (_dist - _gDist >= 50.0) { // cada 50 m, suavizada
+                var g = (al - _gAlt) / (_dist - _gDist) * 100.0;
+                if (g > -30.0 && g < 30.0) { _grade = _grade * 0.4 + g * 0.6; }
+                _gDist = _dist; _gAlt = al;
+            }
+        }
         _toDest = info.distanceToDestination != null ? (info.distanceToDestination as Float) : -1.0;
         _timer = info.timerTime != null ? info.timerTime as Number : 0;
         var running = info.timerState == Activity.TIMER_STATE_ON;
@@ -486,7 +506,8 @@ class TenaxField extends WatchUi.DataField {
 
         // 3. Cuadrícula de datos (2 columnas; 2 filas en reloj, 3 en Edge alto). El mensaje del directo nunca la tapa: sale en la franja TENAX.
         var cells = gridCells();
-        var rows = h >= 280 ? 3 : 2;
+        var maxRows = h >= 280 ? 3 : 2;            // como mucho 4-6 recuadros: el perfil nunca queda pequeño
+        var rows = (cells.size() + 1) / 2; if (rows > maxRows) { rows = maxRows; }
         var vf = Graphics.FONT_NUMBER_MILD, vh = dc.getFontHeight(vf);
         var rowH = vh + xh - 2;
         var gTop = y;
@@ -549,23 +570,42 @@ class TenaxField extends WatchUi.DataField {
     }
 
     // Datos de la cuadrícula, en este orden: lo que falta y la llegada, la vuelta o bloque, pulso y cadencia
+    // Recuadros que elige el usuario (ajustes del campo en Garmin Connect / Connect IQ): hasta 6.
+    // 0 nada · 1 km que quedan · 2 hora de llegada · 3 km hechos · 4 tiempo · 5 velocidad · 6 velocidad media
+    // 7 pulso · 8 cadencia · 9 pendiente · 10 desnivel acumulado · 11 tiempo de vuelta/bloque · 12 vatios de la vuelta
+    // 13 vatios medios · 14 altitud
+    const SLOT_DEFAULTS = [1, 2, 11, 12, 7, 8] as Array<Number>;
     private function gridCells() as Array<Array> {
         var out = [] as Array<Array>;
-        var rem = _live != null && liveOn() ? num(_live, "rem") : -1;
-        var left = rem >= 0 ? rem.toFloat() : _toDest;
-        if (left > 0) {
-            out.add([km(left), "KM QUEDAN"]);
-            if (_avgSpeed > 1.0) {
-                var t = System.getClockTime();
-                var mins = t.hour * 60 + t.min + (left / _avgSpeed / 60.0).toNumber();
-                out.add([((mins / 60) % 24).toString() + ":" + (mins % 60).format("%02d"), "LLEGADA"]);
-            } else { out.add([clock(_timer / 1000), "TIEMPO"]); }
+        for (var i = 0; i < 6; i++) {
+            var v = Application.Properties.getValue("slot" + (i + 1).toString());
+            var k = v instanceof Number ? v as Number : SLOT_DEFAULTS[i];
+            if (k > 0) { out.add(cell(k)); }
         }
-        out.add([clock(_lapSec), (_workout ? "BLOQUE " : "VUELTA ") + _lapN.toString()]);
-        out.add([_lapPow.toString(), "W MEDIA"]);
-        out.add([_hr > 0 ? _hr.toString() : "--", "PULSO"]);
-        out.add([_cad > 0 ? _cad.toString() : "--", "CADENCIA"]);
         return out;
+    }
+    private function cell(k as Number) as Array {
+        if (k == 1 || k == 2) {
+            var rem = _live != null && liveOn() ? num(_live, "rem") : -1;
+            var left = rem >= 0 ? rem.toFloat() : _toDest;
+            if (k == 1) { return [left > 0 ? km(left) : "--", "KM QUEDAN"]; }
+            if (left <= 0 || _avgSpeed <= 1.0) { return ["--", "LLEGADA"]; }
+            var t = System.getClockTime();
+            var mins = t.hour * 60 + t.min + (left / _avgSpeed / 60.0).toNumber();
+            return [((mins / 60) % 24).toString() + ":" + (mins % 60).format("%02d"), "LLEGADA"];
+        }
+        if (k == 3) { return [km(_dist), "KM"]; }
+        if (k == 4) { return [clock(_timer / 1000), "TIEMPO"]; }
+        if (k == 5) { return [(_speed * 3.6).format("%.1f"), "KM/H"]; }
+        if (k == 6) { return [(_avgSpeed * 3.6).format("%.1f"), "KM/H MEDIA"]; }
+        if (k == 7) { return [_hr > 0 ? _hr.toString() : "--", "PULSO"]; }
+        if (k == 8) { return [_cad > 0 ? _cad.toString() : "--", "CADENCIA"]; }
+        if (k == 9) { return [_grade.format("%.1f"), "% PENDIENTE"]; }
+        if (k == 10) { return [_ascent.toString(), "M ACUMULADOS"]; }
+        if (k == 11) { return [clock(_lapSec), (_workout ? "BLOQUE " : "VUELTA ") + _lapN.toString()]; }
+        if (k == 12) { return [_lapPow.toString(), "W VUELTA"]; }
+        if (k == 13) { return [_avgPow.toString(), "W MEDIOS"]; }
+        return [_alt > -999 ? _alt.toString() : "--", "ALTITUD"];
     }
 
     private function drawBrand(dc as Graphics.Dc, w as Number, cy as Number, cheer as Boolean) as Void {
