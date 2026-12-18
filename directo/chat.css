@@ -104,3 +104,9 @@
 .chat-tabs button i[hidden] { display: none; }
 .chat[data-room="r"] .chat-list li.g, .chat[data-room="v"] .chat-list li:not(.g) { display: none; }
 .chat[data-room="v"] .chat-h b { color: #b9d48a; }
+
+/* explicación de cada chat, bien visible */
+.chat-sub { margin: 0; padding: 9px 12px; font-size: 13.5px; line-height: 1.35; color: #fff; background: #5a3a12; border-left: 4px solid var(--orange, #ff6a13); }
+.chat-sub b:first-child { display: block; font-size: 14.5px; margin-bottom: 2px; }
+.chat-sub.v { background: #2c3a3f; border-left-color: #8fb9c9; }
+.chat-tip[hidden] { display: none; }

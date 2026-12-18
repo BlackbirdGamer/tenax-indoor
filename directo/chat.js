@@ -6,7 +6,10 @@ const OK_ST = new Set(STICKERS);
 export const stickerUrl = (id, base = 'stickers/') => (OK_ST.has(id) ? `${base}${id}.svg` : '');
 export const CHEERS = ['¡Ánimo!', '¡Suerte!', '¡Ya lo tienes!', '¡Qué animal!', '¡Increíble!', '¡Tiempazo!', '¡Vas bien!', '¡Vamos!', '¡A tope!', '¡Disfruta!'];
 const NAME_KEY = 'tenax.live.name';
-const hms = (ts) => new Date(ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const hms = (ts) => { // los mensajes de otros días llevan también la fecha (se quedan en el canal hasta que el dueño los limpia)
+  const d = new Date(ts), t = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? t : d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) + ' · ' + t;
+};
 
 // send(obj): manda al puente y devuelve false si no hay conexión. demo(): true en la demostración (no hay servidor).
 export function initChat({ $, send, demo = () => false }) {
@@ -16,10 +19,10 @@ export function initChat({ $, send, demo = () => false }) {
   let room = 'r';
   const un = { r: 0, v: 0 };
   const TXT = {
-    r: { sub: 'Le llega a él: puede saltarle en el reloj mientras rueda.', empty: 'Todavía no hay mensajes. ¡Sé el primero en animar!', ph: 'Escríbele un mensaje…',
+    r: { sub: (w) => `<b>🔔 Chat para ${w}.</b> Lo que escribas aquí <b>le llega a él</b>: puede saltarle en el reloj mientras rueda y lo leerá todo al terminar. Úsalo para animarle.`, empty: 'Todavía no hay mensajes. ¡Sé el primero en animar!', ph: 'Escríbele un mensaje…',
       tip: '💌 <b>Déjale un mensaje de ánimo.</b> Al terminar su carrera o entrenamiento los leerá todos.' },
-    v: { sub: 'Charla entre quienes veis el directo. A él no le avisa.', empty: 'Nadie ha escrito aún. Comenta el directo con los demás.', ph: 'Escribe a los demás…',
-      tip: '👥 <b>Aquí habláis entre vosotros</b> sin llenarle el reloj de avisos. Para animarle a él, usa la otra pestaña.' },
+    v: { sub: (w) => `<b>🔕 Chat silenciado para ${w}.</b> Aquí habláis <b>entre los que veis el directo</b>, todo lo que queráis: a él no le salta ningún aviso.`, empty: 'Nadie ha escrito aún. Comenta el directo con los demás.', ph: 'Escribe a los demás…',
+      tip: '' },
   };
   const count = (r) => list.querySelectorAll(r === 'v' ? 'li.g' : 'li:not(.g)').length;
   const dots = () => { for (const r of ['r', 'v']) { const d = $('chat-tab-' + r).querySelector('i'); d.hidden = !un[r] || r === room; d.textContent = un[r] > 99 ? '99+' : un[r]; } };
@@ -28,7 +31,8 @@ export function initChat({ $, send, demo = () => false }) {
     for (const x of ['r', 'v']) { $('chat-tab-' + x).classList.toggle('on', x === r); $('chat-tab-' + x).setAttribute('aria-selected', String(x === r)); }
     const who = ($('w-name')?.textContent || '').trim();
     $('chat-who').textContent = who || 'el ciclista';
-    $('chat-sub').textContent = TXT[r].sub; $('chat-tip').innerHTML = TXT[r].tip; $('chat-text').placeholder = TXT[r].ph;
+    const esc = (t) => t.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+    $('chat-sub').innerHTML = TXT[r].sub(esc(who || 'el ciclista')); $('chat-sub').className = 'chat-sub ' + r; $('chat-tip').innerHTML = TXT[r].tip; $('chat-tip').hidden = !TXT[r].tip; $('chat-text').placeholder = TXT[r].ph;
     $('chat-anon').hidden = true; $('chat-name').classList.remove('warn');
     dots(); empty(); list.scrollTop = list.scrollHeight;
   };

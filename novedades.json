@@ -1,9 +1,13 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
-    { "version": "v0.9.137", "fecha": "2026-12-18", "novedades": [
+    { "version": "v0.9.138", "fecha": "2026-12-18", "novedades": [
       "La Legión: en la cuesta del Cachondeo, a la altura del Puente Nuevo, te espera el fotógrafo de la carrera.",
       "En ese mismo punto hay ciclistas parados, con la bici al lado, haciéndose la foto con el puente a la espalda. Cada vez que abres la ruta son distintos."
+    ] },
+    { "version": "v0.9.137", "fecha": "2026-12-18", "novedades": [
+      "TENAX Live: los mensajes de tus chats se quedan en tu canal hasta que tú los limpias; quien entra a tu directo ve también los de salidas anteriores",
+      "Live › Mensajes de tus directos: botón «Limpiar los chats», siempre a la vista, que borra los dos chats de una vez"
     ] },
     { "version": "v0.9.136", "fecha": "2026-12-18", "novedades": [
       "TENAX Live: ahora hay dos chats. «Para ti» te avisa en el móvil y en el reloj; «Entre espectadores» es para que charlen entre ellos sin llenarte el reloj de avisos",

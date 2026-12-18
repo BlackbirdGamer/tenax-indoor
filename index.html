@@ -15,17 +15,17 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=211" rel="stylesheet" />
-  <link href="css/mobile.css?v=211" rel="stylesheet" />
-  <link href="css/update.css?v=211" rel="stylesheet" />
-  <link rel="stylesheet" href="css/livechat.css?v=3" />
-  <link href="css/achv.css?v=211" rel="stylesheet" />
-  <link href="css/shell.css?v=211" rel="stylesheet" />
-  <link href="css/account.css?v=211" rel="stylesheet" />
-  <link href="css/rings.css?v=211" rel="stylesheet" />
-  <script src="js/mobile.js?v=211"></script>
-  <link href="css/compe.css?v=211" rel="stylesheet" />
-  <link href="css/online.css?v=211" rel="stylesheet" />
+  <link href="css/style.css?v=213" rel="stylesheet" />
+  <link href="css/mobile.css?v=213" rel="stylesheet" />
+  <link href="css/update.css?v=213" rel="stylesheet" />
+  <link rel="stylesheet" href="css/livechat.css?v=4" />
+  <link href="css/achv.css?v=213" rel="stylesheet" />
+  <link href="css/shell.css?v=213" rel="stylesheet" />
+  <link href="css/account.css?v=213" rel="stylesheet" />
+  <link href="css/rings.css?v=213" rel="stylesheet" />
+  <script src="js/mobile.js?v=213"></script>
+  <link href="css/compe.css?v=213" rel="stylesheet" />
+  <link href="css/online.css?v=213" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -589,7 +589,8 @@
           <h3>💬 Mensajes de tus directos</h3>
           <p class="mut small">Quien te ve en directo tiene dos chats: uno <b>para ti</b>, que es el que te avisa en el móvil y en el reloj, y otro para <b>charlar entre espectadores</b>, que no te molesta. Aquí se quedan guardados los dos, por salida y con su hora.</p>
           <label class="chk wide"><input id="lc-on" type="checkbox" checked /> <span>Permitir el chat en mis directos</span></label>
-          <div class="rbtns"><button id="lc-load" class="go" type="button">Ver mis mensajes</button><button id="lc-clear" class="ghost" type="button" hidden>Borrar todos</button></div>
+          <div class="rbtns"><button id="lc-load" class="go" type="button">Ver mis mensajes</button><button id="lc-clear" class="ghost lc-wipe" type="button">🧹 Limpiar los chats</button></div>
+          <p class="mut small">Los mensajes se quedan en tu canal, y quien entre a tu directo los sigue viendo, hasta que tú pulses «Limpiar los chats». Borra los dos: el tuyo y el de los espectadores.</p>
           <p id="lc-state" class="mut small"></p>
           <div id="lc-list" class="lc-list"></div>
         </div>
@@ -1010,9 +1011,9 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/account.js?v=211"></script>
-  <script type="module" src="js/app.js?v=211"></script>
-  <script src="js/update.js?v=211" defer></script>
-  <script src="js/shell.js?v=211" defer></script>
+  <script type="module" src="js/account.js?v=213"></script>
+  <script type="module" src="js/app.js?v=213"></script>
+  <script src="js/update.js?v=213" defer></script>
+  <script src="js/shell.js?v=213" defer></script>
 </body>
 </html>

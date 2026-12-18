@@ -24,7 +24,6 @@ export function initLiveChat({ $, url, toast = () => {}, confirmFn = (t) => wind
     box.textContent = '';
     const n = j.sessions.reduce((a, s) => a + s.items.length, 0);
     $('lc-state').textContent = n ? `${n} mensaje${n === 1 ? '' : 's'} en ${j.sessions.length} salida${j.sessions.length === 1 ? '' : 's'}.` : 'Todavía no tienes mensajes. Cuando alguien te escriba en tu directo, aparecerán aquí.';
-    $('lc-clear').hidden = !n;
     for (const s of j.sessions) {
       const sec = el('section', 'lc-ses');
       const h = el('header');
@@ -64,6 +63,6 @@ export function initLiveChat({ $, url, toast = () => {}, confirmFn = (t) => wind
   };
   $('lc-load').onclick = () => run();
   $('lc-on').onchange = (e) => { run({ off: !e.target.checked }).then(() => toast(e.target.checked ? 'Chat de tu directo encendido' : 'Chat de tu directo apagado', 2200)); };
-  $('lc-clear').onclick = () => { if (confirmFn('¿Borrar TODOS los mensajes de todas tus salidas? No se puede deshacer.')) run({ all: true }); };
+  $('lc-clear').onclick = () => { if (confirmFn('¿Limpiar los dos chats de tu canal? Se borran todos los mensajes, los tuyos y los de los espectadores, de todas tus salidas. No se puede deshacer.')) run({ all: true }).then(() => toast('Chats limpios', 2200)); };
   return { refresh: () => run() };
 }
