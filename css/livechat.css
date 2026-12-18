@@ -25,3 +25,8 @@
 #setup .lp-warn { margin: 0; padding: 8px 10px; border-radius: 10px; background: #fff3e0; color: #7a3d00; border: 1px solid #ffcc80; }
 #setup .lp-watch summary { cursor: pointer; font-size: 13.5px; color: #4B5320; font-weight: 600; }
 #setup .lp-watch ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; color: #4a4f3c; }
+
+/* dos chats por salida */
+#setup .lc-room { margin: 0; padding: 8px 12px 0; font-size: 13px; font-weight: 700; color: #2f3a14; }
+#setup .lc-g { border-top: 1px solid var(--g-line, #d9dccb); }
+#setup .lc-g summary { cursor: pointer; padding: 9px 12px; font-size: 13px; font-weight: 700; color: #4a4f3c; }

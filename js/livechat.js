@@ -32,7 +32,8 @@ export function initLiveChat({ $, url, toast = () => {}, confirmFn = (t) => wind
       const del = el('button', 'lc-del', 'Borrar esta salida'); del.type = 'button';
       del.onclick = () => { if (confirmFn('¿Borrar todos los mensajes de esta salida? No se puede deshacer.')) run({ clear: s.start }); };
       h.append(del);
-      const ul = el('ul');
+      // Dos chats: lo que te escribieron a ti y la charla entre espectadores (esa no te avisa en el reloj)
+      const ul = el('ul'), ul2 = el('ul');
       for (const m of s.items) {
         const li = el('li');
         li.append(el('time', '', hms(m.ts)), el('b', '', m.name || 'Anónimo'));
@@ -42,9 +43,15 @@ export function initLiveChat({ $, url, toast = () => {}, confirmFn = (t) => wind
         const x = el('button', 'lc-x', '✕'); x.type = 'button'; x.title = 'Borrar este mensaje'; x.setAttribute('aria-label', 'Borrar este mensaje');
         x.onclick = () => run({ del: m.i });
         li.append(x);
-        ul.append(li);
+        (m.g ? ul2 : ul).append(li);
       }
-      sec.append(h, ul);
+      sec.append(h);
+      if (ul.children.length) sec.append(el('p', 'lc-room', '💌 Para ti · ' + ul.children.length), ul);
+      if (ul2.children.length) {
+        const d = el('details', 'lc-g'); d.append(el('summary', '', '👥 Charla entre espectadores · ' + ul2.children.length), ul2);
+        if (!ul.children.length) d.open = true;
+        sec.append(d);
+      }
       box.append(sec);
     }
   };

@@ -17,7 +17,7 @@
 // Las personas tienen el cuerpo del ciclista (MPFB) y movimientos de Mesh2Motion (CC0): ver crowd.js. Un InstancedMesh por
 // cuerpo y tramo; la animación la hace la tarjeta gráfica. En el móvil hay la mitad de gente (se salta uno de cada dos).
 import * as THREE from 'three';
-import { Crowd, loadCrowd, photoCamera } from './crowd.js?v=210';
+import { Crowd, loadCrowd, photoCamera } from './crowd.js?v=211';
 
 const BLOCK = 50;
 const SHIRTS = ['#d93a32', '#ffffff', '#2f6fd0', '#f2c230', '#2fa35a', '#ff6a13', '#1d1d1d', '#9b4fd1', '#4b5320', '#e85d9a', '#7fc3e8'];

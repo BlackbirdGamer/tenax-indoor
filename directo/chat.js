@@ -12,6 +12,26 @@ const hms = (ts) => new Date(ts).toLocaleTimeString('es-ES', { hour: '2-digit', 
 export function initChat({ $, send, demo = () => false }) {
   const list = $('chat-list'), panel = $('chat'), btn = $('chat-btn'), badge = $('chat-n');
   let unread = 0, off = false, coolT = null;
+  // Dos chats: 'r' = para el ciclista (le puede saltar en el móvil y el reloj) · 'v' = charla entre espectadores (no le avisa)
+  let room = 'r';
+  const un = { r: 0, v: 0 };
+  const TXT = {
+    r: { sub: 'Le llega a él: puede saltarle en el reloj mientras rueda.', empty: 'Todavía no hay mensajes. ¡Sé el primero en animar!', ph: 'Escríbele un mensaje…',
+      tip: '💌 <b>Déjale un mensaje de ánimo.</b> Al terminar su carrera o entrenamiento los leerá todos.' },
+    v: { sub: 'Charla entre quienes veis el directo. A él no le avisa.', empty: 'Nadie ha escrito aún. Comenta el directo con los demás.', ph: 'Escribe a los demás…',
+      tip: '👥 <b>Aquí habláis entre vosotros</b> sin llenarle el reloj de avisos. Para animarle a él, usa la otra pestaña.' },
+  };
+  const count = (r) => list.querySelectorAll(r === 'v' ? 'li.g' : 'li:not(.g)').length;
+  const dots = () => { for (const r of ['r', 'v']) { const d = $('chat-tab-' + r).querySelector('i'); d.hidden = !un[r] || r === room; d.textContent = un[r] > 99 ? '99+' : un[r]; } };
+  const setRoom = (r) => {
+    room = r; panel.dataset.room = r; un[r] = 0;
+    for (const x of ['r', 'v']) { $('chat-tab-' + x).classList.toggle('on', x === r); $('chat-tab-' + x).setAttribute('aria-selected', String(x === r)); }
+    const who = ($('w-name')?.textContent || '').trim();
+    $('chat-who').textContent = who || 'el ciclista';
+    $('chat-sub').textContent = TXT[r].sub; $('chat-tip').innerHTML = TXT[r].tip; $('chat-text').placeholder = TXT[r].ph;
+    $('chat-anon').hidden = true; $('chat-name').classList.remove('warn');
+    dots(); empty(); list.scrollTop = list.scrollHeight;
+  };
   const seen = new Set();
   const getName = () => $('chat-name').value.replace(/\s+/g, ' ').trim().slice(0, 16);
   try { $('chat-name').value = localStorage.getItem(NAME_KEY) || ''; } catch { /* sin almacenamiento */ }
@@ -28,13 +48,14 @@ export function initChat({ $, send, demo = () => false }) {
   const row = (m) => {
     const li = document.createElement('li');
     if (m.i != null) li.dataset.i = m.i;
+    if (m.g) li.className = 'g';
     const h = document.createElement('div'); h.className = 'chat-h';
     const b = document.createElement('b'); b.textContent = m.name || 'Anónimo';
     const t = document.createElement('time'); t.textContent = hms(m.ts || Date.now());
     h.append(b, t); li.append(h, body(m));
     return li;
   };
-  const empty = () => { $('chat-empty').hidden = list.children.length > 0 || off; };
+  const empty = () => { $('chat-empty').textContent = TXT[room].empty; $('chat-empty').hidden = count(room) > 0 || off; };
   const add = (m, quiet) => {
     if (m.i != null) { if (seen.has(m.i)) return; seen.add(m.i); }
     const stick = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
@@ -44,6 +65,7 @@ export function initChat({ $, send, demo = () => false }) {
     empty();
     if (quiet) return;
     if (panel.hidden) { unread++; badge.textContent = unread > 99 ? '99+' : unread; badge.hidden = false; bubble(m); }
+    if (panel.hidden || (m.g ? 'v' : 'r') !== room) { un[m.g ? 'v' : 'r']++; dots(); }
   };
   // Con el chat cerrado, cada mensaje pasa un momento por encima del mapa (lo ven todos)
   const bubble = (m) => {
@@ -72,10 +94,11 @@ export function initChat({ $, send, demo = () => false }) {
   const post = (what) => {
     if ($('chat-send').disabled) return false;
     const name = getName();
-    if (!name && !anonOk) { anonOk = true; anon(true); $('chat-tray').hidden = true; return false; }
+    if (!name && !anonOk && room === 'r') { anonOk = true; anon(true); $('chat-tray').hidden = true; return false; }
+    if (room === 'v') what = { ...what, to: 'v' };
     anon(false);
     try { localStorage.setItem(NAME_KEY, name); } catch { /* nada */ }
-    if (demo()) add({ name: name || 'Tú', ts: Date.now(), ...what });
+    if (demo()) add({ name: name || 'Tú', ts: Date.now(), ...what, ...(what.to ? { g: 1 } : {}) });
     else if (!send({ t: 'chat', name, ...what })) { note('Sin conexión: espera un momento y prueba otra vez.'); return false; }
     cool(3);
     return true;
@@ -94,10 +117,13 @@ export function initChat({ $, send, demo = () => false }) {
   $('chat-tray').onclick = (e) => { const id = e.target.closest('button[data-st]')?.dataset.st; if (id && post({ st: id })) $('chat-tray').hidden = true; };
   const openPanel = (on) => {
     panel.hidden = !on; btn.setAttribute('aria-expanded', String(on));
-    if (on) { unread = 0; badge.hidden = true; list.scrollTop = list.scrollHeight; }
+    if (on) { unread = 0; badge.hidden = true; setRoom(room); }
   };
   btn.onclick = () => openPanel(panel.hidden);
   $('chat-x').onclick = () => openPanel(false);
+  $('chat-tab-r').onclick = () => setRoom('r');
+  $('chat-tab-v').onclick = () => setRoom('v');
+  setRoom('r');
 
   return {
     // mensajes del puente
@@ -112,6 +138,6 @@ export function initChat({ $, send, demo = () => false }) {
       empty();
     },
     show(on) { if (!on) openPanel(false); },
-    reset() { list.textContent = ''; seen.clear(); unread = 0; badge.hidden = true; setOff(false); empty(); },
+    reset() { list.textContent = ''; seen.clear(); unread = 0; un.r = un.v = 0; badge.hidden = true; setOff(false); setRoom('r'); },
   };
 }
