@@ -22,13 +22,13 @@ while x<d[-1]: la,lo,e=at(x); pts.append([round(la,5),round(lo,5),round(e,1),rou
 la,lo,e=P[-1]; pts.append([la,lo,e,round(d[-1])])
 json.dump({"name":"Sergio","track":"La Legión 101 km (prueba)","event":"Prueba campo Garmin","total":round(d[-1]),"pts":pts},open('carrera-101.json','w'))
 # actividad FIT: desde el km 76,8, 1 registro por segundo
-t0=int(time.time()*1000); x=76800.0; end=84500.0; recs=[]; ts=t0; hr=120.0
+t0=int(time.time()*1000); import sys; S0=float(sys.argv[1]) if len(sys.argv)>1 else 76800.0; x=S0; end=S0+(float(sys.argv[2]) if len(sys.argv)>2 else 7700.0); recs=[]; ts=t0; hr=120.0
 while x<end:
     la,lo,e=at(x); g=(at(x+50)[2]-at(x-50)[2])/100*100
     v=max(7.0,min(36.0,26-1.3*g))/3.6
     p=80*9.81*v*math.sin(math.atan(g/100))+0.5*0.35*1.2*v**3+0.005*80*9.81*v
     p=max(0,min(420,p)); hr+= (min(178.0, 105+p/4.0)-hr)*0.02
-    r=RecordMessage(); r.timestamp=ts; r.position_lat=la; r.position_long=lo; r.altitude=e; r.distance=x-76800.0; r.speed=v; r.power=int(p); r.heart_rate=int(hr); r.cadence=(84 + int(g>6)*-8) if p>0 else 0
+    r=RecordMessage(); r.timestamp=ts; r.position_lat=la; r.position_long=lo; r.altitude=e; r.distance=x-S0; r.speed=v; r.power=int(p); r.heart_rate=int(hr); r.cadence=(84 + int(g>6)*-8) if p>0 else 0
     recs.append(r); x+=v; ts+=1000
 b=FitFileBuilder(auto_define=True)
 fid=FileIdMessage(); fid.type=FileType.ACTIVITY; fid.manufacturer=Manufacturer.DEVELOPMENT.value; fid.product=0; fid.time_created=t0; fid.serial_number=1234
@@ -41,5 +41,5 @@ ev2=EventMessage(); ev2.event=Event.TIMER; ev2.event_type=EventType.STOP_ALL; ev
 lap=LapMessage(); lap.timestamp=ts; lap.start_time=t0; lap.total_elapsed_time=(ts-t0)/1000; lap.total_timer_time=(ts-t0)/1000; b.add(lap)
 se=SessionMessage(); se.timestamp=ts; se.start_time=t0; se.total_elapsed_time=(ts-t0)/1000; se.total_timer_time=(ts-t0)/1000; se.sport=Sport.CYCLING; se.first_lap_index=0; se.num_laps=1; b.add(se)
 ac=ActivityMessage(); ac.timestamp=ts; ac.num_sessions=1; ac.total_timer_time=(ts-t0)/1000; b.add(ac)
-b.build().to_file('legion101-km77.fit')
+b.build().to_file(sys.argv[3] if len(sys.argv)>3 else 'legion101-km77.fit')
 print(len(recs),'s', len(pts),'pts')
