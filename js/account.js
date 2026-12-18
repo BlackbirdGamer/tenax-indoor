@@ -250,7 +250,7 @@ async function onSignedIn(r) {
   const prevUid = sync.uid;
   writeJ(ACC_KEY, { token: r.token, uid: r.uid, user: r.user || '', email: r.email || '', name: r.name || '', pic: r.pic || '', hasPw: !!r.hasPw });
   if (prevUid && prevUid !== r.uid) await wipeLocal(); // este aparato tenía datos de otra cuenta: no se mezclan
-  if (prevUid !== r.uid) { sync = { h: {}, t: prevUid ? {} : (sync.t || {}), since: 0, uid: r.uid }; saveSync(); } // sin cuenta anterior: se conservan las horas de lo hecho aquí
+  if (prevUid !== r.uid) { sync = { h: {}, t: {}, since: 0, uid: r.uid }; saveSync(); } // al entrar en un aparato manda lo que ya hay en la cuenta (tu canal del directo, tus ajustes): lo creado aquí antes de entrar no lo pisa. Lo que la cuenta no tiene se sube, y un borrado antiguo no se lleva lo de aquí (ver doSync)
   if (r.name && !readJ('rodillo3d.settings', {}).name) { // el nombre de Google como nombre en la app, si no había
     const s = readJ('rodillo3d.settings', {}); s.name = r.name.split(' ')[0]; rawSet.call(localStorage, 'rodillo3d.settings', JSON.stringify(s));
   }

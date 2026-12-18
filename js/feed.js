@@ -4,7 +4,7 @@
 // Marco local de cada puesto: x a lo largo de la carretera (sentido de la marcha), z hacia fuera de la calzada
 // (z = 0 en el borde), y arriba. gy(x, z) da la altura del suelo en ese punto (respecto al origen).
 import * as THREE from 'three';
-import { Crowd } from './crowd.js?v=205';
+import { Crowd } from './crowd.js?v=206';
 
 const OLIVE = '#4b5320', ORANGE = '#ff6a13', WHITE = '#f6f6f2', INK = '#17181b';
 const ARMY = '#5a6240', ARMY_D = '#3f4530', SKIN = ['#e0b48f', '#c99671', '#a8714d', '#f0c7a4'];

@@ -1,6 +1,9 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.131", "fecha": "2026-12-18", "novedades": [
+      "Arreglado: al entrar con tu cuenta en un aparato nuevo, ahora se respetan el canal del directo y los ajustes que ya tenías en la cuenta"
+    ] },
     { "version": "v0.9.130", "fecha": "2026-12-18", "novedades": [
       "Los pueblos cobran vida de noche: ventanas que se encienden una a una y farolas con su círculo de luz en la acera.",
       "Fachadas con relieve de verdad: toldos, balcones, contraventanas y cornisas salen de la pared, y las calles tienen bordillo.",
