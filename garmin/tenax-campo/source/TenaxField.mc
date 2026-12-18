@@ -116,8 +116,8 @@ class TenaxField extends WatchUi.DataField {
         _speed = info.currentSpeed != null ? (info.currentSpeed as Float) : 0.0;
         _avgSpeed = info.averageSpeed != null ? (info.averageSpeed as Float) : 0.0;
         _dist = info.elapsedDistance != null ? (info.elapsedDistance as Float) : 0.0;
-        _ascent = info.totalAscent != null ? info.totalAscent as Number : 0;
-        _avgPow = info.averagePower != null ? info.averagePower as Number : 0;
+        _ascent = info.totalAscent != null ? (info.totalAscent as Numeric).toNumber() : 0; // en algunos equipos llega como decimal
+        _avgPow = info.averagePower != null ? (info.averagePower as Numeric).toNumber() : 0;
         if (info.altitude != null) {
             var al = info.altitude as Float;
             _alt = al.toNumber();
@@ -194,6 +194,7 @@ class TenaxField extends WatchUi.DataField {
     }
     function onReply(code as Number, data as Dictionary or String or Null) as Void {
         _busy = false;
+        System.println("TENAX Live -> " + code.toString());
         var out = { "c" => code, "t" => Time.now().value() } as Dictionary;
         if (code == 200 && data instanceof Dictionary) { out["d"] = data; }
         takeLive(out);
@@ -414,8 +415,12 @@ class TenaxField extends WatchUi.DataField {
             var v = num(_live, "viewers"), pc = pendingCheers();
             return "EN DIRECTO" + (v > 0 ? " · " + v.toString() + " TE VEN" : "") + (pc > 0 ? " · +" + pc.toString() : ""); // +N = mensajes esperando
         }
+        // Estado real de la conexión, para que nunca parezca que hay directo cuando no lo hay
         if (_liveCode == 403) { return "ENLACE MAL"; }
-        return "";
+        if (_liveCode == 0) { return _posSaved == 0 ? "SIN GPS TODAVIA" : "CONECTANDO"; }
+        if (_liveCode < 0) { return "SIN CONEXION (" + _liveCode.toString() + ")"; }
+        if (_liveCode != 200) { return "ERROR " + _liveCode.toString(); }
+        return "DIRECTO PARADO";
     }
 
     // ---------- Dibujo ----------
