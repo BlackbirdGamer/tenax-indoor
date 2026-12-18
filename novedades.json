@@ -1,6 +1,11 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.123", "fecha": "2026-12-18", "novedades": [
+      "TENAX › Live te da un código de 8 letras para el campo TENAX de tu Garmin: se escribe una vez y listo",
+      "Con el móvil en el maillot (Traccar) y el Garmin en la bici, tu posición la da el móvil y en el Garmin ves quién te sigue y sus ánimos",
+      "Si Traccar deja de enviar, el directo usa de reserva la posición del Garmin"
+    ] },
     { "version": "v0.9.122", "fecha": "2026-12-18", "novedades": [
       "Cada disciplina con su ropa: en montaña, camiseta holgada, pantalón ancho y casco con visera",
       "En contrarreloj, con la bici de acoples, mono de una pieza y casco de crono",

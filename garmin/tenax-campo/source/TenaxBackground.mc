@@ -12,9 +12,9 @@ class TenaxBackground extends System.ServiceDelegate {
     function initialize() { ServiceDelegate.initialize(); }
 
     function onTemporalEvent() as Void {
-        var url = Application.Properties.getValue("pushUrl");
+        var url = TenaxApp.linkUrl(Application.Properties.getValue("pushUrl"));
         var pos = Application.Storage.getValue("pos");
-        if (!(url instanceof String) || (url as String).find("/live/push/") == null || !(pos instanceof Dictionary)) {
+        if (url.length() == 0 || !(pos instanceof Dictionary)) {
             Background.exit(null);
             return;
         }
@@ -24,7 +24,7 @@ class TenaxBackground extends System.ServiceDelegate {
             Background.exit(null);
             return;
         }
-        Communications.makeWebRequest((url as String) + "?speedunit=ms&w=1&every=300", pos as Dictionary<Object, Object>, {
+        Communications.makeWebRequest(url + "?speedunit=ms&w=1&every=300", pos as Dictionary<Object, Object>, {
             :method => Communications.HTTP_REQUEST_METHOD_POST,
             :headers => { "Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON },
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON

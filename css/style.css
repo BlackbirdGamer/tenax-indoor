@@ -1005,3 +1005,11 @@ html.touch #hud .boxsize { width: 28px; height: 28px; }
 #setup .wx-row[hidden], #setup .gfx[hidden], .wx-box[hidden] { display: none; }
 #summary .summary-map { width: 100%; aspect-ratio: 2 / 1; border-radius: 12px; display: block; margin: 12px 0 0; }
 #summary .summary-map[hidden] { display: none; }
+/* Código del campo TENAX para Garmin (TENAX › Live) */
+#setup .gar-card { background: linear-gradient(135deg, #2f3714, #3d4719); }
+#setup .gar-code { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.08); }
+#setup .gar-code span { flex-basis: 100%; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #d7dcc2; }
+#setup .gar-code b { white-space: nowrap; font: 800 24px/1.1 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; letter-spacing: .1em; color: #fff; flex: 1; }
+#setup .gar-steps { margin: 0; padding-left: 20px; line-height: 1.5; color: #e9ecdc; }
+#setup .gar-note { opacity: .85; }
+#setup .gar-card [hidden] { display: none; }

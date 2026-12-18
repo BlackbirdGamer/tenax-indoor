@@ -2,8 +2,8 @@
 
 **Solo TENAX Live** (decisión del CEO, 18-dic, para ahorrar recursos): todo lo demás (vatios, zonas, km, llegada, perfil, ClimbPro…) lo ponen los campos de Garmin. Este campo es un recuadro pequeño que puedes poner en cualquier hueco de tu pantalla de datos:
 
-1. **Manda al directo** tu posición, pulso, potencia, cadencia y distancia.
-2. **Estado real del directo**: «● EN DIRECTO (N)» con cuánta gente te ve (y `+N` si hay mensajes esperando), o por qué no lo estás: SIN ENLACE, SIN GPS TODAVIA, CONECTANDO, SIN CONEXION, ENLACE MAL, ERROR.
+1. **Manda al directo** pulso, potencia, cadencia y distancia. También su posición GPS, pero en Edge 530 / Fenix 6 solo **cada 5 minutos** (límite de Garmin): por eso la posición del mapa la da **Traccar en el móvil**, y la del Garmin solo se usa de **reserva** si Traccar lleva más de 5 min sin enviar.
+2. **Estado real del directo**: «● EN DIRECTO (N)» con cuánta gente te ve (y `+N` si hay mensajes esperando), o por qué no lo estás: PON TU CODIGO, SIN GPS TODAVIA, CONECTANDO, SIN CONEXION, CODIGO MAL, ERROR. En Edge 530 / Fenix 6 el número de espectadores y los mensajes también llegan cada 5 min (con cada envío).
 3. **Ánimos de quien te sigue**, con su nombre delante («LAURA: ¡ÁNIMO!», agrupados «LAURA +2: ¡ÁNIMO!»): el recuadro se pone naranja 6 s por mensaje y salen siempre al llegar. Aviso como mucho una vez por minuto: pitido en los Edge (no vibran) y vibración en relojes, respetando si los tienes apagados.
 
 La letra se adapta al tamaño del hueco. Pesa unos 13 KB (antes 27 KB).
@@ -29,12 +29,17 @@ Baja el código, instala Java si falta, crea la clave en Documentos\TENAX-clave-
 3. Precio: gratis. Pon capturas del simulador, descripción y el icono. Garmin lo revisa (suele tardar unos días).
 4. **Guarda bien `developer_key.der`**: sin ella no se pueden publicar actualizaciones.
 
+## Montaje recomendado (Sergio, 18-dic)
+- **Móvil en el maillot con Traccar** → posición principal (cada ~3 s, mapa fluido).
+- **Campo TENAX en el Garmin**, con el código del mismo canal → mensajes, espectadores, pulso, potencia, cadencia.
+- Si Traccar calla más de 5 min, el puente usa la posición del Garmin (cada 5 min en 530/Fenix 6). En cuanto Traccar vuelve, manda él.
+
 ## Ajustes del campo (desde Garmin Connect en el móvil)
-- **Enlace de tu canal**: cópialo de TENAX › Live. Es el único ajuste.
+- **Código de TENAX Live**: 8 letras que salen en TENAX › Live › «Mensajes y datos en tu Garmin». Se escribe una vez (da igual mayúsculas, espacios o guion). Sigue valiendo el enlace largo de antes. El puente traduce el código a tu canal (`/live/g/<código>`).
 
 ## Cómo viajan los datos (puentes)
 `Reloj/Edge → Bluetooth → app Garmin Connect del móvil → Internet → puente TENAX (Cloudflare) → TENAX Live`, y la respuesta (mensajes, subida, perfil, km que faltan) vuelve por el mismo camino.
-- **Solo el campo TENAX**: posición del GPS del reloj. Cada 15 s en aparatos con Connect IQ 5+, cada 5 min en Edge 530/830/1030 y Fenix 6.
-- **Recomendado en Edge 530 / Fenix 6: Traccar en el móvil + campo TENAX, con el mismo enlace del canal.** Traccar manda la posición cada pocos segundos (mapa fluido) y el campo manda pulso, potencia y cadencia y recoge los mensajes. El puente los une en un solo directo.
+- **Solo el campo TENAX**: posición del GPS del reloj cada 15 s en aparatos con Connect IQ 5+; en Edge 530/830/1030 y Fenix 6 solo cada 5 min (el mapa avanza a saltos: no sirve como directo fluido).
+- **Recomendado en Edge 530 / Fenix 6: Traccar en el móvil + campo TENAX, en el mismo canal.** Traccar manda la posición cada pocos segundos (mapa fluido) y el campo manda pulso, potencia y cadencia y recoge los mensajes. El puente los une en un solo directo.
 - **Solo Traccar**: posición sí, pero sin mensajes en el reloj.
 - Hace falta el móvil con datos y la app Garmin Connect abierta o en segundo plano (en iPhone, si el sistema la cierra, no llegan los envíos del reloj).

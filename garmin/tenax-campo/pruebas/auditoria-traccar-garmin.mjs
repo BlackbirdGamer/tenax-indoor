@@ -29,7 +29,8 @@ let r=await watch(d); ok(r.ch.n===10 && r.ch.q.length===8, `C. reloj recibe n=${
 await storage.put('ds:'+ID, L.devs.get(ID)); L=new LiveLobby(ctx,{}); await new Promise(r=>setTimeout(r,5));
 await cheer(2,'Ana'); T+=5000; await traccar(d+=50); r=await watch(d); ok(r.ch.n===11, `D. tras dormirse la sala el contador sigue: n=${r.ch.n}`);
 // E. iPhone cierra Traccar: el reloj (cada 5 min) toma la posición tras 60 s; pausa y fin
-T+=70000; d+=700; r=await watch(d); ok(Math.abs(L.devs.get(ID).lat-(lat(d)+0.00015))<1e-6, 'E. sin Traccar, la posición pasa al reloj');
+T+=70000; d+=700; r=await watch(d); ok(Math.abs(L.devs.get(ID).lat-(lat(d)+0.00015))>1e-6, 'E. con Traccar callado solo 70 s, la posición del Garmin NO se usa');
+T+=240000; d+=700; r=await watch(d); ok(Math.abs(L.devs.get(ID).lat-(lat(d)+0.00015))<1e-6, 'E. con Traccar callado 5 min, la posición pasa al Garmin');
 T+=460000; await L.alarm(); ok(L.last.get(ID)?.pause===true, 'E. a los ~7,5 min sin nada sale «en pausa»');
 T+=200000; await L.alarm(); ok(L.devs.has(ID), 'E. a los 11 min sigue vivo (el reloj manda cada 5 min)');
 T+=400000; await L.alarm(); ok(!L.devs.has(ID), 'E. a los ~18 min sin nada, la salida termina');
@@ -39,4 +40,15 @@ T+=60000; await traccar(0); await cheer(0,'Nuevo'); r=await watch(10); ok(r.ch.n
 for(let i=0;i<80;i++){ T+=5000; await traccar(50*i+100); } ok(L.last.get(ID).hr===0, `G. reloj desconectado 6+ min: pulso ya no se muestra congelado (${L.last.get(ID).hr})`);
 // H. Potencia 0 al dejar de pedalear se respeta
 T+=5000; await watch(4200,{p:0}); T+=5000; await traccar(4250); ok(L.last.get(ID).p===0, `H. potencia 0 (sin pedalear) no se sustituye por la anterior: ${L.last.get(ID).p}`);
-console.log(R.join('\n'));
+// I. Código corto del campo Garmin: lo da el registro, no cambia, vale en minúsculas y con guion; uno falso no entra
+const reg=async()=>(await L.deviceRegister(new Request('http://x/live/device',{method:'POST',body:JSON.stringify({id:ID,key:K,name:'Sergio'})}))).json();
+const c1=(await reg()).code, c2=(await reg()).code;
+ok(/^[A-HJ-NP-Z2-9]{8}$/.test(c1||'') && c1===c2, `I. código de 8 (${c1?.replace(/./g,'•')}) y el mismo al volver a registrar`);
+const viaCode=async(c)=>L.fetch(new Request(`http://x/live/g/${c}?speedunit=ms&w=1&every=300`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({src:'garmin',lat:lat(4300),lon:-6,t:Math.floor(T/1000),hr:140})}));
+T+=400000; let rc=await viaCode(c1.slice(0,4).toLowerCase()+'-'+c1.slice(4)); let jc=await rc.json(); 
+ok(rc.status===200 && jc.ch && typeof jc.viewers==='number', `I. el código (minúsculas y guion) emite en el canal: ${rc.status}, viewers=${jc.viewers}`);
+rc=await viaCode('ZZZZZZZZ'); ok(rc.status===403, `I. código inventado rechazado: ${rc.status}`);
+const st2=await storage.get('gc:'+c1); ok(st2===ID, 'I. el código apunta al canal (no guarda la clave aparte)');
+// J. Reloj primero y luego llega Traccar: Traccar toma la posición al momento
+T+=5000; await watch(4350); T+=5000; await traccar(4400); ok(Math.abs(L.devs.get(ID).lat-lat(4400))<1e-6, 'J. Traccar manda la posición en cuanto llega, aunque el Garmin empezara antes');
+console.log(R.join('\n')); if(R.some(x=>x.startsWith('✗'))) process.exitCode=1;

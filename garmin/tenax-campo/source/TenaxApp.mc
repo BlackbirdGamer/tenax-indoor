@@ -19,6 +19,20 @@ class TenaxApp extends Application.AppBase {
         return [new TenaxField()];
     }
 
+    // Ajuste «pushUrl»: el CÓDIGO de 8 letras de TENAX › Live (lo normal) o el enlace largo de antes (sigue valiendo).
+    // Devuelve la dirección a la que mandar, o "" si no hay nada válido.
+    static function linkUrl(raw) as String {
+        if (!(raw instanceof String)) { return ""; }
+        var r = raw as String;
+        if (r.find("/live/") != null) { return r.find("https://") == 0 ? r : ""; }
+        var ch = r.toUpper().toCharArray(), c = "";
+        for (var i = 0; i < ch.size(); i++) {
+            var k = ch[i];
+            if ((k >= 'A' && k <= 'Z') || (k >= '0' && k <= '9')) { c += k.toString(); }
+        }
+        return c.length() == 8 ? "https://tenax.tenaxweb.workers.dev/live/g/" + c : "";
+    }
+
     // Connect IQ 5 o más: el campo puede hablar con el móvil él mismo, cada 15 s
     static function fastLink() as Boolean {
         var v = System.getDeviceSettings().monkeyVersion;

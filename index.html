@@ -13,15 +13,15 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=197" rel="stylesheet" />
-  <link href="css/mobile.css?v=197" rel="stylesheet" />
-  <link href="css/update.css?v=197" rel="stylesheet" />
-  <link href="css/achv.css?v=197" rel="stylesheet" />
-  <link href="css/shell.css?v=197" rel="stylesheet" />
-  <link href="css/account.css?v=197" rel="stylesheet" />
-  <link href="css/rings.css?v=197" rel="stylesheet" />
-  <script src="js/mobile.js?v=197"></script>
-  <link href="css/compe.css?v=197" rel="stylesheet" />
+  <link href="css/style.css?v=198" rel="stylesheet" />
+  <link href="css/mobile.css?v=198" rel="stylesheet" />
+  <link href="css/update.css?v=198" rel="stylesheet" />
+  <link href="css/achv.css?v=198" rel="stylesheet" />
+  <link href="css/shell.css?v=198" rel="stylesheet" />
+  <link href="css/account.css?v=198" rel="stylesheet" />
+  <link href="css/rings.css?v=198" rel="stylesheet" />
+  <script src="js/mobile.js?v=198"></script>
+  <link href="css/compe.css?v=198" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -579,6 +579,18 @@
             </ol>
             <p class="small trc-end">Al acabar la salida, desactiva <b>Seguimiento continuo</b> para ahorrar batería. Si paras más de 5 minutos, el directo termina solo.</p>
           </div>
+          <div class="trc-card gar-card">
+            <div class="trc-top"><span class="trc-tag">Garmin</span><b>Mensajes y datos en tu Edge o reloj Garmin</b></div>
+            <p class="small">Móvil en el maillot con Traccar (tu posición) y el campo <b>TENAX</b> en tu Garmin: ves <b>«EN DIRECTO (N)»</b> con cuánta gente te sigue y sus ánimos con su nombre, y el directo recibe tu pulso, potencia y cadencia.</p>
+            <div class="gar-code"><span>Tu código</span><b id="gar-code">········</b><button id="gar-copy" type="button" class="go">Copiar</button></div>
+            <button id="gar-make" class="trc-main" type="button">Ver mi código</button>
+            <ol class="small gar-steps">
+              <li>Instala el campo <b>TENAX</b> en tu Garmin (gratis; pronto en la tienda Connect IQ).</li>
+              <li>En el móvil, app <b>Garmin Connect</b> › tu aparato › <i>Aplicaciones Connect IQ</i> › <i>Campos de datos</i> › <b>TENAX</b> › <i>Ajustes</i>: escribe el código. Una sola vez.</li>
+              <li>Pon el campo TENAX en un hueco de tu pantalla de datos. El resto (vatios, km, perfil…) lo siguen poniendo los campos de Garmin.</li>
+            </ol>
+            <p class="small gar-note">Edge 530/830/1030, Fenix 6 y otros sin Connect IQ 5: Garmin solo les deja enviar cada 5 minutos. Por eso tu posición en el mapa la da Traccar; la del Garmin solo se usa de reserva si Traccar lleva más de 5 minutos sin enviar. Los Garmin con Connect IQ 5 (Edge 540/840/1040, Fenix 7/8…) envían cada 15 s.</p>
+          </div>
           <p id="gps-state" class="mut small"></p>
         </div>
       </div>
@@ -901,9 +913,9 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/account.js?v=197"></script>
-  <script type="module" src="js/app.js?v=197"></script>
-  <script src="js/update.js?v=197" defer></script>
-  <script src="js/shell.js?v=197" defer></script>
+  <script type="module" src="js/account.js?v=198"></script>
+  <script type="module" src="js/app.js?v=198"></script>
+  <script src="js/update.js?v=198" defer></script>
+  <script src="js/shell.js?v=198" defer></script>
 </body>
 </html>

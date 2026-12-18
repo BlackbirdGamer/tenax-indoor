@@ -51,8 +51,7 @@ class TenaxField extends WatchUi.DataField {
         loadSettings();
     }
     function loadSettings() as Void {
-        var u = Application.Properties.getValue("pushUrl");
-        _url = u instanceof String ? u as String : "";
+        _url = TenaxApp.linkUrl(Application.Properties.getValue("pushUrl"));
     }
 
     function compute(info as Activity.Info) as Void {
@@ -205,16 +204,16 @@ class TenaxField extends WatchUi.DataField {
     private function liveOn() as Boolean {
         return _live != null && _liveCode == 200 && Time.now().value() - _liveAt < 420;
     }
-    private function linked() as Boolean { return _url.find("/live/push/") != null; }
+    private function linked() as Boolean { return _url.length() > 0; }
 
     // Estado real, para que nunca parezca que hay directo cuando no lo hay
     private function liveText() as String {
-        if (!linked()) { return "SIN ENLACE"; }
+        if (!linked()) { return "PON TU CODIGO"; }
         if (liveOn()) {
             var v = num(_live, "viewers"), pc = pendingCheers();
             return "EN DIRECTO (" + (v > 0 ? v : 0).toString() + ")" + (pc > 0 ? " +" + pc.toString() : "");
         }
-        if (_liveCode == 403) { return "ENLACE MAL"; }
+        if (_liveCode == 403) { return "CODIGO MAL"; }
         if (_liveCode == 0) { return _posSaved == 0 ? "SIN GPS TODAVIA" : "CONECTANDO"; }
         if (_liveCode < 0) { return "SIN CONEXION"; }
         if (_liveCode != 200) { return "ERROR " + _liveCode.toString(); }

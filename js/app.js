@@ -1,36 +1,36 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=197';
-import { BikePhysics } from './physics.js?v=197';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=197';
-import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=197';
-import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=197';
-import { readActivityFiles, summarize } from './activity.js?v=197';
-import { Scene3D } from './scene.js?v=197';
-import { Hud, toast } from './hud.js?v=197';
-import { download, buildTcx } from './tcx.js?v=197';
-import { buildFit } from './fit.js?v=197';
-import { Bridge } from './connect.js?v=197';
-import { PlaceNamer } from './places.js?v=197';
-import { ViewerSim } from './viewsim.js?v=197';
-import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=197';
-import { initCreator } from './creator.js?v=197';
-import { planetOf, toVirtual, PLANET_ROUTES, PLANETS, loadPlanetWindow, planetWindowAt, planetMap, toReal } from './planets.js?v=197';
-import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=197';
-import { TrainerDiag } from './diag.js?v=197';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=198';
+import { BikePhysics } from './physics.js?v=198';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=198';
+import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=198';
+import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=198';
+import { readActivityFiles, summarize } from './activity.js?v=198';
+import { Scene3D } from './scene.js?v=198';
+import { Hud, toast } from './hud.js?v=198';
+import { download, buildTcx } from './tcx.js?v=198';
+import { buildFit } from './fit.js?v=198';
+import { Bridge } from './connect.js?v=198';
+import { PlaceNamer } from './places.js?v=198';
+import { ViewerSim } from './viewsim.js?v=198';
+import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=198';
+import { initCreator } from './creator.js?v=198';
+import { planetOf, toVirtual, PLANET_ROUTES, PLANETS, loadPlanetWindow, planetWindowAt, planetMap, toReal } from './planets.js?v=198';
+import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=198';
+import { TrainerDiag } from './diag.js?v=198';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=197';
-import { Weather, PRESETS } from './weather.js?v=197';
-import { initShop, renderShop, stopShopPreview, releaseShopPreview, points, pointsFor, shopState, setShopState, equipped, homeBikeKind } from './shop.js?v=197';
-import { initAchv, renderAchv, achvCheck, achvOverview, achvSummaryText } from './achievements.js?v=197';
-import { showHome3D, releaseHome3D } from './home3d.js?v=197';
-import { initBoxDrag } from './boxdrag.js?v=197';
-import { ringsHtml, statsHtml, saveGoals } from './homestats.js?v=197';
-import { LiveCast, liveIdentity, liveLink } from './live.js?v=197';
-import { OutdoorRide } from './outdoor.js?v=197';
-import { activeRace, loadRace, initRaceUI } from './race.js?v=197';
-import { Race, fmtHMS, country3 } from './compe.js?v=197';
-import { initCompeUI } from './compe-ui.js?v=197';
-import { flagImg } from './flags.js?v=197';
+import { MiniEarth } from './minimap3d.js?v=198';
+import { Weather, PRESETS } from './weather.js?v=198';
+import { initShop, renderShop, stopShopPreview, releaseShopPreview, points, pointsFor, shopState, setShopState, equipped, homeBikeKind } from './shop.js?v=198';
+import { initAchv, renderAchv, achvCheck, achvOverview, achvSummaryText } from './achievements.js?v=198';
+import { showHome3D, releaseHome3D } from './home3d.js?v=198';
+import { initBoxDrag } from './boxdrag.js?v=198';
+import { ringsHtml, statsHtml, saveGoals } from './homestats.js?v=198';
+import { LiveCast, liveIdentity, liveLink } from './live.js?v=198';
+import { OutdoorRide } from './outdoor.js?v=198';
+import { activeRace, loadRace, initRaceUI } from './race.js?v=198';
+import { Race, fmtHMS, country3 } from './compe.js?v=198';
+import { initCompeUI } from './compe-ui.js?v=198';
+import { flagImg } from './flags.js?v=198';
 const mini = new MiniEarth('minimap3d');
 mini.onFail = () => { $('minimap3d').hidden = true; $('minimap').hidden = false; };
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
@@ -52,7 +52,7 @@ function miniTick(now) {
 const namer = new PlaceNamer();
 
 // Al subir la versión, añade arriba en novedades.json lo que trae (se enseña antes de actualizar).
-const APP_VERSION = 'v0.9.122';
+const APP_VERSION = 'v0.9.123';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -431,8 +431,8 @@ async function pickRoute(key) {
     const r = PLANET_ROUTES.find((o) => 'p' + o.id === key);
     $('rd-name').textContent = r.name;
     setRouteStatus('Cargando ruta…');
-    try { await loadPlanetWindow(`samples/planet-${r.id}.dem.json?v=197`); } catch (e) { console.warn('Relieve recortado no disponible', e); }
-    const t = await (await fetch(`samples/planet-${r.id}.gpx?v=197`)).text();
+    try { await loadPlanetWindow(`samples/planet-${r.id}.dem.json?v=198`); } catch (e) { console.warn('Relieve recortado no disponible', e); }
+    const t = await (await fetch(`samples/planet-${r.id}.gpx?v=198`)).text();
     if (selectedKey === key) { await loadText(t, r.name, r.name); if (route) route.pid = r.id; }
     return;
   }
@@ -440,10 +440,10 @@ async function pickRoute(key) {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
     setRouteStatus('Cargando ruta…');
-    const r = await fetch(x.file + '?v=197');
+    const r = await fetch(x.file + '?v=198');
     await loadText(await r.text(), x.label, x.label);
     // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=197';
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=198';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
@@ -1087,7 +1087,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=197');
+      const { SceneCartoon } = await import('./cartoon.js?v=198');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
@@ -1844,14 +1844,24 @@ async function registerDevices(show) {
   $('gps-state').textContent = 'Activando tu enlace…';
   try {
     const kit = liveCast.kitOf ? liveCast.kitOf(equipped(), settings.bikeType === 'montana' ? 'montana' : 'carretera') : null;
-    await bridge.call('/live/device', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: me.id, key: me.key, name: settings.liveName || settings.name || 'Ciclista TENAX', kit, priv: settings.livePrivate, race: raceForDevices() }) });
+    const reg = await bridge.call('/live/device', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: me.id, key: me.key, name: settings.liveName || settings.name || 'Ciclista TENAX', kit, priv: settings.livePrivate, race: raceForDevices() }) });
     localStorage.setItem('rodillo3d.liveDev', '1');
     $('gps-url').value = deviceUrl();
     $('gps-box').hidden = false;
+    if (reg?.code) { localStorage.setItem('rodillo3d.liveGc', reg.code); showGarminCode(); }
     $('gps-state').textContent = '';
     traccarReady(show);
   } catch (e) { $('gps-state').textContent = 'No se pudo activar: ' + e.message; $('trc-pre').textContent = 'No se pudo preparar: ' + e.message; }
 }
+// Código de 8 letras para el campo TENAX de Garmin (se escribe una vez en Garmin Connect; el puente lo traduce a tu canal)
+function showGarminCode() {
+  const c = localStorage.getItem('rodillo3d.liveGc') || '';
+  $('gar-code').textContent = c ? c.slice(0, 4) + ' ' + c.slice(4) : '········';
+  $('gar-copy').hidden = !c; $('gar-make').hidden = !!c;
+}
+$('gar-make').onclick = () => registerDevices(false);
+$('gar-copy').onclick = async () => { const c = localStorage.getItem('rodillo3d.liveGc') || ''; try { await navigator.clipboard.writeText(c); toast('Código copiado', 1800); } catch { toast('Tu código: ' + c, 5000); } };
+showGarminCode();
 // ---------- Traccar Client: se configura solo con un QR (desde el PC) o con un toque (en el mismo móvil) ----------
 // Traccar acepta una dirección http(s) con los ajustes como parámetros (QR, desde su pantalla Ajustes) o el enlace
 // org.traccar.client://?url=… (abre la app y pregunta). Ajustes: precisión máxima, un envío cada 20 m o 10 s,
