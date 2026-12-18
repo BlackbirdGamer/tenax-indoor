@@ -151,7 +151,8 @@ export const FRASES = {
     'Se acaba lo fácil: {dist} km para el pie de una subida de {len} km.',
     'A {dist} km arranca una subida que corona a {top} m.',
     'Quedan {dist} km de terreno tranquilo antes de una subida de {len} km.',
-    'Próxima dificultad a {dist} km: {len} km al {gmed} % y {gain} m de desnivel.',
+    'Próxima dificultad a {dist} km: {len} km al {gmed} % de media.',
+    'El perfil pica para arriba dentro de {dist} km: {len} km al {gmed} %.',
   ],
   sub_ini: [
     '¡Empieza la subida! {len} km al {gmed} % de media hasta los {top} m.',
@@ -166,6 +167,7 @@ export const FRASES = {
     '{n} inicia la subida a {v} km/h. Quedan {len} km hasta arriba.',
     '@b Toca cambiar de desarrollo: {len} km de subida al {gmed} %.',
     '@b A buscar la cadencia buena, que empiezan {len} km hacia arriba.',
+    'Ahora sí, el terreno pica para arriba: {len} km al {gmed} %.',
   ],
   sub_ini_dura: [
     'Esta es de las serias: {len} km al {gmed} % de media, con rampas del {gmax} %.',
@@ -250,6 +252,7 @@ export const FRASES = {
     'La cima a un kilómetro. Es el momento de mandar ánimos.',
     'Solo mil metros más de subida. Después, a recuperar.',
     'Recta final de la ascensión. Un kilómetro y corona.',
+    'Momento de la verdad en la subida: un kilómetro para coronar.',
   ],
   cima0: [
     '¡Corona {n}! Subida superada, a {top} m.',
@@ -337,6 +340,7 @@ export const FRASES = {
     'El perfil se pone de pie: {gmax} %. Ánimos ahora, que es cuando hacen falta.',
     'Pared del {gmax} %. A {v} km/h, {n} la va superando.',
     'Uno de los tramos más empinados del día: {gmax} %.',
+    'La pendiente se pone de pie: {gmax} %. Aquí se sube a base de paciencia.',
   ],
   techo: [
     '{n} pasa por el punto más alto del recorrido: {alt} m.',
@@ -359,6 +363,7 @@ export const FRASES = {
     'Bajada por delante: buen momento para beber y recuperar.',
     'Se acabó subir por ahora: {len} km de descenso.',
     'Descenso de {gain} m. A dejarse llevar con cabeza.',
+    'Toca bajar: {len} km cuesta abajo. Las piernas lo agradecen.',
   ],
   baja_rapida: [
     '{n} baja a {v} km/h. Velocidad alta en el descenso.',
@@ -660,6 +665,8 @@ export const FRASES = {
     'Restan {rem} km para el final.',
     'Últimos {rem} km para {n}.',
     'Solo {rem} km separan a {n} de la meta.',
+    'A {rem} km de meta, {n} sigue a lo suyo.',
+    'A {rem} km de meta, con {t} en el reloj.',
   ],
   quedan_sub: [
     'Quedan {rem} km, y en ellos todavía {nsub}.',
@@ -682,6 +689,7 @@ export const FRASES = {
     'Quedan 3 km. La meta está a la vuelta de la esquina.',
     '¡Solo tres! {n} encara el final.',
     'Tres kilómetros y se acabó. ¡Vamos!',
+    'Tres kilómetros. Llega el momento de la verdad para {n}.',
   ],
   quedan1: [
     '¡ÚLTIMO KILÓMETRO!',
@@ -911,6 +919,7 @@ export const FRASES = {
     '{n} ha completado ya {km} km de los {tot} previstos.',
     '{km} km cubiertos, a {avg} km/h de media.',
     'Vamos por el km {km}. A {n} le quedan {rem}.',
+    '¿Por dónde va {n}? Km {km}, y le quedan {rem}.',
   ],
   situacion_out: [
     '{n} lleva {km} km y {t} desde que empezó.',
@@ -1047,6 +1056,9 @@ export const FRASES = {
     'Jornada tranquila hasta ahora. Cuando haya novedades, las contamos.',
     'Un saludo a quienes se acaban de conectar. Estamos con {n}.',
     'La jornada sigue su curso.',
+    '¿Quién se anima a dejarle un mensaje a {n}? Lo leerá al terminar.',
+    '¿Os habéis fijado en el perfil de abajo? Ahí se ve todo lo que queda.',
+    'Muchos ya nos seguís desde el principio. Gracias por la compañía.',
   ],
   luna: [
     'Recordamos que {n} avanza por la Luna. Aquí el paisaje no tiene comparación.',
@@ -1312,6 +1324,7 @@ export const FRASES = {
     'Fin del directo. {n} leerá ahora todos vuestros mensajes. ¡Gracias!',
     'Bajamos el micrófono. ¡Qué jornada! Gracias por seguirla con nosotros.',
     'Se acaba la retransmisión con {n} en meta. ¡Nos vemos en la siguiente!',
+    'Por aquí nos quedamos. Gracias por acompañar a {n} hasta la meta.',
   ],
   fin_in: [
     'Termina la sesión de {n}. ¡Gracias por acompañarnos!',
@@ -1320,6 +1333,7 @@ export const FRASES = {
     'Se acaba la sesión. Buen trabajo de {n}. ¡Hasta la próxima!',
     'Cerramos el micrófono. {n} termina con {km} km. ¡Gracias!',
     'Sesión terminada. Si {n} vuelve a entrenar, el directo aparecerá aquí solo.',
+    'Por aquí nos quedamos hoy. Gracias por acompañar a {n}.',
   ],
   fin_out: [
     'El directo se ha cerrado: ha dejado de llegar señal del GPS. Si {n} vuelve a emitir, aparecerá aquí solo.',

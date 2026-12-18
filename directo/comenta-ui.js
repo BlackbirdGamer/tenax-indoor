@@ -3,7 +3,7 @@
 // transparente. El botón «–» lo recoge (queda solo el micrófono, que se ilumina cuando hay algo nuevo) y la
 // elección se recuerda. Opcional: leerlo en voz alta con la voz del propio aparato (apagado por defecto).
 // Todo va protegido: si algo falla aquí, el directo sigue igual.
-import { Comentarista } from './comenta.js?v=4';
+import { Comentarista } from './comenta.js?v=5';
 import { HITOS } from '../js/hitos.js?v=214c';
 import { EMBLEMS } from '../js/emblems.js?v=214';
 
@@ -97,7 +97,7 @@ export function initComenta({ $ }) {
   const estudia = safe((o, e) => {
     estudio?.stop(); estudio = null;
     if (o.mode === 'out' || o.planet || !(o.pts?.length > 1)) return;
-    import('./comenta-estudio.js?v=4').then((m) => {
+    import('./comenta-estudio.js?v=5').then((m) => {
       if (eng !== e) return;
       estudio = m.estudiar(o.pts, { pos: () => e.prev?.d || 0, onUpdate: safe((list, st) => { if (eng === e) e.setLugares(list, st.done, now()); }) });
     }).catch((err) => console.warn('Comentarista: estudio del recorrido no disponible', err));

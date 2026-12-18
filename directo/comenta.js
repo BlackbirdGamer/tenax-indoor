@@ -14,7 +14,7 @@
 //  · Habla poco y a tiempo: un comentario cada minuto o dos, y siempre en los momentos importantes.
 //
 // Sin DOM: recibe datos y devuelve frases. Así se prueba entero en Node (tools/comenta-test.mjs).
-import { FRASES, SITIOS, PROHIBIDAS } from './comenta-frases.js?v=4';
+import { FRASES, SITIOS, PROHIBIDAS } from './comenta-frases.js?v=5';
 
 const nf1 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const nf0 = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 });

@@ -30,6 +30,7 @@ for (const [k, list] of Object.entries(FRASES)) {
     if (ESTILO_FICHA.test(f)) fail(`estilo: empieza como una ficha en ${k}: ${f}`);
     if ((f.match(/¡/g) || []).length > (/^meta|^quedan1$/.test(k) ? 3 : 1)) fail(`estilo: más de una exclamación en ${k}: ${f}`);
     if (f.replace(/^@b /, '').length > 150) fail(`estilo: frase demasiado larga en ${k}: ${f}`);
+    if ((f.match(/\{(v|g|km|rem|tot|alt|up|left|len|gain|gmed|gmax|top|restc|t|avg|dist|p|hr|cad|bat|min|vam|desn|hh|ele|off)\}/g) || []).length > 3) fail(`estilo: más de tres cifras en ${k}: ${f}`);
     if (!f.startsWith('@b ') && /pedal|\bbici|\brueda\b|piñon|desarrollo|rodar\b/i.test(f)) fail(`frase de bici sin @b en ${k}: ${f}`);
   }
 }
