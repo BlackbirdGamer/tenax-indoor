@@ -1,0 +1,3 @@
+Dataset of Motion Capture of Cyclists, Kyriakou P. et al., Zenodo, doi 10.5281/zenodo.10668611, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+
+Los .bvh originales van comprimidos: un .zip por participante, con el nombre de su carpeta (p. ej. 1_RB_M42_20230719_PK.zip contiene 1_RB_M42_20230719_PK.bvh). Sin cambios respecto al banco original.
