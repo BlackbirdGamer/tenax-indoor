@@ -24,6 +24,7 @@ import { Facades } from './facades.js?v=184';
 import { ToonWeather } from './weather-toon.js?v=184';
 import { TenaxBrand } from './tenax-brand.js?v=184';
 import { Peloton3D } from './peloton3d.js?v=184';
+import { sigpacTile, sigpacCovers } from './sigpac.js?v=184';
 // Suelo del campo según la ortofoto (ver soilClass): verde, verde amarillento, rastrojo, arado, descampado, monte, roca
 const SOIL = ['#9cc56b', '#b2c274', '#d6c57c', '#c9a77c', '#d9cba6', '#8fae60', '#c6bfae'].map((h) => new THREE.Color(h));
 
@@ -94,6 +95,15 @@ const ROADS = {
 // Campo sin cartografiar: parcelas de cultivo (la 3 es olivar, con olivos en filas)
 const FIELDS = ['#9cc56b', '#d6c57c', '#c9a77c', '#c4b98c', '#b2c274', '#a9c46e'].map((h) => new THREE.Color(h));
 const FIELD = 70; // tamaño de parcela (m)
+// Recintos del SIGPAC sin ortofoto: colores por uso (varios tonos; cada parcela toma uno)
+const PARCEL = {
+  arable: ['#d6c57c', '#c9a77c', '#c4b98c', '#9cc56b', '#d9c98e'], pasto: ['#b2c274', '#a9c46e', '#bcc27c'],
+  dehesa: ['#b5bd78', '#a7bd6c'], matorral: ['#9fb46a', '#a3ad6e'], forestal: ['#8fae60', '#86a65a'],
+  improductivo: ['#c6bfae', '#bdb49e'], olivar: ['#cdb88e', '#c9b58a', '#d2bf94'], vina: ['#c2b97c', '#c9ba80'],
+  frutal: ['#b8c07a', '#adbd72'],
+};
+for (const k in PARCEL) PARCEL[k] = PARCEL[k].map((h) => new THREE.Color(h));
+const TMP_C = new THREE.Color();
 const fieldOf = (x, z) => { const u = x * 0.94 + z * 0.34, w = z * 0.94 - x * 0.34; return Math.floor(hash(Math.floor(u / FIELD), Math.floor(w / (FIELD * 1.4))) * FIELDS.length); };
 const WALLS = ['#f7f3ea', '#f4efe4', '#efe6d4', '#f6f1e8', '#e9dcc4', '#f2e4c9', '#e3e6ea', '#f1ece2'];
 const ROOF_TILE = ['#c8623f', '#b9583a', '#cf6d48', '#bd5f3d'];
@@ -424,6 +434,7 @@ export class SceneCartoon {
     // y alturas LiDAR de los edificios (forma y altura reales)
     this.lidar = !this.noLidar && lidarCovers(route.lat[0], route.lon[0]) ? new Lidar() : null;
     this.mdt = !this.noMdt && mdtCovers(route.lat[0], route.lon[0]);
+    this.sigpac = !this.noSigpac && sigpacCovers(route.lat[0], route.lon[0]);
     // y color real de las fachadas desde las fotos a pie de calle de Mapillary (si el usuario puso su clave)
     this.facades = this.mlyToken ? new Facades(this.mlyToken) : null;
     this.kx = 111320 * Math.cos((this.lat0 * Math.PI) / 180);
@@ -1478,6 +1489,7 @@ export class SceneCartoon {
         };
         if (t.ready) apply(); else t.p.then(apply);
       });
+      const sigP = this.sigpac ? sigpacTile(tx, ty).catch(() => null) : null;
       let mvt = null;
       if (this.mvtUrl) {
         for (let a = 1; a <= 3 && !mvt; a++) {
@@ -1496,7 +1508,9 @@ export class SceneCartoon {
       await this._routeProfile();
       await this._osmDetails();
       if (gen !== this.gen) return; // la ruta cambió mientras tanto
-      t.data = this._prepTile(tx, ty, mvt || {});
+      const sig = sigP ? await sigP : null;
+      if (gen !== this.gen) return;
+      t.data = this._prepTile(tx, ty, mvt || {}, sig);
       this._profile(tx, ty, t.data);
       t.ready = true;
       this.pendingTiles--;
@@ -1613,7 +1627,7 @@ export class SceneCartoon {
   }
 
   // Pasa los rasgos del mapa a metros y los ordena por trozo
-  _prepTile(tx, ty, mvt) {
+  _prepTile(tx, ty, mvt, sig = null) {
     const conv = (ring, ext) => {
       const out = new Float32Array(ring.length);
       for (let k = 0; k < ring.length; k += 2) {
@@ -1690,10 +1704,23 @@ export class SceneCartoon {
         }
       }
     };
+    // Recintos del SIGPAC (España): parcelas reales con su uso. Van debajo de todo lo del mapa: no pintan un color
+    // fijo, dicen qué cultivo hay y dónde están las lindes (ver la pintura del campo y los árboles)
+    for (const r of sig || []) {
+      const rings = r.rings.map((g) => {
+        const out = new Float32Array(g.length);
+        for (let k = 0; k < g.length; k += 2) { const [x, z] = this.xz(y2lat(g[k + 1]), x2lon(g[k])); out[k] = x; out[k + 1] = z; }
+        return out;
+      });
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      const o = rings[0];
+      for (let k = 0; k < o.length; k += 2) { x0 = Math.min(x0, o[k]); x1 = Math.max(x1, o[k]); z0 = Math.min(z0, o[k + 1]); z1 = Math.max(z1, o[k + 1]); }
+      areas.push({ cls: 'parcel', use: r.use, pid: r.pid, tint: hash(r.pid.length * 7.31, [...r.pid].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 100003), ang: r.ang, kind: -1, rings, x0, x1, z0, z1, crisp: false });
+    }
     // Orden: lo que va después pinta encima
     addAreas('landuse', 0); addAreas('landcover', 1); addAreas('park', 2); addAreas('water', 3);
     // Prioridad: zonas urbanas genéricas debajo; pistas, parques y agua encima
-    const PRI = { residential: 0, commercial: 0, retail: 0, industrial: 0, farmland: 1, orchard: 1, vineyard: 1, grass: 2, rock: 2, sand: 2, wetland: 2, ice: 2, wood: 3, cemetery: 3, park: 4, pitch: 5, track: 6, water: 7 };
+    const PRI = { parcel: -1, residential: 0, commercial: 0, retail: 0, industrial: 0, farmland: 1, orchard: 1, vineyard: 1, grass: 2, rock: 2, sand: 2, wetland: 2, ice: 2, wood: 3, cemetery: 3, park: 4, pitch: 5, track: 6, water: 7 };
     areas.sort((a, b) => (PRI[a.cls] ?? 1) - (PRI[b.cls] ?? 1));
     // Nombres: calles y caminos, pueblos, y lugares conocidos (estadios, parques…)
     const named = [];
@@ -2338,10 +2365,11 @@ export class SceneCartoon {
         // vértice bajaba al fondo del cauce y el camino quedaba colgado 2-3 m sobre un hoyo)
         if (wet && !this._pathCells()?.has(gi * 8388608 + gj)) pos[v * 3 + 1] = Math.min(pos[v * 3 + 1], this.waterAt(x, z) - h0 - 0.3);
       }
-      let cl = GROUND.base;
+      let cl = GROUND.base, par = null;
       for (const a of areas) {
         if (a.crisp || x < a.x0 || x > a.x1 || z < a.z0 || z > a.z1) continue;
         if (!inPoly(a.rings, x, z)) continue;
+        if (a.cls === 'parcel') { par = a; continue; }
         // agua solo en el fondo del cauce: en la ladera de una garganta, roca (no láminas azules subiendo)
         if (a.cls === 'water' && pos[v * 3 + 1] + h0 > this.waterAt(x, z) + 2.5) { cl = GROUND.rock; continue; }
         cl = GROUND[a.cls] || cl;
@@ -2349,7 +2377,10 @@ export class SceneCartoon {
       if (cl === GROUND.base && sub.buildings.length < 12) {
         // campo sin cartografiar: el tipo de suelo que se ve en la ortofoto (media de ~8 m); sin foto, parcelas
         const so = this.ortho ? this.ortho.soil(y2lat(gj / G), x2lon(gi / G), 3) : -1;
-        if (so >= 0) { cl = SOIL[so]; rural[v] = 2; } else { cl = FIELDS[fieldOf(x, z)]; rural[v] = 1; }
+        if (so >= 0) { cl = SOIL[so]; rural[v] = 2; } else if (par) { cl = PARCEL[par.use][Math.floor(par.tint * PARCEL[par.use].length)]; rural[v] = 3; } else { cl = FIELDS[fieldOf(x, z)]; rural[v] = 1; }
+        // Lindes del SIGPAC: cada parcela con su tono (±5 %), para que se vean sus límites reales aunque el suelo
+        // de la foto sea parecido a un lado y otro
+        if (par) cl = TMP_C.copy(cl).multiplyScalar(0.95 + par.tint * 0.1);
       }
       // Regla de cortados: donde el relieve es muy empinado (> 40°: tajos, gargantas, peñas) se ve roca, nunca
       // hierba, cultivo ni suelo de pueblo pegado a la pared
@@ -2954,6 +2985,33 @@ export class SceneCartoon {
       const kind = olive ? 1 : r < 0.06 ? 0 : 2;
       trees.push([x + (olive ? 0 : (r - 0.5) * 6), z + (olive ? 0 : (hash(z, x * 3) - 0.5) * 6), olive ? 0.5 + r * 0.15 : 0.8 + r * 6, hash(z, x), kind]);
     }
+    // Cultivos leñosos del SIGPAC: olivos, frutales y viñas en filas, solo en los recintos con ese uso declarado, con
+    // las filas paralelas al lado más largo de la parcela (como se plantan). Nunca en la trayectoria ni en caminos.
+    const CROP = { olivar: [7, 7, 1], frutal: [5.5, 5.5, 0], vina: [3.2, 2.2, 2] };
+    let vines = 0;
+    for (const a of areas) {
+      const cs = a.cls === 'parcel' && CROP[a.use];
+      if (!cs) continue;
+      const x0 = Math.max(a.x0, X0), x1 = Math.min(a.x1, X1), z0 = Math.max(a.z0, Z0), z1 = Math.min(a.z1, Z1);
+      if (x0 >= x1 || z0 >= z1) continue;
+      const [su, sw, kind] = cs, co = Math.cos(a.ang), si = Math.sin(a.ang);
+      let u0 = Infinity, u1 = -Infinity, w0 = Infinity, w1 = -Infinity;
+      for (const [cx, cz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
+        const u = cx * co + cz * si, w = -cx * si + cz * co;
+        u0 = Math.min(u0, u); u1 = Math.max(u1, u); w0 = Math.min(w0, w); w1 = Math.max(w1, w);
+      }
+      for (let w = Math.ceil(w0 / sw) * sw; w < w1; w += sw) for (let u = Math.ceil(u0 / su) * su; u < u1; u += su) {
+        if (kind === 2 ? vines > 2500 : trees.length > 3400) break;
+        const x = u * co - w * si, z = u * si + w * co;
+        if (x < x0 || x >= x1 || z < z0 || z >= z1 || !inPoly(a.rings, x, z) || !free(x, z)) continue;
+        if (kind === 2 && !this.nearestRoute(x, z, 150)) continue; // las viñas, muy densas, solo cerca de la ruta
+        if (this.nearestRoute(x, z, 7) || this._nearPath(x, z, 4)) continue;
+        const r = hash(x * 5, z * 9);
+        if (r < 0.03) continue; // alguna marra
+        trees.push([x, z, kind === 1 ? 0.5 + r * 0.15 : kind === 2 ? 0.45 + r * 0.1 : 0.5 + r * 0.2, hash(z, x), kind]);
+        if (kind === 2) vines++;
+      }
+    }
     // Lindes: árboles y matorrales a los lados de caminos y pistas de campo
     for (const rd of sub.roads) {
       if (rd.cls !== 'track' && rd.cls !== 'path' && rd.cls !== 'minor') continue;
@@ -2974,7 +3032,7 @@ export class SceneCartoon {
     // en el campo junto a la ruta que el mapa no marca como bosque o parque. Celdas de 4 m: árbol si al menos 4 de
     // 9 muestras (cada 1,3 m) son copa verde oscura.
     if (this.ortho) {
-      const treed = (x, z) => areas.some((a) => (a.cls === 'wood' || a.cls === 'park' || a.cls === 'orchard' || a.cls === 'scrub') && x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && inPoly(a.rings, x, z));
+      const treed = (x, z) => areas.some((a) => (a.cls === 'wood' || a.cls === 'park' || a.cls === 'orchard' || a.cls === 'scrub' || (a.cls === 'parcel' && CROP[a.use])) && x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && inPoly(a.rings, x, z));
       const orthoRural = (x, z) => {
         const i = Math.round(((x - X0) / (X1 - X0)) * N), j = Math.round(((z - Z0) / (Z1 - Z0)) * N);
         return i >= 0 && j >= 0 && i <= N && j <= N && rural[j * (N + 1) + i] === 2;

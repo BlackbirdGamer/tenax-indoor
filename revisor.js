@@ -36,6 +36,7 @@ async function main() {
   if (Q.get('sinfoto')) s.noOrtho = true;
   if (Q.get('mdt') === '0') s.noMdt = true; // para comparar con el relieve de 30 m
   if (Q.get('mdtr')) globalThis.MDT_R = +Q.get('mdtr');
+  if (Q.get('sigpac') === '0') s.noSigpac = true; // para comparar sin los recintos del SIGPAC
   await initSinGL(s);
   s.mlyToken = Q.get('mly') || '';
   s.setRoute(route, 'carretera');
