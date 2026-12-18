@@ -642,16 +642,18 @@ class TenaxField extends WatchUi.DataField {
         var c = gradeColor(g10 / 10);
         dc.setColor(c, Graphics.COLOR_TRANSPARENT);
         dc.fillRectangle(x, y, w, h);
-        dc.setColor(c == 0xFFFF00 || c == 0x00FF00 ? Graphics.COLOR_BLACK : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(c == 0xFFFF00 || c == 0xFFAA00 ? Graphics.COLOR_BLACK : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x + w / 2, y + 1, Graphics.FONT_XTINY, txt, Graphics.TEXT_JUSTIFY_CENTER);
     }
-    // Colores de pendiente (como ClimbPro): verde < 3 %, amarillo 3-6, naranja 6-9, rojo 9-12, granate ≥ 12
+    // Colores de pendiente (pedido del CEO): verde = poca pendiente (< 3 %, también bajadas), amarillo 3-6, naranja 6-9,
+    // rojo 9-12, morado 12-15 y negro desde 15 %
     private function gradeColor(g as Number) as Number {
-        if (g < 3) { return g < 0 ? 0x555555 : 0x00AA00; }
+        if (g < 3) { return 0x00AA00; }
         if (g < 6) { return 0xFFFF00; }
         if (g < 9) { return 0xFFAA00; }
         if (g < 12) { return 0xFF0000; }
-        return 0xAA0000;
+        if (g < 15) { return 0xAA00FF; }
+        return 0x000000;
     }
 
     // Etiqueta TENAX con el punto del directo, quién te ve y los mensajes esperando
