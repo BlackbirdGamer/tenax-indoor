@@ -3,9 +3,9 @@
 // ruta: todo se coloca fuera de la calzada (con su anchura real del mapa), no se mete en edificios ni en otra pasada
 // de la propia ruta, y se apoya en el suelo que haya en cada pata. Se crea al acercarse y se quita al dejarlo atrás.
 import * as THREE from 'three';
-import { makeFeed, tickPeople } from './feed.js?v=190';
-import { RoadFans } from './fans.js?v=190';
-import { BRANDS } from './shop-brands.js?v=190';
+import { makeFeed, tickPeople } from './feed.js?v=191';
+import { RoadFans } from './fans.js?v=191';
+import { BRANDS } from './shop-brands.js?v=191';
 
 const OLIVE = '#4b5320', OLIVE_D = '#353b16', ORANGE = '#ff6a13', WHITE = '#f6f6f2', INK = '#17181b';
 const WORD = BRANDS.find((b) => b.id === 'tenax')?.word;

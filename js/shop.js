@@ -1,10 +1,10 @@
 // Tienda: puntos TENAX, compras y lo equipado (todo en este dispositivo), y su pantalla con vista previa 3D.
-import { history } from './store.js?v=190';
-import { achvPoints } from './achievements.js?v=190';
-import { BRANDS } from './shop-brands.js?v=190';
-import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS, GROUPS, BRAND_INFO, PATTERN_NAME } from './shop-data.js?v=190';
-import { itemIcon } from './shop-icons.js?v=190';
-import { streetOn, streetLook, dressStreet } from './street.js?v=190';
+import { history } from './store.js?v=191';
+import { achvPoints } from './achievements.js?v=191';
+import { BRANDS } from './shop-brands.js?v=191';
+import { ITEMS, ITEM, SLOTS, RARITY, DEFAULT_COLORS, GROUPS, BRAND_INFO, PATTERN_NAME } from './shop-data.js?v=191';
+import { itemIcon } from './shop-icons.js?v=191';
+import { streetOn, streetLook, dressStreet } from './street.js?v=191';
 
 const KEY = 'rodillo3d.shop';
 export const WELCOME_POINTS = 300;
@@ -38,6 +38,19 @@ export function equipped() {
     eq[sl.id] = id && ITEM[id] && owns(s, ITEM[id]) ? id : ITEMS.find((i) => i.slot === sl.id && i.price === 0)?.id;
   }
   return eq;
+}
+
+// La bici que sale en Inicio junto al ciclista: la última que se compró o equipó en la tienda. Si nunca se ha tocado
+// ninguna, la que no sea de serie; si las dos son de serie, la del tipo de bici de los ajustes (fallback).
+function markBike(s, it) { if (it.slot === 'bici_carretera' || it.slot === 'bici_montana') s.lastBike = it.slot === 'bici_montana' ? 'montana' : 'carretera'; }
+export function homeBikeKind(fallback = 'carretera') {
+  const s = shopState();
+  if (s.lastBike === 'carretera' || s.lastBike === 'montana') return s.lastBike;
+  const eq = equipped(), def = (sl) => ITEMS.find((i) => i.slot === sl && i.price === 0)?.id;
+  const road = eq.bici_carretera !== def('bici_carretera'), mtb = eq.bici_montana !== def('bici_montana');
+  if (road && !mtb) return 'carretera';
+  if (mtb && !road) return 'montana';
+  return fallback;
 }
 
 // ---------- pantalla ----------
@@ -98,11 +111,11 @@ export function initShop() {
       if (confirmId !== it.id) { confirmId = it.id; sel = it.id; return renderShop(); }
       if (points() < it.price) return renderShop();
       if (!s.owned.includes(it.id)) { s.owned.push(it.id); s.spent += it.price; }
-      s.equip[it.slot] = it.id; saveState(s);
+      s.equip[it.slot] = it.id; markBike(s, it); saveState(s);
       confirmId = null; sel = null;
       $('shop-msg').textContent = `¡Comprado! ${it.name} ya está equipado.`;
     } else if (act === 'equip') {
-      s.equip[it.slot] = it.id; saveState(s); sel = null; confirmId = null;
+      s.equip[it.slot] = it.id; markBike(s, it); saveState(s); sel = null; confirmId = null;
       $('shop-msg').textContent = `${it.name} equipado.`;
     } else if (act === 'cancel') {
       confirmId = null;
@@ -233,8 +246,8 @@ export function releaseShopPreview() { try { preview?.release(); } catch (e) { /
 async function makePreview(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS } = await import('./rider-params.js?v=190');
-  const { applyKit } = await import('./kit.js?v=190');
+  const { RIDER_PARAMS } = await import('./rider-params.js?v=191');
+  const { applyKit } = await import('./kit.js?v=191');
   const ac = new AbortController(); // para quitar sus escuchas al liberarlo
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));

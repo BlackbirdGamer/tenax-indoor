@@ -4,9 +4,9 @@
 // delante, lo que le falta por subir y su llegada estimada. Vale con el botón de exterior (GPS del móvil) y con
 // los GPS y relojes (el puente guarda la carrera junto al enlace del dispositivo).
 // Se aplica desde 12 h antes de la salida hasta 24 h después; sin fecha, hasta que se quite.
-import { parseGpx, fillMissingElevation, buildRoute } from './gpx.js?v=190';
-import { parseFit, parseTcxActivity } from './activity.js?v=190';
-import { routePoints } from './live.js?v=190';
+import { parseGpx, fillMissingElevation, buildRoute } from './gpx.js?v=191';
+import { parseFit, parseTcxActivity } from './activity.js?v=191';
+import { routePoints } from './live.js?v=191';
 
 const KEY = 'rodillo3d.liveRace';
 const BEFORE = 12 * 3600e3, AFTER = 24 * 3600e3;
