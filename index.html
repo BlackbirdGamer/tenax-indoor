@@ -13,16 +13,16 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=206" rel="stylesheet" />
-  <link href="css/mobile.css?v=206" rel="stylesheet" />
-  <link href="css/update.css?v=206" rel="stylesheet" />
+  <link href="css/style.css?v=207" rel="stylesheet" />
+  <link href="css/mobile.css?v=207" rel="stylesheet" />
+  <link href="css/update.css?v=207" rel="stylesheet" />
   <link rel="stylesheet" href="css/livechat.css?v=1" />
-  <link href="css/achv.css?v=206" rel="stylesheet" />
-  <link href="css/shell.css?v=206" rel="stylesheet" />
-  <link href="css/account.css?v=206" rel="stylesheet" />
-  <link href="css/rings.css?v=206" rel="stylesheet" />
-  <script src="js/mobile.js?v=206"></script>
-  <link href="css/compe.css?v=206" rel="stylesheet" />
+  <link href="css/achv.css?v=207" rel="stylesheet" />
+  <link href="css/shell.css?v=207" rel="stylesheet" />
+  <link href="css/account.css?v=207" rel="stylesheet" />
+  <link href="css/rings.css?v=207" rel="stylesheet" />
+  <script src="js/mobile.js?v=207"></script>
+  <link href="css/compe.css?v=207" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -848,17 +848,21 @@
       <div class="vw-btns">
         <button id="vw-start" title="Ir al inicio">⏮</button>
         <form id="vw-goto" class="vw-goto" title="Ir directamente a un kilómetro del recorrido"><input id="vw-goto-km" type="number" inputmode="decimal" min="0" step="0.1" placeholder="km" aria-label="Kilómetro al que ir" /><button type="submit">Ir</button></form>
-        <button id="vw-back1k" title="Atrás 1 km">−1 km</button>
-        <button id="vw-back" title="Atrás 100 m">−100 m</button>
+        <button data-vwj="-1000" title="Atrás 1 km">−1 km</button>
+        <button data-vwj="-500" title="Atrás 500 m">−500 m</button>
+        <button data-vwj="-200" title="Atrás 200 m">−200 m</button>
+        <button data-vwj="-100" title="Atrás 100 m">−100 m</button>
         <button id="vw-play" class="primary">▶ Recorrer</button>
-        <button id="vw-fwd" title="Adelante 100 m">+100 m</button>
-        <button id="vw-fwd1k" title="Adelante 1 km">+1 km</button>
         <select id="vw-speed" title="Velocidad del recorrido">
-          <option value="15">Lento</option>
-          <option value="60" selected>Normal</option>
+          <option value="15" selected>Lento</option>
+          <option value="60">Normal</option>
           <option value="200">Rápido</option>
           <option value="600">Muy rápido</option>
         </select>
+        <button data-vwj="100" title="Adelante 100 m">+100 m</button>
+        <button data-vwj="200" title="Adelante 200 m">+200 m</button>
+        <button data-vwj="500" title="Adelante 500 m">+500 m</button>
+        <button data-vwj="1000" title="Adelante 1 km">+1 km</button>
         <select id="vw-cam" title="Cámara">
           <option value="rider" selected>Cámara: personaje</option>
           <option value="chase">Cámara: detrás alto</option>
@@ -957,9 +961,9 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/account.js?v=206"></script>
-  <script type="module" src="js/app.js?v=206"></script>
-  <script src="js/update.js?v=206" defer></script>
-  <script src="js/shell.js?v=206" defer></script>
+  <script type="module" src="js/account.js?v=207"></script>
+  <script type="module" src="js/app.js?v=207"></script>
+  <script src="js/update.js?v=207" defer></script>
+  <script src="js/shell.js?v=207" defer></script>
 </body>
 </html>

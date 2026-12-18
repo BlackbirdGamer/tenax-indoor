@@ -1,6 +1,11 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.132", "fecha": "2026-12-18", "novedades": [
+      "Visor: en el ordenador, la fila de botones se arrastra con el ratón (clic y arrastrar)",
+      "Visor: saltos de 100, 200 y 500 m y 1 km, atrás y adelante",
+      "Visor: empieza siempre en «Lento» y la velocidad va pegada al botón Recorrer"
+    ] },
     { "version": "v0.9.131", "fecha": "2026-12-18", "novedades": [
       "Arreglado: al entrar con tu cuenta en un aparato nuevo, ahora se respetan el canal del directo y los ajustes que ya tenías en la cuenta"
     ] },

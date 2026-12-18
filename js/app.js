@@ -1,39 +1,39 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=206';
-import { BikePhysics } from './physics.js?v=206';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=206';
-import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=206';
-import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=206';
-import { readActivityFiles, summarize } from './activity.js?v=206';
-import { Scene3D } from './scene.js?v=206';
-import { Hud, toast } from './hud.js?v=206';
-import { download, buildTcx } from './tcx.js?v=206';
-import { buildFit } from './fit.js?v=206';
-import { Bridge } from './connect.js?v=206';
-import { PlaceNamer } from './places.js?v=206';
-import { ViewerSim } from './viewsim.js?v=206';
-import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=206';
-import { initCreator } from './creator.js?v=206';
-import { planetOf, toVirtual, PLANET_ROUTES, PLANETS, loadPlanetWindow, planetWindowAt, planetMap, toReal } from './planets.js?v=206';
-import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=206';
-import { TrainerDiag } from './diag.js?v=206';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=207';
+import { BikePhysics } from './physics.js?v=207';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=207';
+import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=207';
+import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=207';
+import { readActivityFiles, summarize } from './activity.js?v=207';
+import { Scene3D } from './scene.js?v=207';
+import { Hud, toast } from './hud.js?v=207';
+import { download, buildTcx } from './tcx.js?v=207';
+import { buildFit } from './fit.js?v=207';
+import { Bridge } from './connect.js?v=207';
+import { PlaceNamer } from './places.js?v=207';
+import { ViewerSim } from './viewsim.js?v=207';
+import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=207';
+import { initCreator } from './creator.js?v=207';
+import { planetOf, toVirtual, PLANET_ROUTES, PLANETS, loadPlanetWindow, planetWindowAt, planetMap, toReal } from './planets.js?v=207';
+import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=207';
+import { TrainerDiag } from './diag.js?v=207';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=206';
-import { Weather, PRESETS } from './weather.js?v=206';
-import { initShop, renderShop, stopShopPreview, releaseShopPreview, points, pointsFor, shopState, setShopState, equipped, homeBikeKind } from './shop.js?v=206';
-import { initAchv, renderAchv, achvCheck, achvOverview, achvSummaryText } from './achievements.js?v=206';
-import { showHome3D, releaseHome3D } from './home3d.js?v=206';
-import { initBoxDrag } from './boxdrag.js?v=206';
-import { ringsHtml, statsHtml, saveGoals } from './homestats.js?v=206';
-import { LiveCast, liveIdentity, liveLink } from './live.js?v=206';
-import { initLiveChat } from './livechat.js?v=206';
-import { ITEMS, ITEM } from './shop-data.js?v=206';
-import { OutdoorRide } from './outdoor.js?v=206';
-import { activeRace, loadRace, initRaceUI } from './race.js?v=206';
-import { Race, fmtHMS, country3 } from './compe.js?v=206';
-import { initCompeUI } from './compe-ui.js?v=206';
-import { flagImg } from './flags.js?v=206';
-import { rescue, routeGpx } from './rescue.js?v=206';
+import { MiniEarth } from './minimap3d.js?v=207';
+import { Weather, PRESETS } from './weather.js?v=207';
+import { initShop, renderShop, stopShopPreview, releaseShopPreview, points, pointsFor, shopState, setShopState, equipped, homeBikeKind } from './shop.js?v=207';
+import { initAchv, renderAchv, achvCheck, achvOverview, achvSummaryText } from './achievements.js?v=207';
+import { showHome3D, releaseHome3D } from './home3d.js?v=207';
+import { initBoxDrag } from './boxdrag.js?v=207';
+import { ringsHtml, statsHtml, saveGoals } from './homestats.js?v=207';
+import { LiveCast, liveIdentity, liveLink } from './live.js?v=207';
+import { initLiveChat } from './livechat.js?v=207';
+import { ITEMS, ITEM } from './shop-data.js?v=207';
+import { OutdoorRide } from './outdoor.js?v=207';
+import { activeRace, loadRace, initRaceUI } from './race.js?v=207';
+import { Race, fmtHMS, country3 } from './compe.js?v=207';
+import { initCompeUI } from './compe-ui.js?v=207';
+import { flagImg } from './flags.js?v=207';
+import { rescue, routeGpx } from './rescue.js?v=207';
 const mini = new MiniEarth('minimap3d');
 mini.onFail = () => { $('minimap3d').hidden = true; $('minimap').hidden = false; };
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
@@ -55,7 +55,7 @@ function miniTick(now) {
 const namer = new PlaceNamer();
 
 // Al subir la versión, añade arriba en novedades.json lo que trae (se enseña antes de actualizar).
-const APP_VERSION = 'v0.9.131';
+const APP_VERSION = 'v0.9.132';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', catastro: true, label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -438,8 +438,8 @@ async function pickRoute(key) {
     const r = PLANET_ROUTES.find((o) => 'p' + o.id === key);
     $('rd-name').textContent = r.name;
     setRouteStatus('Cargando ruta…');
-    try { await loadPlanetWindow(`samples/planet-${r.id}.dem.json?v=206`); } catch (e) { console.warn('Relieve recortado no disponible', e); }
-    const t = await (await fetch(`samples/planet-${r.id}.gpx?v=206`)).text();
+    try { await loadPlanetWindow(`samples/planet-${r.id}.dem.json?v=207`); } catch (e) { console.warn('Relieve recortado no disponible', e); }
+    const t = await (await fetch(`samples/planet-${r.id}.gpx?v=207`)).text();
     if (selectedKey === key) { await loadText(t, r.name, r.name); if (route) route.pid = r.id; }
     return;
   }
@@ -447,12 +447,12 @@ async function pickRoute(key) {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
     setRouteStatus('Cargando ruta…');
-    const r = await fetch(x.file + '?v=206');
+    const r = await fetch(x.file + '?v=207');
     await loadText(await r.text(), x.label, x.label);
     // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=206';
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=207';
     // y los edificios del Catastro, si están preparados (tools/catastro_wfs.py); si no, se piden al pulsar Visor o Pedalear
-    if (route && x.catastro) route.catUrl = x.file.replace(/\.gpx$/, '.catastro.json') + '?v=206';
+    if (route && x.catastro) route.catUrl = x.file.replace(/\.gpx$/, '.catastro.json') + '?v=207';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
@@ -1059,6 +1059,26 @@ const ro = new ResizeObserver(() => {
 ro.observe($('viewer-bar')); ro.observe(document.querySelector('#hud .hudtop')); ro.observe(document.querySelector('#hud .controls'));
 $('vw-panels').onclick = toggleAllPanels;
 // rueda del ratón sobre los botones del visor: desplaza de lado
+// Fila de botones del visor: también se arrastra con el ratón (clic y arrastrar), no solo con el dedo o la rueda.
+{
+  const vb = document.querySelector('#hud .vw-btns');
+  let x0 = 0, s0 = 0, down = false, moved = false;
+  vb.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('select, input')) return;
+    down = true; moved = false; x0 = e.clientX; s0 = vb.scrollLeft;
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!down) return;
+    const dx = e.clientX - x0;
+    if (!moved && Math.abs(dx) < 6) return;
+    moved = true; vb.classList.add('dragging'); vb.scrollLeft = s0 - dx; e.preventDefault();
+  });
+  const end = () => { if (!down) return; down = false; vb.classList.remove('dragging'); };
+  window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+  // si se ha arrastrado, ese clic no pulsa el botón de debajo
+  vb.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+  vb.addEventListener('dragstart', (e) => e.preventDefault());
+}
 document.querySelector('#hud .vw-btns').addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.currentTarget.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
 
 // ---------- Pantalla táctil: la escena no se mueve al tocarla ----------
@@ -1099,7 +1119,7 @@ async function startSession(m, resume = null) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=206');
+      const { SceneCartoon } = await import('./cartoon.js?v=207');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
@@ -1117,6 +1137,7 @@ async function startSession(m, resume = null) {
     );
   }
   $('hud').classList.toggle('viewer', mode === 'viewer');
+  if (mode === 'viewer') { viewer.speed = 15; $('vw-speed').value = '15'; } // cada vez que se abre el visor, en lento
   $('viewer-bar').hidden = mode !== 'viewer';
   viewer.target = 0; viewer.playing = false; updatePlayBtn();
   scene.mlyToken = settings.mlyToken;
@@ -1392,7 +1413,7 @@ function showAhead(now) {
 }
 
 // ---------- Visor de terreno (sin pedalear) ----------
-const viewer = { target: 0, playing: false, speed: 60, lastStatus: 0 };
+const viewer = { target: 0, playing: false, speed: 15, lastStatus: 0 }; // el visor parte siempre de «Lento»
 function viewerFrame(now, dt) {
   if (viewer.playing) {
     viewer.target = Math.min(route.total, viewer.target + viewer.speed * dt);
@@ -1493,10 +1514,7 @@ $('vw-goto').onsubmit = (e) => {
 };
 function updatePlayBtn() { $('vw-play').textContent = viewer.playing ? '⏸ Pausa' : '▶ Recorrer'; }
 $('vw-start').onclick = () => { viewer.target = 0; };
-$('vw-back1k').onclick = () => viewerJump(-1000);
-$('vw-back').onclick = () => viewerJump(-100);
-$('vw-fwd').onclick = () => viewerJump(100);
-$('vw-fwd1k').onclick = () => viewerJump(1000);
+for (const b of document.querySelectorAll('#hud [data-vwj]')) b.onclick = () => viewerJump(Number(b.dataset.vwj)); // saltos de ±100, 200, 500 m y 1 km
 $('vw-play').onclick = () => { viewer.playing = !viewer.playing; if (viewer.target >= route.total) viewer.target = 0; updatePlayBtn(); };
 $('vw-speed').onchange = (e) => { viewer.speed = Number(e.target.value); };
 $('vw-cam').onchange = (e) => scene.setCameraMode(e.target.value);
