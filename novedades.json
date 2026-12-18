@@ -1,6 +1,9 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.111", "fecha": "2026-12-18", "novedades": [
+      "Ruta 3D: los árboles sueltos, las hileras de árboles, los muros, las vallas y los setos que marca el mapa salen en su sitio junto a la ruta (nunca en tu camino)."
+    ] },
     { "version": "v0.9.110", "fecha": "2026-12-18", "novedades": [
       "Ruta 3D en España: el campo tiene las parcelas reales del SIGPAC, y los olivares, frutales y viñedos salen en filas solo donde de verdad los hay."
     ] },
