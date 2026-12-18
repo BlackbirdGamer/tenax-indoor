@@ -1,0 +1,61 @@
+/* Modo online por ruta (online.js, online-ui.js): tarjeta en «Entrenar en ruta», «N online» en las rutas,
+   salidas en grupo, aviso en la carrera y cuenta atrás de la salida */
+#setup .on-card { background: var(--g-card); border: 1px solid var(--g-line); border-radius: 16px; padding: 12px 14px; margin: 0 0 14px; }
+#setup .on-card[hidden], #setup .on-route[hidden], #setup .on-card [hidden], #setup .on-route [hidden] { display: none !important; }
+#setup .on-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+#setup .on-title { display: flex; align-items: baseline; gap: 8px; font-size: 18px; }
+#setup .on-title small { font-size: 13px; color: var(--g-mut); }
+#setup .on-title small.some { color: #2f7d22; font-weight: 700; }
+#setup .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #3fae2a; margin-right: 6px; vertical-align: 1px; box-shadow: 0 0 0 3px rgba(63,174,42,.18); }
+#setup .dot.off { background: #b3b8a6; box-shadow: none; }
+#setup .on-switch { display: flex; align-items: center; gap: 8px; font-weight: 700; cursor: pointer; min-height: 44px; }
+#setup .on-switch input { appearance: none; -webkit-appearance: none; width: 50px; height: 30px; padding: 0; border-radius: 999px; border: 0; background: #c4c9b4; position: relative; cursor: pointer; transition: background .15s; flex: none; }
+#setup .on-switch input::after { content: ''; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s; }
+#setup .on-switch input:checked { background: var(--g-deep); }
+#setup .on-switch input:checked::after { transform: translateX(20px); }
+#setup .on-what { margin: 6px 0 8px; }
+#setup .on-name { max-width: 340px; margin: 0 0 6px; }
+#setup .on-who { margin: 0 0 8px; color: var(--g-ink); }
+#setup .on-who:empty { display: none; }
+#setup .on-now { display: flex; flex-wrap: wrap; gap: 8px; }
+#setup .on-now p { margin: 0; }
+#setup .on-room { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px 0 12px; border-radius: 999px; background: #fff; border: 1.5px solid var(--g-deep); font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#setup .on-room i { width: 8px; height: 8px; border-radius: 50%; background: #3fae2a; flex: none; }
+#setup .on-room b { color: #2f7d22; }
+#setup .on-card .rl-head { margin: 12px 2px 6px; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--g-mut); }
+#setup .on-meet { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: #fff; border: 1px solid var(--g-line); border-radius: 12px; padding: 8px 12px; margin: 0 0 6px; }
+#setup .on-meet > span:first-child { display: flex; flex-direction: column; min-width: 0; }
+#setup .on-meet small { color: var(--g-mut); font-size: 13px; }
+#setup .on-meet .on-live { color: #2f7d22; }
+#setup .on-acts { display: flex; gap: 6px; }
+#setup .on-acts button { min-height: 38px; padding: 0 12px; font-size: 14px; }
+#setup .on-badge { display: inline-block; margin-left: 8px; padding: 1px 8px 2px; border-radius: 999px; background: #e3f4dd; color: #256b19; font: 700 12px/1.4 system-ui, sans-serif; vertical-align: 2px; white-space: nowrap; }
+#setup .on-route { background: var(--g-card); border: 1px solid var(--g-line); border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; }
+#setup .on-route p { margin: 0 0 8px; }
+#setup .on-meet-new { min-height: 40px; font-size: 14px; }
+#setup .on-meet-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 10px; align-items: end; margin-top: 10px; }
+#setup .on-meet-form p { grid-column: 1 / -1; margin: 0; }
+
+/* Pedaleando: cuánta gente hay contigo */
+.on-chip { position: fixed; top: 118px; left: 50%; transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 7px; padding: 5px 13px; border-radius: 999px;
+  background: rgba(16, 22, 32, .78); color: #fff; font: 700 12px/1.2 system-ui, sans-serif; letter-spacing: .04em; white-space: nowrap; pointer-events: none; }
+.on-chip[hidden], .on-hold[hidden] { display: none; }
+/* El aviso «EN DIRECTO» de TENAX Live se veía siempre, aunque no se emitiera (su display tapaba el hidden) */
+.live-badge[hidden] { display: none; }
+.on-chip i { width: 8px; height: 8px; border-radius: 50%; background: #5fd44a; }
+.on-chip.wait i { background: #ffb020; }
+.on-chip.bad i { background: #ff5a4d; }
+.on-chip span { font-weight: 500; opacity: .85; letter-spacing: 0; }
+html.m .on-chip { top: calc(env(safe-area-inset-top) + var(--toph, 120px) + 44px); transform: translateX(-50%) scale(.86); transform-origin: top center; }
+html.m #live-badge[hidden] + .on-chip { top: calc(env(safe-area-inset-top) + var(--toph, 120px) + 12px); }
+/* Cuenta atrás de la salida en grupo */
+.on-hold { position: fixed; left: 50%; top: 24%; transform: translateX(-50%); z-index: 31; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 30px 16px; border-radius: 20px;
+  background: rgba(16, 22, 32, .84); color: #fff; text-align: center; pointer-events: none; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+.on-hold small { font: 700 12px/1.2 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #c9d48f; }
+.on-hold b { font: 800 64px/1 'Barlow Condensed', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.on-hold span { font: 500 14px/1.3 system-ui, sans-serif; opacity: .9; }
+html.m .on-hold b { font-size: 48px; }
+/* Tabla «Ciclistas»: las personas de verdad llevan un punto verde */
+.rd-list li.online .rd-who b::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #5fd44a; margin-right: 5px; vertical-align: 1px; }
+.rd-list li .rd-who em { font: 600 9px/1 system-ui, sans-serif; font-style: normal; color: #ffb36b; margin-left: 5px; text-transform: uppercase; letter-spacing: .04em; }
+.summary-online { margin: 8px 0 0; font-size: 13px; opacity: .85; }

@@ -6,9 +6,9 @@
 // así el perfil que ves aquí es el mismo que vas a subir en el rodillo.
 // El mapa de fondo son las teselas de OpenStreetMap (con su atribución), dibujadas en un lienzo propio: arrastrar
 // para mover, rueda o pellizco para el zoom y un toque para poner un punto.
-import { haversine, buildRoute } from './gpx.js?v=208';
-import { elevationFromTiles } from './dem.js?v=208';
-import { mdtCovers, mdtTile } from './mdt.js?v=208';
+import { haversine, buildRoute } from './gpx.js?v=209';
+import { elevationFromTiles } from './dem.js?v=209';
+import { mdtCovers, mdtTile } from './mdt.js?v=209';
 
 const TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const PROFILES = { road: 'fastbike', gravel: 'gravel', mtb: 'mtb' };
