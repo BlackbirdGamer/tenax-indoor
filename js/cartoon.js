@@ -7,25 +7,26 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=199';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=200';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS, riderSet, coastCrank } from './rider-params.js?v=199';
+import { RIDER_PARAMS, riderSet, coastCrank } from './rider-params.js?v=200';
 const STAND_ROCK = 6 * Math.PI / 180; // vaivén de la bici de pie (el mismo que tools/build_stand_pose.py)
-import { applyKit } from './kit.js?v=199';
-import { ITEM } from './shop-data.js?v=199';
-import { equipped } from './shop.js?v=199';
-import { decodeMvt } from './mvt.js?v=199';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=199';
-import { Ortho, orthoCovers } from './ortho.js?v=199';
-import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=199';
-import { mdtTile, mdtCovers } from './mdt.js?v=199';
-import { Facades } from './facades.js?v=199';
-import { ToonWeather } from './weather-toon.js?v=199';
-import { TenaxBrand } from './tenax-brand.js?v=199';
-import { Peloton3D } from './peloton3d.js?v=199';
-import { sigpacTile, sigpacCovers } from './sigpac.js?v=199';
-import { PLANETS, planetDemTile } from './planets.js?v=199';
+import { applyKit } from './kit.js?v=200';
+import { ITEM } from './shop-data.js?v=200';
+import { equipped } from './shop.js?v=200';
+import { decodeMvt } from './mvt.js?v=200';
+import { catGet, catPut, catParts, catBuildings } from './catcache.js?v=200';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=200';
+import { Ortho, orthoCovers } from './ortho.js?v=200';
+import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=200';
+import { mdtTile, mdtCovers } from './mdt.js?v=200';
+import { Facades } from './facades.js?v=200';
+import { ToonWeather } from './weather-toon.js?v=200';
+import { TenaxBrand } from './tenax-brand.js?v=200';
+import { Peloton3D } from './peloton3d.js?v=200';
+import { sigpacTile, sigpacCovers } from './sigpac.js?v=200';
+import { PLANETS, planetDemTile } from './planets.js?v=200';
 // Suelo del campo según la ortofoto (ver soilClass): verde, verde amarillento, rastrojo, arado, descampado, monte, roca
 const SOIL = ['#9cc56b', '#b2c274', '#d6c57c', '#c9a77c', '#d9cba6', '#8fae60', '#c6bfae'].map((h) => new THREE.Color(h));
 
@@ -144,7 +145,7 @@ function loadTex(url) {
 }
 
 function facadeMaterial(grad) {
-  const tex = loadTex('textures/facades.png?v=199');
+  const tex = loadTex('textures/facades.png?v=200');
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   const m = new THREE.MeshToonMaterial({ vertexColors: true, map: tex, gradientMap: grad });
@@ -174,7 +175,7 @@ function facadeMaterial(grad) {
 // Tejados: textura de teja árabe hecha en Blender (tools/build_roof_tiles.py), repetida cada 2 m.
 // v < -500: azotea lisa (sin teja).
 function roofMaterial(grad) {
-  const tex = loadTex('textures/roof_tiles.png?v=199');
+  const tex = loadTex('textures/roof_tiles.png?v=200');
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 8;
@@ -368,7 +369,7 @@ export class SceneCartoon {
     // Farolas, bancos y árboles modelados en Blender (tools/build_props.py)
     this.props = {};
     try {
-      const gl = await new GLTFLoader().loadAsync('models/props.glb?v=199');
+      const gl = await new GLTFLoader().loadAsync('models/props.glb?v=200');
       gl.scene.traverse((o) => { if (o.isMesh) this.props[o.name] = o.geometry; });
       if (this.props.crown) this.treeGeo.crown = this.props.crown;
       if (this.props.trunk) this.treeGeo.trunk = this.props.trunk;
@@ -1679,97 +1680,167 @@ export class SceneCartoon {
 
   // ---------- Catastro (España) ----------
   // Norma de fuentes oficiales: donde hay un registro público mejor que el mapa colaborativo, se usa ese. En España,
-  // el Catastro (servicio INSPIRE de edificios, abierto) da la planta exacta de cada edificio y su número de plantas
-  // sobre rasante; con eso las casas tienen su forma y su altura reales (3 m por planta). Se pide solo para los
-  // trozos de 500 m que bordean la ruta; si no responde, se sigue con OpenStreetMap.
-  _catastro(tx, ty, onChunk) {
-    const lonA = x2lon(tx), lonB = x2lon(tx + 1), latA = y2lat(ty + 1), latB = y2lat(ty);
-    // España peninsular, Baleares y Canarias (fuera, el servicio no devuelve nada y no se pregunta)
-    const inES = (latB > 35.9 && latA < 43.9 && lonB > -9.4 && lonA < 4.4) || (latB > 27.5 && latA < 29.5 && lonB > -18.3 && lonA < -13.3);
-    if (!inES || this.noCatastro) return;
-    const key = tx + '/' + ty;
+  // el Catastro (servicio INSPIRE de edificios, abierto) da la planta exacta de cada edificio, su número de plantas
+  // sobre rasante, su uso y su año; con eso las casas tienen su forma y su altura reales (3 m por planta).
+  // Se pide por trozos de ~500 m (los de cada tesela a menos de 650 m de la ruta) y en este orden:
+  //   1. el archivo de la ruta ya preparado (samples/<ruta>.catastro.json, tools/catastro_wfs.py), si lo hay;
+  //   2. lo guardado en este aparato de otra vez (IndexedDB, ver catcache.js);
+  //   3. el servicio del Catastro: desde que se pulsa Visor o Pedalear se piden TODOS los trozos de la ruta en
+  //      segundo plano, primero lo que el ciclista tiene delante, dos a la vez como mucho y, si el Catastro dice
+  //      que vamos muy deprisa (403/429), se espera; si sigue sin dejar, se deja de preguntar.
+  // Lo que no llega se queda como hasta ahora (edificios del mapa, OpenStreetMap).
+  _catInES(la0, lo0, la1, lo1) {
+    return (la1 > 35.9 && la0 < 43.9 && lo1 > -9.4 && lo0 < 4.4) || (la1 > 27.5 && la0 < 29.5 && lo1 > -18.3 && lo0 < -13.3);
+  }
+
+  // trozos de la tesela que tocan la ruta: [clave, c, caja [lat0, lon0, lat1, lon1], distancia a lo largo de la ruta]
+  _catChunks(tx, ty) {
+    const out = [];
     for (let cy = 0; cy < SUB; cy++) for (let cx = 0; cx < SUB; cx++) {
       const lo0 = x2lon(tx + cx / SUB), lo1 = x2lon(tx + (cx + 1) / SUB), la0 = y2lat(ty + (cy + 1) / SUB), la1 = y2lat(ty + cy / SUB);
       const [mx, mz] = this.xz((la0 + la1) / 2, (lo0 + lo1) / 2);
       const q = this.nearestRoute(mx, mz, 650);
-      if (!q) continue;
-      // en 4 cuadros de ~250 m: en el centro de un pueblo, un cuadro de 500 m tarda demasiado
-      // por cada cuadro, dos consultas: las partes del edificio (planta y plantas) y el edificio (año y uso)
-      const job = { key, c: cy * SUB + cx, d: q.i * this.route.step, left: 8, res: [], attrs: new Map(), ok: true, onChunk };
-      for (const [a, b] of [[0, 0], [0, 1], [1, 0], [1, 1]]) for (const kind of ['p', 'b']) {
-        (this._catJobs ||= []).push({ job, kind, bbox: [la0 + (la1 - la0) * a / 2, lo0 + (lo1 - lo0) * b / 2, la0 + (la1 - la0) * (a + 1) / 2, lo0 + (lo1 - lo0) * (b + 1) / 2] });
+      if (q) out.push([tx + '/' + ty + '/' + (cy * SUB + cx), cy * SUB + cx, [la0, lo0, la1, lo1], q.i * this.route.step]);
+    }
+    return out;
+  }
+
+  _catastro(tx, ty, onChunk) {
+    if (this.noCatastro || !this._catInES(y2lat(ty + 1), x2lon(tx), y2lat(ty), x2lon(tx + 1))) return;
+    this._catPrefetch();
+    const gen = this.gen;
+    for (const [key, c, box, d] of this._catChunks(tx, ty)) {
+      this._catGet(key, box, d).then((r) => {
+        if (!r || gen !== this.gen || !r[0].length) return;
+        onChunk(c, this._catParts(r));
+      });
+    }
+  }
+
+  // desde Visor o Pedalear, toda la ruta en segundo plano (lo que ya está guardado no se vuelve a pedir)
+  _catPrefetch() {
+    if (this._catPre === this.route) return;
+    this._catPre = this.route;
+    const r = this.route, seen = new Set();
+    for (let i = 0; i < r.n; i += Math.max(1, Math.round(150 / r.step))) {
+      const fx = lon2x(r.lon[i]), fy = lat2y(r.lat[i]);
+      for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
+        const gx = Math.floor(fx * SUB) + a, gy = Math.floor(fy * SUB) + b, tx = Math.floor(gx / SUB), ty = Math.floor(gy / SUB);
+        const k = tx + '/' + ty;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        if (this._catInES(y2lat(ty + 1), x2lon(tx), y2lat(ty), x2lon(tx + 1))) for (const [key, , box, d] of this._catChunks(tx, ty)) this._catGet(key, box, d);
       }
     }
-    const one = async (j) => {
-      const u = 'https://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx?service=WFS&version=2.0.0&request=GetFeature&typeNames=' + (j.kind === 'b' ? 'BU:Building' : 'BU:BuildingPart') + '&srsName=EPSG::4326&bbox=' +
-        j.bbox.map((v) => v.toFixed(6)).join(',') + ',urn:ogc:def:crs:EPSG::4326';
-      for (let a = 1; a <= 2; a++) {
-        const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 45000);
+  }
+
+  // [partes, edificios] de un trozo: del archivo de la ruta, de este aparato o del Catastro (null si no se pudo)
+  _catGet(key, box, d) {
+    const route = this.route;
+    if (this._catFor !== route) this._catReset(route);
+    let p = this._catP.get(key);
+    if (p) return p;
+    this._catStat.want++;
+    p = (async () => {
+      if (this._catBaked) {
+        const b = await this._catBaked;
+        if (b?.trozos?.[key]) return b.trozos[key];
+      }
+      if (this.catOnlyBaked) return null; // el revisor: solo lo preparado, para que todas las pasadas sean iguales
+      const saved = await catGet(key);
+      if (saved) return saved;
+      if (this._catOff) return null;
+      const r = await new Promise((resolve) => { this._catQ.push({ key, box, d, resolve }); this._catPump(); });
+      if (r) catPut(key, r);
+      return r;
+    })().finally(() => { if (this._catFor === route) { this._catStat.done++; this._catProgress(); } });
+    this._catP.set(key, p);
+    return p;
+  }
+
+  _catReset(route) {
+    this._catFor = route; this._catP = new Map(); this._catQ = []; this._catOff = false;
+    this._catStat = { want: 0, done: 0, net: 0, t0: performance.now() };
+    this._catBaked = route.catUrl ? fetch(route.catUrl).then((res) => (res.ok ? res.json() : null)).catch(() => null) : null;
+  }
+
+  _catProgress() {
+    const s = this._catStat;
+    if (s.done === s.want && !s.logged) { s.logged = true; console.info(`Catastro: ${s.want} trozos listos (${s.net} pedidos al Catastro) en ${((performance.now() - s.t0) / 1000).toFixed(0)} s`); }
+  }
+
+  _catPump() {
+    this._catActive ||= 0;
+    const run = async () => {
+      while (this._catQ.length) {
+        if (this._catOff) { for (const j of this._catQ.splice(0)) j.resolve(null); break; }
+        const wait = (this._catPause || 0) - Date.now();
+        if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+        // primero lo que el ciclista tiene delante (no el orden de llegada)
+        const cur = this._curD || 0;
+        let bi = 0, bv = Infinity;
+        this._catQ.forEach((s, k) => { const dd = s.d - cur, v = dd >= -300 ? Math.abs(dd) : 1e6 - dd; if (v < bv) { bv = v; bi = k; } });
+        const j = this._catQ.splice(bi, 1)[0];
+        j.resolve(await this._catFetch(j.box));
+      }
+    };
+    while (this._catActive < 2) { this._catActive++; run().finally(() => this._catActive--); }
+  }
+
+  // un trozo entero; si el servidor tarda (el centro de un pueblo), en cuatro cuartos
+  async _catFetch(box) {
+    const one = async (kind, bb, ms) => {
+      const u = 'https://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx?service=WFS&version=2.0.0&request=GetFeature&typeNames=' + (kind === 'b' ? 'BU:Building' : 'BU:BuildingPart') +
+        '&srsName=EPSG::4326&bbox=' + bb.map((v) => v.toFixed(6)).join(',') + ',urn:ogc:def:crs:EPSG::4326';
+      for (let a = 1; a <= 3; a++) {
+        const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
         try {
           const res = await fetch(u, { signal: ac.signal });
+          if (res.status === 403 || res.status === 429 || res.status === 503) {
+            // vamos demasiado deprisa: se espera; a la tercera seguida, se deja de preguntar en esta salida
+            this._catDenied = (this._catDenied || 0) + 1;
+            if (this._catDenied >= 3) { this._catOff = true; console.warn('El Catastro no deja más consultas ahora: se siguen los edificios del mapa'); return null; }
+            this._catPause = Date.now() + 30000 * this._catDenied;
+            await new Promise((r) => setTimeout(r, 30000 * this._catDenied));
+            continue;
+          }
           if (!res.ok) throw new Error('HTTP ' + res.status);
           const txt = await res.text();
           if (!/FeatureCollection/.test(txt)) throw new Error('respuesta sin edificios');
-          if (j.kind === 'b') return this._parseCatastroB(txt);
-          // cada edificio, en un solo trozo: el de su primer vértice (el servicio da también los que tocan el borde)
-          const [xa, za] = this.xz(j.bbox[2], j.bbox[1]), [xb, zb] = this.xz(j.bbox[0], j.bbox[3]);
-          return this._parseCatastro(txt).filter((b) => { const x = b.rings[0][0], z = b.rings[0][1]; return x >= xa && x < xb && z >= za && z < zb; });
-        } catch (e) { if (a === 2) console.warn('Catastro no disponible', j.bbox, e); }
+          this._catDenied = 0; this._catStat.net++;
+          return kind === 'b' ? catBuildings(txt) : catParts(txt, bb);
+        } catch (e) { if (a >= 2 || this._catOff) return null; }
         finally { clearTimeout(tm); }
       }
       return null;
     };
-    // 3 peticiones a la vez como mucho; primero lo que el ciclista tiene delante (no el orden de llegada)
-    const pump = async () => {
-      while (this._catJobs?.length) {
-        const cur = this._curD || 0;
-        let bi = 0, bv = Infinity;
-        this._catJobs.forEach((s, k) => { const dd = s.job.d - cur, v = dd >= -300 ? Math.abs(dd) : 1e6 - dd; if (v < bv) { bv = v; bi = k; } });
-        const s = this._catJobs.splice(bi, 1)[0], job = s.job;
-        if (!this.tiles.has(job.key) || !job.ok) { job.ok = false; continue; } // ese trozo ya no hace falta
-        const r = await one(s);
-        if (s.kind === 'b') { for (const [id, v] of r || []) job.attrs.set(id, v); } // sin año ni uso se sigue igual
-        else if (!r) job.ok = false; else job.res.push(...r);
-        if (--job.left === 0 && job.ok) {
-          for (const p of job.res) { const v = job.attrs.get(p.bid); if (v) Object.assign(p, v); }
-          job.onChunk(job.c, job.res);
-        }
-      }
-    };
-    this._catActive ||= 0;
-    while (this._catActive < 3) { this._catActive++; pump().finally(() => this._catActive--); }
-  }
-
-  _parseCatastro(txt) {
-    const parts = [];
-    for (const chunk of txt.split('<bu-ext2d:BuildingPart ').slice(1)) {
-      const bid = ((/^gml:id="([^"]+)"/.exec(chunk) || [])[1] || '').replace(/_part\d+$/, '');
-      const fl = Number((/numberOfFloorsAboveGround>\s*(\d+)\s*</.exec(chunk) || [])[1] || 0);
-      if (fl < 1) continue; // patios, piscinas y sótanos: sin volumen sobre el suelo
-      for (const patch of chunk.split(/<gml:(?:PolygonPatch|Polygon)[ >]/).slice(1)) {
-        const rings = [];
-        for (const m of patch.matchAll(/<gml:(exterior|interior)>[\s\S]*?<gml:posList[^>]*>([^<]+)<\/gml:posList>/g)) {
-          const v = m[2].trim().split(/\s+/).map(Number);
-          if (v.length >= 4 && v[0] === v[v.length - 2] && v[1] === v[v.length - 1]) v.length -= 2; // sin repetir el primer punto al final (como el mapa)
-          const r = new Float32Array(v.length);
-          for (let k = 0; k + 1 < v.length; k += 2) { const [x, z] = this.xz(v[k], v[k + 1]); r[k] = x; r[k + 1] = z; }
-          if (m[1] === 'exterior') rings.unshift(r); else rings.push(r);
-        }
-        if (rings.length && rings[0].length >= 6) parts.push({ rings, h: fl * 3 + 0.4, min: 0, floors: fl, src: 'catastro', bid });
-      }
+    const P = await one('p', box, 30000);
+    if (P) { const B = await one('b', box, 30000); return [P, B || {}]; }
+    if (this._catOff) return null;
+    const [la0, lo0, la1, lo1] = box, parts = [], attrs = {};
+    for (const [a, b] of [[0, 0], [0, 1], [1, 0], [1, 1]]) {
+      const q = [la0 + (la1 - la0) * a / 2, lo0 + (lo1 - lo0) * b / 2, la0 + (la1 - la0) * (a + 1) / 2, lo0 + (lo1 - lo0) * (b + 1) / 2];
+      const p = await one('p', q, 60000);
+      if (!p) return null; // un cuarto sin datos: mejor el trozo entero como estaba que medio pueblo
+      parts.push(...p);
+      Object.assign(attrs, (await one('b', q, 60000)) || {});
     }
-    return parts;
+    return [parts, attrs];
   }
 
-  // Edificio entero del Catastro: año de construcción y uso (vivienda, nave agrícola o industrial, oficinas, comercio…)
-  _parseCatastroB(txt) {
+  // de [partes, edificios] (grados) a lo que usa la escena (metros), con el uso y el año de cada edificio
+  _catParts([P, B]) {
     const out = [];
-    for (const chunk of txt.split('<bu-ext2d:Building ').slice(1)) {
-      const id = (/^gml:id="([^"]+)"/.exec(chunk) || [])[1];
-      if (!id) continue;
-      const year = Number((/<bu-core2d:beginning>(\d{4})/.exec(chunk) || [])[1] || 0);
-      const use = ((/currentUse>([^<]+)</.exec(chunk) || [])[1] || '').trim();
-      out.push([id, { year, use }]);
+    for (const [bid, fl, rings] of P) {
+      const rr = rings.map((v) => {
+        const r = new Float32Array(v.length);
+        for (let k = 0; k + 1 < v.length; k += 2) { const [x, z] = this.xz(v[k], v[k + 1]); r[k] = x; r[k + 1] = z; }
+        return r;
+      });
+      const p = { rings: rr, h: fl * 3 + 0.4, min: 0, floors: fl, src: 'catastro', bid };
+      const a = B?.[bid];
+      if (a) { p.year = a[0]; p.use = a[1]; }
+      out.push(p);
     }
     return out;
   }
@@ -2576,7 +2647,7 @@ export class SceneCartoon {
     // Pasillos de calzada/acera/camino: después se baja el terreno que asome por encima de ellos
     const corr = []; this._corr = corr;
     const rcorr = []; // tramos de calzada por los que pasa el ciclista: nada (acera, tierra, otra calle) asoma encima
-    const ribbon = (m, pts, w, dy, color, fixedY) => {
+    const ribbon = (m, pts, w, dy, color, fixedY, clearPath = false) => {
       const dense = densify(pts, 4);
       const L = [], R = [], rows = [], S = Math.max(1, Math.ceil(w / 4)), fixed = [];
       for (let k = 0; k < dense.length; k += 2) {
@@ -2679,7 +2750,19 @@ export class SceneCartoon {
         }
       }
       for (let k = 0; k + 1 < L.length; k++) {
-        for (let j = 0; j < S; j++) m.quad(rows[k][j], rows[k + 1][j], rows[k + 1][j + 1], rows[k][j + 1], color);
+        for (let j = 0; j < S; j++) {
+          const q = [rows[k][j], rows[k + 1][j], rows[k + 1][j + 1], rows[k][j + 1]];
+          // Regla de las aceras (cualquier ruta): la acera que se dibuja a los lados de una calle nunca queda por encima
+          // de donde va el ciclista. Sus losas son de ~4 m y la franja de la ruta no podía bajarlas (no tienen vértices
+          // encima de ella), así que al cruzar la calle el ciclista subía 25 cm a la acera. Las losas que toca la
+          // trayectoria bajan enteras justo por debajo de la franja de su calle (sin hueco: si no, quedaba colgada).
+          if (clearPath && (this._nearPath((q[0][0] + q[2][0]) / 2, (q[0][2] + q[2][2]) / 2, 1.6) || q.some((p) => this._nearPath(p[0], p[2], 1.6)))) {
+            const py = this._pathY((q[0][0] + q[2][0]) / 2, (q[0][2] + q[2][2]) / 2, 4);
+            // como mucho 40 cm: más sería otra pasada de la ruta (una curva de herradura) y dejaría la acera hundida
+            if (!isNaN(py)) for (const p of q) p[1] = Math.max(p[1] - 0.4, Math.min(p[1], py - h0 + 0.02));
+          }
+          m.quad(q[0], q[1], q[2], q[3], color);
+        }
         if (m !== area) corr.push(L[k], R[k], L[k + 1], R[k + 1]);
         if (m === roads) {
           const mx = (L[k][0] + R[k][0] + L[k + 1][0] + R[k + 1][0]) / 4, mz = (L[k][2] + R[k][2] + L[k + 1][2] + R[k + 1][2]) / 4;
@@ -2748,7 +2831,7 @@ export class SceneCartoon {
       const unpaved = (rd.cls === 'track' || rd.cls === 'path') && rd.surface !== 'paved' && !['cycleway', 'footway', 'pedestrian', 'steps'].includes(rd.sub);
       if (unpaved) { dirtRibbon(this, rte, rd.pts, rd.cls === 'track' ? 3.2 : 1.8, 0.1, rd.cls === 'track'); continue; } // por debajo del asfalto en los cruces
       if (urban && ['minor', 'tertiary', 'secondary', 'primary', 'service'].includes(rd.cls) && !rd.sub) {
-        ribbon(walk, rd.pts, w + 3.4, 0.16, C('#e4e0d8')); // acera, más clara que el suelo
+        ribbon(walk, rd.pts, w + 3.4, 0.16, C('#e4e0d8'), undefined, true); // acera, más clara que el suelo
       }
       if (isWalk) { pavers(this, walk, lines, rd.pts, w, color); continue; }
       ribbon(roads, rd.pts, w, 0.22, color);

@@ -1,6 +1,12 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.125", "fecha": "2026-12-18", "novedades": [
+      "En las rutas de España, los edificios del Catastro (su forma y su número de plantas reales) se piden en cuanto pulsas «Ver el terreno» o «Empezar a pedalear», de toda la ruta y empezando por lo que tienes delante",
+      "Se guardan en tu aparato: la segunda vez que haces la ruta ya no hace falta esperar",
+      "La 101 La Legión ya trae sus edificios del Catastro de serie: Ronda y los pueblos del recorrido salen con sus casas reales desde el primer metro",
+      "Si el Catastro no responde, la ruta sigue con los edificios del mapa, como hasta ahora"
+    ] },
     { "version": "v0.9.124", "fecha": "2026-12-18", "novedades": [
       "Tu salida ya no se pierde: se guarda cada 5 segundos mientras ruedas",
       "Si la app se cierra, se cuelga o te quedas sin batería, al volver te avisa y puedes seguir rodando donde lo dejaste, guardar lo hecho o descargar el .fit",
