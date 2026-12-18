@@ -70,13 +70,33 @@ class TenaxField extends WatchUi.DataField {
     private var _lon as Array<Float> = [] as Array<Float>;
     private var _gap as Float = 40.0;
 
+    // Ajustes del usuario, leídos fuera del dibujo (leerlos dentro de onUpdate desbordaba la pila del Edge 530)
+    private var _url as String = "";
+    private var _ftp as Number = 220;
+    private var _big as Number = 15;
+    private var _slots as Array<Number> = [1, 2, 11, 12, 7, 8] as Array<Number>;
+
     function initialize() {
         DataField.initialize();
+        loadSettings();
+    }
+    function loadSettings() as Void {
+        var u = Application.Properties.getValue("pushUrl");
+        _url = u instanceof String ? u as String : "";
+        var f = Application.Properties.getValue("ftp");
+        _ftp = (f instanceof Number && (f as Number) >= 50) ? f as Number : 220;
+        var b = Application.Properties.getValue("big");
+        _big = b instanceof Number ? b as Number : 15;
+        for (var i = 0; i < 6; i++) {
+            var v = Application.Properties.getValue("slot" + (i + 1).toString());
+            _slots[i] = v instanceof Number ? v as Number : SLOT_DEFAULTS[i];
+        }
     }
 
     // ---------- Datos, una vez por segundo ----------
     function compute(info as Activity.Info) as Void {
         _rot += 1;
+        if (_rot % 5 == 0) { loadSettings(); } // así los cambios desde Garmin Connect se ven en unos segundos
         var p = info.currentPower;
         if (p != null) { _p3[_pi % 3] = p as Number; _pi += 1; _pow = (_p3[0] + _p3[1] + _p3[2]) / 3; } else { _pow = -1; }
         _hr = info.currentHeartRate != null ? info.currentHeartRate as Number : -1;
@@ -137,12 +157,11 @@ class TenaxField extends WatchUi.DataField {
     // Relojes con Connect IQ 5: el propio campo manda la posición cada pocos segundos
     private function sendNow(body as Dictionary) as Void {
         if (!TenaxApp.fastLink()) { return; }
-        var url = Application.Properties.getValue("pushUrl");
-        if (!(url instanceof String) || (url as String).find("/live/push/") == null || _busy) { return; }
+        if (!linked() || _busy) { return; }
         var ms = System.getTimer();
         if (_lastSend != 0 && ms - _lastSend < 15000) { return; }
         _lastSend = ms; _busy = true;
-        Communications.makeWebRequest((url as String) + "?speedunit=ms&w=1&every=15", body, {
+        Communications.makeWebRequest(_url + "?speedunit=ms&w=1&every=15", body, {
             :method => Communications.HTTP_REQUEST_METHOD_POST,
             :headers => { "Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON },
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
@@ -279,8 +298,7 @@ class TenaxField extends WatchUi.DataField {
 
     // ---------- Textos ----------
     private function ftp() as Number {
-        var f = Application.Properties.getValue("ftp");
-        return (f instanceof Number && (f as Number) >= 50) ? f as Number : 220;
+        return _ftp;
     }
     private function zone(w as Number) as Number {
         var r = w.toFloat() / ftp();
@@ -291,8 +309,7 @@ class TenaxField extends WatchUi.DataField {
         return _live != null && _liveCode == 200 && Time.now().value() - _liveAt < 420;
     }
     private function linked() as Boolean {
-        var url = Application.Properties.getValue("pushUrl");
-        return url instanceof String && (url as String).find("/live/push/") != null;
+        return _url.find("/live/push/") != null;
     }
     private function num(d as Dictionary or Null, k as String) as Number {
         if (d == null) { return -1; }
@@ -360,7 +377,11 @@ class TenaxField extends WatchUi.DataField {
 
         if (h < 80) { drawSmall(dc, w, h, fg, cheer); return; }
         if (h >= 170) { drawFull(dc, w, h, fg, bg, cheer); return; }
+        drawMedium(dc, w, h, fg, bg, cheer);
+    }
 
+    // Tamaño mediano (y el antiguo grande), en su propia función para no gastar pila en onUpdate
+    private function drawMedium(dc as Graphics.Dc, w as Number, h as Number, fg as Number, bg as Number, cheer as Boolean) as Void {
         // Franja TENAX (verde militar) con el punto del directo y quién te ve
         var bandH = h >= 170 ? (h / 6 < 48 ? h / 6 : 48) : 22;
         var full = h >= 170;
@@ -444,60 +465,74 @@ class TenaxField extends WatchUi.DataField {
     }
 
     // ---------- Pantalla completa: arco de zonas, vatios grandes, cuadrícula de datos y perfil abajo ----------
+    // ---------- Pantalla completa: arco de zonas, vatios grandes, cuadrícula de datos y perfil abajo ----------
+    // Repartida en funciones pequeñas: el campo de datos del Edge 530 tiene muy poca pila.
     private function drawFull(dc as Graphics.Dc, w as Number, h as Number, fg as Number, bg as Number, cheer as Boolean) as Void {
         var round = System.getDeviceSettings().screenShape == System.SCREEN_SHAPE_ROUND;
-        var dim = bg == Graphics.COLOR_BLACK ? Graphics.COLOR_LT_GRAY : Graphics.COLOR_DK_GRAY;
-        var line = bg == Graphics.COLOR_BLACK ? Graphics.COLOR_DK_GRAY : Graphics.COLOR_LT_GRAY;
-        var z = _pow >= 0 ? zone(_pow) : -1;
-        var r = _pow > 0 ? _pow.toFloat() / ftp() / 1.8 : 0.0; if (r > 1.0) { r = 1.0; }
-        var xf = Graphics.FONT_XTINY, xh = dc.getFontHeight(xf);
-        var y = 0;
-
         // 1. Zonas (arco en reloj redondo, barra en Edge) con la marca de tus vatios
-        if (round) {
-            var cx = w / 2, rr = w / 2 - 6;
-            dc.setPenWidth(8);
-            var prev = 0.0;
-            for (var i = 0; i < 7; i++) {
-                var top = i < 6 ? ZONE_TOPS[i] / 1.8 : 1.0;
-                dc.setColor(ZONE_COLORS[i], Graphics.COLOR_TRANSPARENT);
-                dc.drawArc(cx, cx, rr, Graphics.ARC_CLOCKWISE, (150 - prev * 120).toNumber(), (150 - top * 120).toNumber() + (i < 6 ? 1 : 0));
-                prev = top;
-            }
-            dc.setPenWidth(1);
-            if (_pow > 0) {
-                var a = Math.toRadians(150 - r * 120);
-                var mx = cx + (rr * Math.cos(a)).toNumber(), my = cx - (rr * Math.sin(a)).toNumber();
-                dc.setColor(fg, Graphics.COLOR_TRANSPARENT); dc.fillCircle(mx, my, 8);
-                dc.setColor(z >= 0 ? ZONE_COLORS[z] : OLIVE, Graphics.COLOR_TRANSPARENT); dc.fillCircle(mx, my, 5);
-            }
-            y = h / 9;
-            drawTag(dc, w / 2, y, cheer, fg);
-            y += xh;
-        } else {
-            var bandH = xh + 6;
-            dc.setColor(cheer ? ORANGE : OLIVE, Graphics.COLOR_TRANSPARENT);
-            dc.fillRectangle(0, 0, w, bandH);
-            drawTag(dc, w / 2, 3, cheer, Graphics.COLOR_WHITE);
-            y = bandH + 3;
-            var bx = 6, bw = w - 12, prev = 0.0;
-            for (var i = 0; i < 7; i++) {
-                var top = i < 6 ? ZONE_TOPS[i] / 1.8 : 1.0;
-                dc.setColor(ZONE_COLORS[i], Graphics.COLOR_TRANSPARENT);
-                dc.fillRectangle(bx + (bw * prev).toNumber(), y, (bw * (top - prev)).toNumber() - 1, 7);
-                prev = top;
-            }
-            if (_pow > 0) {
-                var mx = bx + (bw * r).toNumber();
-                dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
-                dc.fillPolygon([[mx - 6, y + 15], [mx + 6, y + 15], [mx, y + 8]]);
-            }
-            y += 16;
+        var y = round ? drawZonesRound(dc, w, h, fg, cheer) : drawZonesBar(dc, w, fg, cheer);
+        y = drawBigGrid(dc, w, h, y, fg, bg, round);
+        drawBottom(dc, w, h, y, fg, round);
+    }
+    private function powR() as Float {
+        var r = _pow > 0 ? _pow.toFloat() / ftp() / 1.8 : 0.0;
+        return r > 1.0 ? 1.0 : r;
+    }
+    private function drawZonesRound(dc as Graphics.Dc, w as Number, h as Number, fg as Number, cheer as Boolean) as Number {
+        var z = _pow >= 0 ? zone(_pow) : -1, r = powR();
+        var xh = dc.getFontHeight(Graphics.FONT_XTINY);
+        var y = 0;
+        var cx = w / 2, rr = w / 2 - 6;
+        dc.setPenWidth(8);
+        var prev = 0.0;
+        for (var i = 0; i < 7; i++) {
+            var top = i < 6 ? ZONE_TOPS[i] / 1.8 : 1.0;
+            dc.setColor(ZONE_COLORS[i], Graphics.COLOR_TRANSPARENT);
+            dc.drawArc(cx, cx, rr, Graphics.ARC_CLOCKWISE, (150 - prev * 120).toNumber(), (150 - top * 120).toNumber() + (i < 6 ? 1 : 0));
+            prev = top;
         }
-
+        dc.setPenWidth(1);
+        if (_pow > 0) {
+            var a = Math.toRadians(150 - r * 120);
+            var mx = cx + (rr * Math.cos(a)).toNumber(), my = cx - (rr * Math.sin(a)).toNumber();
+            dc.setColor(fg, Graphics.COLOR_TRANSPARENT); dc.fillCircle(mx, my, 8);
+            dc.setColor(z >= 0 ? ZONE_COLORS[z] : OLIVE, Graphics.COLOR_TRANSPARENT); dc.fillCircle(mx, my, 5);
+        }
+        y = h / 9;
+        drawTag(dc, w / 2, y, cheer, fg);
+        y += xh;
+        return y;
+    }
+    private function drawZonesBar(dc as Graphics.Dc, w as Number, fg as Number, cheer as Boolean) as Number {
+        var r = powR();
+        var xh = dc.getFontHeight(Graphics.FONT_XTINY);
+        var y = 0;
+        var bandH = xh + 6;
+        dc.setColor(cheer ? ORANGE : OLIVE, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(0, 0, w, bandH);
+        drawTag(dc, w / 2, 3, cheer, Graphics.COLOR_WHITE);
+        y = bandH + 3;
+        var bx = 6, bw = w - 12, prev = 0.0;
+        for (var i = 0; i < 7; i++) {
+            var top = i < 6 ? ZONE_TOPS[i] / 1.8 : 1.0;
+            dc.setColor(ZONE_COLORS[i], Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(bx + (bw * prev).toNumber(), y, (bw * (top - prev)).toNumber() - 1, 7);
+            prev = top;
+        }
+        if (_pow > 0) {
+            var mx = bx + (bw * r).toNumber();
+            dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+            dc.fillPolygon([[mx - 6, y + 15], [mx + 6, y + 15], [mx, y + 8]]);
+        }
+        y += 16;
+        return y;
+    }
+    private function drawBigGrid(dc as Graphics.Dc, w as Number, h as Number, y as Number, fg as Number, bg as Number, round as Boolean) as Number {
+        var dim = bg == Graphics.COLOR_BLACK ? Graphics.COLOR_LT_GRAY : Graphics.COLOR_DK_GRAY;
+        var z = _pow >= 0 ? zone(_pow) : -1;
+        var xf = Graphics.FONT_XTINY, xh = dc.getFontHeight(xf);
         // 2. El dato grande (lo elige el usuario; por defecto, vatios de 3 s con su zona)
-        var bk = Application.Properties.getValue("big");
-        var bigK = bk instanceof Number ? bk as Number : 15;
+        var bigK = _big;
         // Reparto del alto: que siempre quepa el perfil (mín. 36 px en reloj, 50 en Edge). Si no cabe, primero el número
         // grande baja un tamaño y, si aun así no cabe, se quita una fila de recuadros.
         var cells = gridCells();
@@ -527,7 +562,13 @@ class TenaxField extends WatchUi.DataField {
         y += ph - ph / 8;
 
         // 3. Cuadrícula de datos (2 columnas; 2 filas en reloj, 3 en Edge alto). El mensaje del directo nunca la tapa: sale en la franja TENAX.
-        var gTop = y;
+        drawGrid(dc, w, y, rows, rowH, cells, fg, round);
+        return y + rows * rowH + 2;
+    }
+    private function drawGrid(dc as Graphics.Dc, w as Number, gTop as Number, rows as Number, rowH as Number, cells as Array<Array>, fg as Number, round as Boolean) as Void {
+        var vf = Graphics.FONT_NUMBER_MILD, xf = Graphics.FONT_XTINY, vh = dc.getFontHeight(vf);
+        var dark = fg == Graphics.COLOR_WHITE; // fondo negro
+        var dim = dark ? Graphics.COLOR_LT_GRAY : Graphics.COLOR_DK_GRAY, line = dark ? Graphics.COLOR_DK_GRAY : Graphics.COLOR_LT_GRAY;
         dc.setColor(line, Graphics.COLOR_TRANSPARENT);
         dc.drawLine(round ? w / 6 : 4, gTop, round ? w * 5 / 6 : w - 4, gTop);
         var ci = 0;
@@ -546,8 +587,9 @@ class TenaxField extends WatchUi.DataField {
             dc.drawLine(w / 2, ry + 4, w / 2, ry + rowH - 4);
             dc.drawLine(round ? w / 8 : 4, ry + rowH, round ? w * 7 / 8 : w - 4, ry + rowH);
         }
-        y = gTop + rows * rowH + 2;
-
+    }
+    private function drawBottom(dc as Graphics.Dc, w as Number, h as Number, y as Number, fg as Number, round as Boolean) as Void {
+        var xf = Graphics.FONT_XTINY, xh = dc.getFontHeight(xf);
         // 4. Abajo: la subida que viene y el perfil de lo que queda (o el dibujo de tu recorrido)
         var cl = liveOn() ? sub("cl") : null;
         if (cl != null && num(cl, "l") > 0) {
@@ -595,9 +637,7 @@ class TenaxField extends WatchUi.DataField {
     private function gridCells() as Array<Array> {
         var out = [] as Array<Array>;
         for (var i = 0; i < 6; i++) {
-            var v = Application.Properties.getValue("slot" + (i + 1).toString());
-            var k = v instanceof Number ? v as Number : SLOT_DEFAULTS[i];
-            if (k > 0) { out.add(cell(k)); }
+            if (_slots[i] > 0) { out.add(cell(_slots[i])); }
         }
         return out;
     }
