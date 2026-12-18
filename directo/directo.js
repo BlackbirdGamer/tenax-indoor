@@ -8,14 +8,14 @@ import { initChat } from './chat.js?v=5';
 import { flagImg } from '../js/flags.js?v=204';
 import { PLANETS, PLANET_ROUTES, loadPlanetWindow, planetMap } from '../js/planets.js?v=190';
 
-const LIVE_VERSION = 'v2.12'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
+const LIVE_VERSION = 'v2.13'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 const ownBridge = (() => { try { return JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}').workerUrl || ''; } catch { return ''; } })();
 const BRIDGE = (qs.get('b') || ownBridge || TENAX_BRIDGE || '').trim().replace(/\/+$/, '');
 const WS = BRIDGE.replace(/^http/, 'ws') + '/live/ws';
-// Carrera = con dorsal u hora de salida; sin ninguno de los dos es una salida libre siguiendo un track
-const raceTag = (rc) => (rc?.bib || rc?.start ? '🏁 CARRERA' : '🧭 SALIDA CON TRACK');
+// Carrera = con dorsal u hora de salida; sin ninguno de los dos es un entrenamiento (salida libre siguiendo un track)
+const raceTag = (rc) => (rc?.bib || rc?.start ? '🏁 CARRERA' : 'ENTRENAMIENTO');
 const fmt1 = (n) => n.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const fmtT = (s) => { s = Math.max(0, Math.round(+s || 0)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 const SRC = { garmin: 'Garmin', traccar: 'Traccar', osmand: 'OsmAnd', gpslogger: 'GPSLogger', locus: 'Locus', gps: 'GPS' };
