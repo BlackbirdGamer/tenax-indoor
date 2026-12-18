@@ -1,5 +1,6 @@
 # Construye el ciclista realista de TENAX Indoor en Blender (con MPFB) y lo exporta a glTF.
-# Uso: blender --background --python build_rider.py -- carretera|montana [preview] [mujer]
+# Uso: blender --background --python build_rider.py -- carretera|montana [preview] [mujer] [mtb]
+#   mtb: ropa de montaña (camiseta suelta y pantalón corto de MakeHuman, CC0, en tools/ropa/makehuman). Sale ciclista2_<tipo>_mtb[_mujer].glb.
 #   mujer: ciclista mujer (MPFB gender 0), mismo esqueleto «game_engine», UV y materiales que el hombre (la tienda vale igual).
 #          Sale ciclista2_<tipo>_mujer.glb.
 # Después: tools/refine_rider.py (postura, sillín, manetas y balanceo) sobre el GLB que sale de aquí.
@@ -13,6 +14,10 @@ PREVIEW = 'preview' in ARGS
 WOMAN = 'mujer' in ARGS
 SUF = '_mujer' if WOMAN else ''
 DIAG = 'diag' in ARGS
+MTB = 'mtb' in ARGS   # ropa de montaña: camiseta suelta y pantalón corto (MakeHuman, CC0) sobre el cuerpo completo
+TAG = f"{KIND}_mtb{SUF}" if MTB else f"{KIND}{SUF}"
+ROPA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ropa", "makehuman")
+if not os.path.isdir(ROPA): ROPA = r"C:\Users\scham\Tools\ropa\makehuman"
 OUT = r"C:\Users\scham\OneDrive\Escritorio\Rodillo 3D\models"
 WORK = r"C:\Users\scham\Tools\rider"
 D = r"C:\Users\scham\AppData\Roaming\Blender Foundation\Blender\5.2\extensions\.user\user_default\mpfb\data"
@@ -371,6 +376,14 @@ def build_human():
     HS.set_character_skin(os.path.join(D, "skins", sk, sk + ".mhmat"), bm, skin_type="MAKESKIN")
     eyebrows = HS.add_mhclo_asset(os.path.join(D, "eyebrows", "eyebrow001", "eyebrow001.mhclo"), bm, asset_type="Eyebrows", subdiv_levels=0)
     shoes = HS.add_mhclo_asset(os.path.join(D, 'clothes', 'shoes06', 'shoes06.mhclo'), bm, asset_type='Clothes', subdiv_levels=0)
+    clothes = []
+    if MTB:
+        # camiseta suelta y pantalón corto; el cuerpo queda entero (las máscaras y grupos de borrado de MPFB se quitan más abajo)
+        shirt = "joepal_crude_t-shirt_female" if WOMAN else "elvs_crude_t-shirt_male"
+        for item, mname, col in ((shirt, "mtb_jersey", "#4b5320"), ("cortu_jeans_shorts", "mtb_shorts", "#232427")):
+            c = HS.add_mhclo_asset(os.path.join(ROPA, item, item + ".mhclo"), bm, asset_type='Clothes', subdiv_levels=0)
+            c.data.materials.clear(); c.data.materials.append(mat(mname, col, 0.8))
+            clothes.append(c)
     shoes.data.materials.clear(); shoes.data.materials.append(M['shoes'])
     # zapatilla blanca con suela y talonera oscuras (las negras se perdían contra la bici y la sombra)
     shoes.data.materials.append(M['sole'])
@@ -393,7 +406,7 @@ def build_human():
     for g in list(bm.vertex_groups):
         if g.name not in rig.data.bones: bm.vertex_groups.remove(g)
     proxy = bm
-    return bm, rig, proxy, eyebrows, shoes
+    return bm, rig, proxy, eyebrows, shoes, clothes
 
 def kit_texture(body, rig):
     """Pinta la equipación TENAX en la textura de la piel (ropa ajustada, bordes limpios) rasterizando en espacio UV."""
@@ -581,9 +594,11 @@ def add_accessories(body, rig, eyebrows):
     for e in (pts[0], pts[-1]): tube(bm, e, e + Vector((0, 0.11, 0.004)), 0.0028, 0.0028, 5)
     gf = new_obj("glassframe", bm, M['glassframe']); objs.append(gf)
     # dorsal: TENAX en la espalda (en reposo, de pie)
+    back = None
     sp = rig.matrix_world @ rig.data.bones['spine_03'].head_local
-    back = text_mesh("TENAX", 0.07, (0, sp.y + 0.115, sp.z + 0.07), (math.pi / 2, 0, math.pi), M['jersey2'], 0.002)
-    objs.append(back)
+    if not MTB:  # con la camiseta suelta de montaña el dorsal quedaría debajo y la atravesaría
+        back = text_mesh("TENAX", 0.07, (0, sp.y + 0.115, sp.z + 0.07), (math.pi / 2, 0, math.pi), M['jersey2'], 0.002)
+        objs.append(back)
     # todo pesado a un hueso y unido al cuerpo
     for o in objs:
         bpy.context.view_layer.objects.active = o
@@ -607,8 +622,25 @@ def empty(name, loc):
 # ---------------------------------------------------------------- montaje
 scene = bpy.context.scene
 scene.render.fps = 24
-basemesh, rig, body, eyebrows, shoes = build_human()
+basemesh, rig, body, eyebrows, shoes, clothes = build_human()
 kit_texture(body, rig)
+if clothes:
+    # regla general: ningún punto de la ropa a menos de 7 mm (12 mm el pantalón) de la piel (antes de unir casco, gafas y dorsal),
+    # medido en reposo; así no asoma la piel ni el maillot pintado por debajo al pedalear
+    from mathutils.bvhtree import BVHTree
+    bmw = body.matrix_world
+    tree = BVHTree.FromPolygons([bmw @ v.co for v in body.data.vertices], [tuple(p.vertices) for p in body.data.polygons])
+    for c in clothes:
+        gap = 0.012 if 'shorts' in c.name else 0.007   # el pantalón más holgado: el muslo se mueve mucho al pedalear
+        cmw = c.matrix_world; inv = cmw.inverted(); moved = 0
+        for v in c.data.vertices:
+            p = cmw @ v.co
+            loc, n, _, _ = tree.find_nearest(p)
+            if loc is None: continue
+            s = (p - loc).dot(n)
+            if s < gap:
+                v.co = inv @ (p + n * (gap - s)); moved += 1
+        print('ROPA', c.name, 'vertices separados', moved, '/', len(c.data.vertices))
 acc = add_accessories(body, rig, eyebrows)
 # unir accesorios al cuerpo (malla única con esqueleto)
 bpy.ops.object.select_all(action='DESELECT')
@@ -617,9 +649,9 @@ body.select_set(True); bpy.context.view_layer.objects.active = body
 bpy.ops.object.join()
 # fuera la malla base (se usa la de baja resolución) y los ojos van tapados por las gafas
 for o in list(bpy.data.objects):
-    if o.type == 'MESH' and o not in (body, eyebrows, shoes) and o.parent == rig: bpy.data.objects.remove(o, do_unlink=True)
+    if o.type == 'MESH' and o not in [body, eyebrows, shoes] + clothes and o.parent == rig: bpy.data.objects.remove(o, do_unlink=True)
 body.name = "rider_body"
-for o in (body, eyebrows, shoes):
+for o in [body, eyebrows, shoes] + clothes:
     print('MODS', o.name, [m.type for m in o.modifiers], o.parent)
     if not any(m.type == 'ARMATURE' for m in o.modifiers):
         mo = o.modifiers.new('Armature', 'ARMATURE'); mo.object = rig
@@ -737,7 +769,7 @@ for o in bpy.data.objects:
 for img in bpy.data.images:
     if img.size[0] > 1024: img.scale(1024, 1024)
 
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(WORK, f"rider_{KIND}{SUF}.blend"))
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(WORK, f"rider_{TAG}.blend"))
 
 def render(name, loc, look, frame=1, lens=50):
     scene.frame_set(frame)
@@ -786,19 +818,19 @@ if DIAG:
     render(f"diag_{KIND}_rear.png", (0.5, 1.6, 0.6), (0, 0.1, 0.55), 6, 45)
 
 if PREVIEW:
-    render(f"prev_{KIND}_side.png", (-3.4, -0.1, 1.0), (0, -0.1, 0.8), 1, 50)
-    render(f"prev_{KIND}_head.png", (-1.0, -1.4, 1.6), (0, -0.35, 1.35), 1, 60)
-    render(f"prev_{KIND}_back.png", (-0.9, 3.0, 1.6), (0, 0, 0.8), 7, 50)
-    render(f"prev_{KIND}_front.png", (-1.2, -2.4, 1.3), (0, -0.2, 0.95), 13, 55)
+    render(f"prev_{TAG}_side.png", (-3.4, -0.1, 1.0), (0, -0.1, 0.8), 1, 50)
+    render(f"prev_{TAG}_head.png", (-1.0, -1.4, 1.6), (0, -0.35, 1.35), 1, 60)
+    render(f"prev_{TAG}_back.png", (-0.9, 3.0, 1.6), (0, 0, 0.8), 7, 50)
+    render(f"prev_{TAG}_front.png", (-1.2, -2.4, 1.3), (0, -0.2, 0.95), 13, 55)
     g = bpy.data.objects.get('ground')
     if g: bpy.data.objects.remove(g, do_unlink=True)
 
 # exportar (sin el suelo, la cámara ni la luz de las vistas previas)
 for o in list(bpy.data.objects):
     if o.type in ('CAMERA', 'LIGHT') or o.name.startswith('ground'): bpy.data.objects.remove(o, do_unlink=True)
-bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, f"ciclista2_{KIND}{SUF}.glb"), export_format='GLB', export_animations=True,
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, f"ciclista2_{TAG}.glb"), export_format='GLB', export_animations=True,
                           export_animation_mode='SCENE', export_skins=True, export_image_format='JPEG', export_jpeg_quality=85,
                           export_apply=False, export_yup=True, export_def_bones=True, export_optimize_animation_size=True)
 params = dict(wheelR=G['wheelR'], frames=FRAMES, fps=24, bb=[0, G['bb'].z, -G['bb'].y])
-with open(os.path.join(WORK, f"params_{KIND}{SUF}.json"), "w") as f: json.dump(params, f)
+with open(os.path.join(WORK, f"params_{TAG}.json"), "w") as f: json.dump(params, f)
 print("DONE", KIND)
