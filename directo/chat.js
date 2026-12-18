@@ -6,7 +6,10 @@ const OK_ST = new Set(STICKERS);
 export const stickerUrl = (id, base = 'stickers/') => (OK_ST.has(id) ? `${base}${id}.svg` : '');
 export const CHEERS = ['¡Ánimo!', '¡Suerte!', '¡Ya lo tienes!', '¡Qué animal!', '¡Increíble!', '¡Tiempazo!', '¡Vas bien!', '¡Vamos!', '¡A tope!', '¡Disfruta!'];
 const NAME_KEY = 'tenax.live.name';
-const hms = (ts) => new Date(ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const hms = (ts) => { // los mensajes de otros días llevan también la fecha (se quedan en el canal hasta que el dueño los limpia)
+  const d = new Date(ts), t = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? t : d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) + ' · ' + t;
+};
 
 // send(obj): manda al puente y devuelve false si no hay conexión. demo(): true en la demostración (no hay servidor).
 export function initChat({ $, send, demo = () => false }) {

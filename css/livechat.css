@@ -30,3 +30,5 @@
 #setup .lc-room { margin: 0; padding: 8px 12px 0; font-size: 13px; font-weight: 700; color: #2f3a14; }
 #setup .lc-g { border-top: 1px solid var(--g-line, #d9dccb); }
 #setup .lc-g summary { cursor: pointer; padding: 9px 12px; font-size: 13px; font-weight: 700; color: #4a4f3c; }
+
+#setup .lc-wipe { border-color: #b3261e; color: #b3261e; }

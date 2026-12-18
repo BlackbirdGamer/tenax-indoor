@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { parseGpx, fillMissingElevation, buildRoute } from './js/gpx.js?v=119';
 import { SceneCartoon } from './js/cartoon.js?v=119';
-import { planetOf, toVirtual, loadPlanetWindow } from './js/planets.js?v=211'; // misma versión que importa cartoon.js
+import { planetOf, toVirtual, loadPlanetWindow } from './js/planets.js?v=212'; // misma versión que importa cartoon.js
 
 const Q = new URLSearchParams(location.search);
 const out = document.getElementById('out');
@@ -40,7 +40,7 @@ async function main() {
   const s = new SceneCartoon('toon');
   if (Q.get('sinfoto')) s.noOrtho = true;
   // catastro=archivo: solo los edificios del Catastro ya preparados de la ruta (samples/<ruta>.catastro.json), sin preguntar a nadie
-  if (Q.get('catastro') === 'archivo') { route.catUrl = file.replace(/\.gpx$/, '.catastro.json') + '?v=211'; s.catOnlyBaked = true; }
+  if (Q.get('catastro') === 'archivo') { route.catUrl = file.replace(/\.gpx$/, '.catastro.json') + '?v=212'; s.catOnlyBaked = true; }
   if (Q.get('sincatastro')) s.noCatastro = true; // sin edificios del Catastro (si el servicio no responde, todas las pasadas igual)
   if (Q.get('mdt') === '0') s.noMdt = true; // para comparar con el relieve de 30 m
   if (Q.get('mdtr')) globalThis.MDT_R = +Q.get('mdtr');
