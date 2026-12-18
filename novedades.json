@@ -1,6 +1,11 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.126", "fecha": "2026-12-18", "novedades": [
+      "TENAX › Live: al preparar Traccar eliges entre tres modos: Alta precisión, Precisión media o Máximo ahorro de batería",
+      "Para carreras largas como la 101, el modo de ahorro manda tu posición cada 150 m y para el GPS cuando te detienes, así la batería del móvil dura mucho más",
+      "Quien te sigue ya no te ve «en pausa» por error cuando vas despacio con un modo de ahorro"
+    ] },
     { "version": "v0.9.125", "fecha": "2026-12-18", "novedades": [
       "En las rutas de España, los edificios del Catastro (su forma y su número de plantas reales) se piden en cuanto pulsas «Ver el terreno» o «Empezar a pedalear», de toda la ruta y empezando por lo que tienes delante",
       "Se guardan en tu aparato: la segunda vez que haces la ruta ya no hace falta esperar",

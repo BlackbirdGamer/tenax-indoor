@@ -53,7 +53,7 @@ function miniTick(now) {
 const namer = new PlaceNamer();
 
 // Al subir la versión, añade arriba en novedades.json lo que trae (se enseña antes de actualizar).
-const APP_VERSION = 'v0.9.125';
+const APP_VERSION = 'v0.9.126';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', catastro: true, label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -1887,9 +1887,20 @@ $('gar-copy').onclick = async () => { const c = localStorage.getItem('rodillo3d.
 showGarminCode();
 // ---------- Traccar Client: se configura solo con un QR (desde el PC) o con un toque (en el mismo móvil) ----------
 // Traccar acepta una dirección http(s) con los ajustes como parámetros (QR, desde su pantalla Ajustes) o el enlace
-// org.traccar.client://?url=… (abre la app y pregunta). Ajustes: precisión máxima, un envío cada 20 m o 10 s,
-// latido cada 60 s parado (el directo no se corta en un semáforo) y sin pausa automática al parar.
-const TRC_OPTS = 'accuracy=highest&distance=20&interval=10&heartbeat=60&stop_detection=false&buffer=true';
+// org.traccar.client://?url=… (abre la app y pregunta). Tres modos (pedido de Sergio, 18-dic):
+//  alta: precisión máxima, un envío cada 20 m o 10 s, latido 60 s y sin pausa al parar (lo que más gasta).
+//  media / ahorro: GPS «alto», un envío cada 50 / 150 m, pausa del GPS al parar y latido cada 120 s.
+// «e30»/«e100» va como tramo de la dirección (Traccar quita los ?… al leer el QR): el puente espera ×1,5 antes de
+// poner «en pausa», porque a poca velocidad 50 o 150 m tardan más de 20 s.
+const TRC_MODES = {
+  alta: { e: 0, o: 'accuracy=highest&distance=20&interval=10&heartbeat=60&stop_detection=false&buffer=true',
+    hand: 'Pon <i>Precisión de la ubicación</i> en <b>Máxima</b> y <i>Distancia (metros)</i> en <b>20</b>: así manda tu posición cada 20 metros (unos 3 segundos en bici).' },
+  media: { e: 30, o: 'accuracy=high&distance=50&interval=30&heartbeat=120&stop_detection=true&buffer=true',
+    hand: 'Pon <i>Precisión de la ubicación</i> en <b>Alta</b> y <i>Distancia (metros)</i> en <b>50</b>. El enlace de aquí abajo ya lleva tu modo.' },
+  ahorro: { e: 100, o: 'accuracy=high&distance=150&interval=60&heartbeat=120&stop_detection=true&buffer=true',
+    hand: 'Pon <i>Precisión de la ubicación</i> en <b>Alta</b> y <i>Distancia (metros)</i> en <b>150</b>. El enlace de aquí abajo ya lleva tu modo.' },
+};
+let trcMode = TRC_MODES[localStorage.getItem('rodillo3d.trcMode')] ? localStorage.getItem('rodillo3d.trcMode') : 'alta';
 const isPhone = /iPhone|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 600);
 let trcView = isPhone ? 'phone' : 'pc';
 function loadQrLib() {
@@ -1902,20 +1913,25 @@ function trcShow() {
   $('trc-swap').textContent = trcView === 'phone' ? '¿Traccar está en otro móvil? Ver el código QR' : '¿Estás en el mismo móvil que tiene Traccar? Configurar con un toque';
 }
 async function traccarReady(show) {
-  const url = deviceUrl();
-  $('trc-open').href = 'org.traccar.client://?url=' + encodeURIComponent(url) + '&' + TRC_OPTS;
+  const M = TRC_MODES[trcMode];
+  const url = deviceUrl() + (M.e ? '/e' + M.e : '');
+  document.querySelectorAll('.trc-mode').forEach((b) => { const on = b.dataset.m === trcMode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  $('trc-hand').innerHTML = M.hand;
+  if ($('gps-url')) $('gps-url').value = url;
+  $('trc-open').href = 'org.traccar.client://?url=' + encodeURIComponent(url) + '&' + M.o;
   $('trc-pre').textContent = 'Hecho. Ahora conecta Traccar:';
   $('gps-make').hidden = true;
   $('trc-link').hidden = false;
   trcShow();
   try {
     const qrcode = await loadQrLib();
-    const qr = qrcode(0, 'L'); qr.addData(url + '?' + TRC_OPTS); qr.make();
+    const qr = qrcode(0, 'L'); qr.addData(url + '?' + M.o); qr.make();
     $('trc-qr').innerHTML = qr.createSvgTag({ cellSize: 5, margin: 3, scalable: true });
   } catch { $('trc-qr').textContent = 'No se pudo dibujar el código QR: usa «Hazlo a mano».'; }
   trcWatch();
   if (show) $('live-gps').querySelector('.trc-flow li:nth-child(2)').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
+document.querySelectorAll('.trc-mode').forEach((b) => b.onclick = () => { trcMode = b.dataset.m; localStorage.setItem('rodillo3d.trcMode', trcMode); traccarReady(false); });
 $('trc-swap').onclick = () => { trcView = trcView === 'phone' ? 'pc' : 'phone'; trcShow(); };
 // «¿Llega mi posición?»: TENAX mira su propio canal como un espectador más mientras el apartado Live está abierto
 let trcWs = null, trcLast = 0, trcTimer = 0;

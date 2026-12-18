@@ -551,6 +551,13 @@
                 <p id="trc-pre" class="small">Pulsa el botón y TENAX te prepara tu configuración.</p>
                 <button id="gps-make" class="trc-main" type="button">Preparar Traccar</button>
                 <div id="trc-link" hidden>
+                  <div class="trc-modes" role="radiogroup" aria-label="Precisión y batería">
+                    <p class="small"><b>Elige según lo larga que sea tu salida</b> (cambia el QR):</p>
+                    <button type="button" class="trc-mode" data-m="alta" role="radio"><b>Alta precisión</b><span>Posición cada 20 m. Gasta más: salidas de hasta 5-6 h.</span></button>
+                    <button type="button" class="trc-mode" data-m="media" role="radio"><b>Precisión media</b><span>Cada 50 m y en pausa cuando paras. Para unas 10 h.</span></button>
+                    <button type="button" class="trc-mode" data-m="ahorro" role="radio"><b>Máximo ahorro</b><span>Cada 150 m: precisión decente y la batería que más dura. Para más de 10 h o a pie.</span></button>
+                    <p class="small trc-note">Cálculo aproximado, depende del móvil y de la cobertura. En carreras largas lleva una batería externa.</p>
+                  </div>
                   <div id="trc-phone" class="trc-way" hidden>
                     <a id="trc-open" class="trc-main" href="#">Configurar Traccar en este móvil</a>
                     <p class="small">Se abre Traccar y te pregunta si quieres aplicar la configuración: pulsa <b>OK</b>. Listo.</p>
@@ -562,7 +569,7 @@
                   </div>
                   <button id="trc-swap" class="trc-link" type="button">¿Traccar está en otro móvil? Ver el código QR</button>
                   <details class="trc-manual"><summary>¿No te funciona? Hazlo a mano</summary>
-                    <p class="small">En Traccar › <b>Cambiar ajustes</b>: en <i>URL del servidor</i> pega tu enlace (botón <b>Copiar</b> de aquí abajo). Pon <i>Precisión de la ubicación</i> en <b>Máxima</b> y <i>Distancia (metros)</i> en <b>20</b>: así manda tu posición cada 20 metros (unos 3 segundos en bici).</p>
+                    <p class="small">En Traccar › <b>Cambiar ajustes</b>: en <i>URL del servidor</i> pega tu enlace (botón <b>Copiar</b> de aquí abajo). <span id="trc-hand">Pon <i>Precisión de la ubicación</i> en <b>Máxima</b> y <i>Distancia (metros)</i> en <b>20</b>: así manda tu posición cada 20 metros (unos 3 segundos en bici).</span></p>
                     <div id="gps-box" class="gps-box" hidden>
                       <label class="fld">Tu enlace (privado: quien lo tenga puede emitir en tu canal)
                         <span class="ion-in"><input id="gps-url" type="text" readonly spellcheck="false" /><button id="gps-copy" type="button" class="go">Copiar</button></span>
@@ -931,7 +938,7 @@
 
   <div id="toast"></div>
   <script type="module" src="js/account.js?v=200"></script>
-  <script type="module" src="js/app.js?v=200"></script>
+  <script type="module" src="js/app.js?v=201"></script>
   <script src="js/update.js?v=200" defer></script>
   <script src="js/shell.js?v=200" defer></script>
 </body>
