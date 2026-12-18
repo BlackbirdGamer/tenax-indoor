@@ -28,6 +28,8 @@ export const FRASES = {
     'Abrimos micrófono con {n} en el rodillo. Por delante, {tot} km de {ruta}.',
     'Saludos a quienes se van sumando. Sesión de rodillo de {n} en {ruta}, {tot} km.',
     'Muy buenas. {n} afronta hoy {tot} km en {ruta}, con {desn} m de desnivel.',
+    'Muy buenas a todos. Hoy toca rodillo con {n} y {tot} km de {ruta} por delante.',
+    'Bienvenidos al directo. Sesión de rodillo con miga: {ruta}, {desn} m de desnivel.',
   ],
   entrada_out: [
     'Muy buenas. Conectamos con la salida de {n}; os iremos contando por dónde pasa.',
@@ -36,6 +38,8 @@ export const FRASES = {
     'Saludos a quienes se van sumando. Seguimos hoy la salida de {n}.',
     'Empieza la retransmisión de la salida de {n}. El recorrido se va dibujando en el mapa.',
     'Conectamos con {n}, que está en marcha. Aquí lo iremos contando.',
+    'Muy buenas a todos. {n} ya está en la calle y nosotros, al micrófono.',
+    'Bienvenidos al directo. Hoy seguimos a {n} en su salida, sin recorrido marcado.',
   ],
   entrada_race: [
     'Muy buenas y bienvenidos a {ev}: {tot} km y {desn} m de desnivel. Seguimos a {n}.',
@@ -44,6 +48,9 @@ export const FRASES = {
     'Día de carrera para {n}: {ev}, {tot} km.',
     'Bienvenidos a {ev}. {tot} km, {desn} m de subida acumulada y {n} en carrera.',
     'Saludos a quienes se van sumando a {ev}. Seguimos cada kilómetro de {n}.',
+    'Bienvenidos al directo de {ev}. Por delante, {tot} km y mucho que contar.',
+    'Muy buenas a todos. Hoy toca {ev} y aquí estamos para seguir a {n} kilómetro a kilómetro.',
+    'Arrancamos el directo de {ev}. Ponemos el foco en {n} y en los {tot} km del recorrido.',
   ],
   entrada_mid: [
     'Nos incorporamos al directo con {n} en el km {km}. Le quedan {rem} hasta meta.',
@@ -77,6 +84,9 @@ export const FRASES = {
     'Faltan {min} min para la salida. Buen momento para dejar un mensaje de ánimo.',
     'Cuenta atrás en marcha: {min} min para la salida de {ev}.',
     'Calma antes de empezar. La salida está prevista dentro de {min} min.',
+    'Menuda jornada tenemos por delante en {ev}. Faltan {min} min para la salida.',
+    'Todo preparado en {ev}. En {min} min se da la salida.',
+    'Ya calienta el ambiente: {min} min para que empiece {ev}.',
   ],
   cuenta: [
     '¡{min} min para la salida!',
@@ -110,6 +120,8 @@ export const FRASES = {
     '@b {n} ya rueda.',
     'En marcha {n}. Comienza el día.',
     'Salimos. {n} abre la jornada.',
+    'Empieza lo bueno: {n} ya está en marcha.',
+    'Ya tenemos a {n} en movimiento. Arrancamos.',
   ],
   salida_race: [
     '¡Salida dada en {ev}! {n} ya está en carrera.',
@@ -120,6 +132,9 @@ export const FRASES = {
     '¡Ya están en carrera! {n} sale a por los {tot} km.',
     '{n} toma la salida de {ev}.',
     'Primeros metros de {ev} para {n}.',
+    'Arranca {ev}. Empieza lo bueno.',
+    'Ya está en marcha {ev}. Seguimos a {n} desde el primer kilómetro.',
+    '{ev} en marcha. {tot} km por delante y {n} en carrera.',
   ],
 
   // ---------- presentación del recorrido ----------
@@ -132,12 +147,15 @@ export const FRASES = {
     'Basta mirar el perfil de abajo: {tot} km y {nsub}.',
     'Recorrido con miga: {tot} km y {desn} m de desnivel positivo.',
     'Las dificultades del día son {nsub}, con el punto más alto a {alt} m. En total, {tot} km.',
+    'Jornada con miga: {tot} km y {nsub}. El techo, a {alt} m.',
+    'Echad un vistazo al perfil: {tot} km y {desn} m hacia arriba. Hay trabajo.',
   ],
   recorrido_llano: [
     'Repasamos el recorrido: {tot} km sin subidas importantes. Día para mantener el ritmo.',
     'Lo que tiene {n} por delante: {tot} km de terreno favorable, sin grandes cuestas.',
     'Recorrido de {tot} km con poco desnivel, apenas {desn} m de subida en total.',
     'Perfil amable el de hoy: {tot} km y ninguna subida de las que marcan diferencias.',
+    'Recorrido para ir a lo suyo: {tot} km y apenas {desn} m de desnivel.',
   ],
 
   // ---------- subidas (recorrido conocido) ----------
@@ -153,6 +171,9 @@ export const FRASES = {
     'Quedan {dist} km de terreno tranquilo antes de una subida de {len} km.',
     'Próxima dificultad a {dist} km: {len} km al {gmed} % de media.',
     'El perfil pica para arriba dentro de {dist} km: {len} km al {gmed} %.',
+    'A {dist} km empieza lo serio: {len} km al {gmed} %.',
+    'Se acaba el terreno tranquilo. En {dist} km el perfil pica para arriba.',
+    'Mirad lo que viene: en {dist} km, {len} km de subida.',
   ],
   sub_ini: [
     '¡Empieza la subida! {len} km al {gmed} % de media hasta los {top} m.',
@@ -168,6 +189,10 @@ export const FRASES = {
     '@b Toca cambiar de desarrollo: {len} km de subida al {gmed} %.',
     '@b A buscar la cadencia buena, que empiezan {len} km hacia arriba.',
     'Ahora sí, el terreno pica para arriba: {len} km al {gmed} %.',
+    'Ya estamos en la subida. {len} km para coronar a {top} m.',
+    'Arranca la cuesta. Toca subir {gain} m de desnivel.',
+    'Empieza a picar para arriba: {len} km al {gmed} %.',
+    'Empieza la subida y cambia la historia: {len} km al {gmed} %.',
   ],
   sub_ini_dura: [
     'Esta es de las serias: {len} km al {gmed} % de media, con rampas del {gmax} %.',
@@ -176,6 +201,8 @@ export const FRASES = {
     'Subida dura por delante. {len} km, {gmed} % de media. Aquí manda la paciencia.',
     'Menuda pared espera a {n}: {len} km al {gmed} % y rampas del {gmax} %.',
     'Esta cuesta no regala nada: {gmed} % de media durante {len} km.',
+    'Esta subida tiene mala fama en el perfil: {len} km al {gmed} %, con rampas del {gmax} %.',
+    'Llega lo duro de verdad: {len} km al {gmed} % de media.',
   ],
   sub_ini_puerto: [
     '¡Empieza la gran subida del día! {len} km al {gmed} % para coronar a {top} m.',
@@ -184,6 +211,8 @@ export const FRASES = {
     'Comienza un puerto de verdad: {gain} m hacia arriba en {len} km.',
     '{n} inicia la ascensión más seria: {len} km al {gmed} %. Hay subida para rato.',
     'Arranca la subida larga: {len} km hasta los {top} m.',
+    'Empieza el puerto del día: {len} km para coronar a {top} m.',
+    'Subida larga por delante. Aquí se pone la carrera en su sitio: {len} km al {gmed} %.',
   ],
   repecho: [
     'Pequeño repecho: {gain} m de desnivel en {len} km. Se pasa pronto.',
@@ -210,6 +239,7 @@ export const FRASES = {
     'Paso tranquilo de {n} en la subida, {v} km/h. La cima, a {restc} km.',
     '{n} se toma la ascensión con calma: {v} km/h al {g} %.',
     'Subiendo a {v} km/h, guardando fuerzas. Restan {restc} km de cuesta.',
+    'Sin mirar el reloj en la subida: {v} km/h y {restc} km hasta arriba.',
   ],
   sub_prog2: [
     '{n} regula en la subida: {v} km/h, algo por debajo de lo habitual. Quedan {restc} km.',
@@ -226,6 +256,8 @@ export const FRASES = {
     'Subida bien llevada por {n}: {v} km/h, sin altibajos. Cima a {restc} km.',
     'Paso firme y regular, {v} km/h. Restan {restc} km de subida.',
     'Todo en orden en la ascensión: {v} km/h y {restc} km hasta arriba.',
+    '{n} sube a lo suyo: {v} km/h al {g} %.',
+    'Metro a metro, sin cambios: {v} km/h. La cima, a {restc} km.',
   ],
   sub_prog4: [
     'Qué bien sube {n}: {v} km/h al {g} %, por encima de su ritmo habitual.',
@@ -234,6 +266,8 @@ export const FRASES = {
     'Hoy hay piernas: {v} km/h en la subida, más de lo habitual.',
     'Ritmo alegre de {n} en la cuesta, {v} km/h. La cima, a {restc} km.',
     'Por encima de su media en subida: {v} km/h al {g} %.',
+    'Va con todo en la subida: {v} km/h al {g} %.',
+    'Buena cara cuesta arriba: {v} km/h y {restc} km para coronar.',
   ],
   sub_prog5: [
     '¡Cómo sube {n}! {v} km/h al {g} %.',
@@ -253,6 +287,8 @@ export const FRASES = {
     'Solo mil metros más de subida. Después, a recuperar.',
     'Recta final de la ascensión. Un kilómetro y corona.',
     'Momento de la verdad en la subida: un kilómetro para coronar.',
+    'Un kilómetro para coronar. Aquí se sube con lo que quede.',
+    'Ya se ve la cima. Un kilómetro y arriba.',
   ],
   cima0: [
     '¡Corona {n}! Subida superada, a {top} m.',
@@ -261,6 +297,7 @@ export const FRASES = {
     'Corona {n} y suma {gain} m más de desnivel.',
     'Ya está arriba {n}: el altímetro marca {top} m.',
     'Subida completada. Toca recuperar el aliento.',
+    'Corona {n}. Una menos en la cuenta del día.',
   ],
   cima1: [
     'Corona {n}, sin prisa pero arriba, que es lo que cuenta.',
@@ -285,6 +322,7 @@ export const FRASES = {
     'Corona a {top} m tras una ascensión limpia, sin altibajos.',
     'Subida completada al ritmo que lleva todo el día.',
     '{n} suma {gain} m más de desnivel con paso firme.',
+    'Corona {n} a lo suyo, sin estridencias, a {top} m.',
   ],
   cima4: [
     '¡Corona {n}, y con muy buen ritmo! Más rápido que su media.',
@@ -293,6 +331,7 @@ export const FRASES = {
     'Corona con alegría: {gain} m de desnivel superados con nota.',
     'Qué bien ha subido {n}. Ya está en la cima.',
     'Cima tras una subida de las buenas, con ritmo alto de abajo arriba.',
+    'Arriba y con buena cara. {n} corona por encima de su ritmo habitual.',
   ],
   cima5: [
     '¡Corona {n} tras una subida soberbia!',
@@ -315,6 +354,7 @@ export const FRASES = {
     'Buena noticia: ya no quedan más subidas importantes hasta meta.',
     'Con esta se acaban las dificultades del recorrido.',
     'Era la última cuesta seria. A partir de aquí, a disfrutar.',
+    'Y con esta se acabaron las subidas. Lo que queda, a favor.',
   ],
   cima_quedan: [
     'Por delante: {nsub}.',
@@ -341,6 +381,8 @@ export const FRASES = {
     'Pared del {gmax} %. A {v} km/h, {n} la va superando.',
     'Uno de los tramos más empinados del día: {gmax} %.',
     'La pendiente se pone de pie: {gmax} %. Aquí se sube a base de paciencia.',
+    'Aquí la carretera se pone de pie: {gmax} %.',
+    'Tramo durísimo, al {gmax} %. De los que se suben a base de cabeza.',
   ],
   techo: [
     '{n} pasa por el punto más alto del recorrido: {alt} m.',
@@ -364,6 +406,8 @@ export const FRASES = {
     'Se acabó subir por ahora: {len} km de descenso.',
     'Descenso de {gain} m. A dejarse llevar con cabeza.',
     'Toca bajar: {len} km cuesta abajo. Las piernas lo agradecen.',
+    'Se acabó subir. Ahora, {len} km para dejarse caer.',
+    'Bajada por delante: {gain} m de descenso. A recuperar.',
   ],
   baja_rapida: [
     '{n} baja a {v} km/h. Velocidad alta en el descenso.',
@@ -374,6 +418,7 @@ export const FRASES = {
     'Se nota la pendiente a favor: {n} alcanza los {v} km/h.',
     '{v} km/h en plena bajada. Aquí se recupera el tiempo de la subida.',
     'Bajada fluida de {n}, a {v} km/h.',
+    'Cuesta abajo a {v} km/h. Ahí se va el tiempo de la subida.',
   ],
 
   // ---------- sitios emblemáticos (js/hitos.js) ----------
@@ -386,6 +431,7 @@ export const FRASES = {
     'Mirad el mapa: {n} en {hito}.',
     'Km {km}: {n} en {hito}.',
     'Uno de los lugares del día. {n} ya pasa por {hito}.',
+    'Y ahí está {hito}. {n} pasa a {v} km/h.',
   ],
   hito1: [
     '{n} pasa por {hito} a {v} km/h, con toda la calma.',
@@ -416,6 +462,7 @@ export const FRASES = {
     'A {v} km/h por {hito}, sin cambios en el ritmo.',
     'Paso regular de {n} por {hito}: {v} km/h.',
     '{n} en {hito}, manteniendo su media: {v} km/h.',
+    '{n} pasa por {hito} a lo suyo, a {v} km/h.',
   ],
   hito4: [
     '¡{n} pasa por {hito} a {v} km/h, con muy buen ritmo!',
@@ -426,6 +473,7 @@ export const FRASES = {
     'Ya está {n} en {hito}, a {v} km/h, por encima de su ritmo.',
     '¡Qué bien se mueve {n} por {hito}! {v} km/h.',
     'Por {hito} a {v} km/h. Hoy hay piernas.',
+    'Buena cara al paso por {hito}: {v} km/h.',
   ],
   hito5: [
     '¡{n} entra en {hito} a {v} km/h, a todo gas!',
@@ -557,6 +605,8 @@ export const FRASES = {
     'Paso por {town}, a {v} km/h.',
     'Llegamos a {town}. Km {km}.',
     'Siguiente población en el mapa: {town}. {n} ya está allí.',
+    'Llega {n} a {town}. Km {km}.',
+    '{town} recibe a {n}.',
   ],
   pueblo1: [
     '{n} entra en {town} a {v} km/h, con mucha calma.',
@@ -581,6 +631,7 @@ export const FRASES = {
     '{n} cruza {town} a ritmo de crucero, {v} km/h.',
     'A {v} km/h por {town}, sin cambios.',
     'Ya está {n} en {town}, manteniendo su media.',
+    '{n} atraviesa {town} a lo suyo, {v} km/h.',
   ],
   pueblo4: [
     '{n} entra en {town} a {v} km/h, a buen ritmo.',
@@ -633,6 +684,8 @@ export const FRASES = {
     'Cae el km {km}. Se va haciendo camino.',
     '{km} km completados. A {n} le restan {rem}.',
     'Marca el cuentakilómetros {km}. Tiempo, {t}.',
+    'Km {km}. {n} sigue a lo suyo.',
+    'Pasa el km {km}. Media de {avg} km/h.',
   ],
   km_out: [
     '{n} suma ya {km} km de salida.',
@@ -653,6 +706,8 @@ export const FRASES = {
     'Ecuador superado. Lo que queda es menos que lo que lleva.',
     'Mitad exacta del recorrido: {rem} km por delante.',
     '¡Paso por el ecuador! {n} suma {km} km y {t} de esfuerzo.',
+    'Mitad del recorrido en el bolsillo. Ahora empieza la otra película.',
+    'Ecuador de la jornada: {km} km hechos y los mismos por delante.',
   ],
   quedan: [
     'Quedan {rem} km para meta.',
@@ -667,6 +722,8 @@ export const FRASES = {
     'Solo {rem} km separan a {n} de la meta.',
     'A {rem} km de meta, {n} sigue a lo suyo.',
     'A {rem} km de meta, con {t} en el reloj.',
+    'A {rem} km de meta. Todo sigue igual.',
+    'A {rem} km de meta, y {n} va con todo.',
   ],
   quedan_sub: [
     'Quedan {rem} km, y en ellos todavía {nsub}.',
@@ -674,6 +731,7 @@ export const FRASES = {
     'A falta de {rem} km. Ojo, que aún hay {nsub}.',
     'Últimos {rem} km, pero no son un trámite: {left} m de subida por delante.',
     'Cuenta atrás, {rem} km. Aún hay que superar {nsub}.',
+    'A {rem} km de meta, pero ojo: todavía hay {nsub}.',
   ],
   quedan5: [
     '¡Últimos 5 kilómetros! Esto ya huele a meta.',
@@ -682,6 +740,8 @@ export const FRASES = {
     'Entramos en los 5 km finales. {n} lleva {t}.',
     '¡Cinco para meta! Lo tiene en la mano.',
     'Últimos 5 km. Media del día hasta aquí: {avg} km/h.',
+    'A 5 km de meta. Llega lo bueno.',
+    'Cinco kilómetros. Se huele la meta.',
   ],
   quedan3: [
     '¡Tres kilómetros para meta!',
@@ -690,6 +750,8 @@ export const FRASES = {
     '¡Solo tres! {n} encara el final.',
     'Tres kilómetros y se acabó. ¡Vamos!',
     'Tres kilómetros. Llega el momento de la verdad para {n}.',
+    'A 3 km de meta. Ya no hay vuelta atrás.',
+    'Tres kilómetros y esto se acaba. Momento de empujar con lo que quede.',
   ],
   quedan1: [
     '¡ÚLTIMO KILÓMETRO!',
@@ -700,6 +762,8 @@ export const FRASES = {
     '¡Un kilómetro y a celebrarlo!',
     '¡Entramos en el último kilómetro!',
     '¡Mil metros! El esfuerzo de todo el día se resuelve aquí.',
+    '¡Último kilómetro! Ya no hay quien lo pare.',
+    'Mil metros. Lo que queda se hace con el corazón.',
   ],
   meta: [
     '¡META! ¡{n} completa los {tot} km!',
@@ -712,6 +776,8 @@ export const FRASES = {
     '¡Cruza la meta {n}! ¡Qué grande!',
     '¡Se acabó! ¡{tot} km y {n} en meta!',
     '¡META, META, META! ¡Bravo, {n}!',
+    '¡Meta para {n}! {tot} km en las piernas.',
+    '¡Ya está en meta {n}! Jornada completada.',
   ],
   meta_resumen: [
     'Los números del día: {tot} km en {t}, a {avg} km/h de media.',
@@ -720,6 +786,8 @@ export const FRASES = {
     '{tot} km, {desn} m de subida y {t} de esfuerzo. Ahí queda eso.',
     'Queda para el recuerdo: {t} y una media de {avg} km/h.',
     '{tot} km completados en {t}. Enhorabuena.',
+    'Así queda la jornada: {tot} km en {t}.',
+    'En números: {t} de esfuerzo y {desn} m de desnivel.',
   ],
   hora: [
     '{t} de esfuerzo para {n}. Lleva {km} km.',
@@ -730,6 +798,8 @@ export const FRASES = {
     '{t} en marcha y {km} km en las piernas.',
     'Pasa el tiempo volando: {t} y {km} km completados.',
     'El cronómetro marca {t}. Buen momento para recordar: hay que comer y beber.',
+    '{t} de jornada. {n} sigue a lo suyo con {km} km.',
+    'Ya son {t} en marcha. Buen momento para recordar que hay que comer antes de tener hambre.',
   ],
 
   // ---------- cambios de ritmo ----------
@@ -748,6 +818,8 @@ export const FRASES = {
     '{n} avanza ahora a {v} km/h, mejor que su media en este terreno.',
     '@b ¡Baja piñones y aprieta! {v} km/h para {n}, por encima de lo habitual.',
     '@b ¡Pedaleo más vivo de {n}! {v} km/h, más que su ritmo del día.',
+    'Ojo, que {n} va con todo: {v} km/h, más de lo habitual en este terreno.',
+    'Cambia el paso {n}. {v} km/h, y eso aquí es ir fuerte.',
   ],
   afloja: [
     '{n} baja un punto el ritmo: {v} km/h, algo menos de lo que suele llevar en este terreno. Toca regular.',
@@ -762,6 +834,8 @@ export const FRASES = {
     '{n} recupera: {v} km/h en este tramo, un poco menos de lo suyo.',
     'Ritmo de recuperación para {n}: {v} km/h.',
     'Un poco menos de ritmo ahora, {v} km/h.',
+    '{n} levanta el pie un momento: {v} km/h.',
+    'Tramo para respirar. {n} va a su aire, {v} km/h.',
   ],
 
   // ---------- crónica del ritmo (cuando no pasa nada especial) ----------
@@ -799,6 +873,7 @@ export const FRASES = {
     'Paso firme en la subida: {v} km/h.',
     '{n} mantiene su media cuesta arriba, {v} km/h.',
     'Sin sorpresas en el ritmo: {v} km/h al {g} %.',
+    'A lo suyo en la cuesta: {v} km/h al {g} %.',
   ],
   r_sub4: [
     '¡Buen ritmo de {n} cuesta arriba! {v} km/h al {g} %.',
@@ -808,6 +883,7 @@ export const FRASES = {
     'Ritmo alto cuesta arriba, {v} km/h. Se nota que hay fuerzas.',
     'Por encima de su media en subida: {v} km/h.',
     '¡Qué ligereza en la cuesta! {v} km/h para {n}.',
+    'Va con todo cuesta arriba: {v} km/h.',
   ],
   r_sub5: [
     '¡{n} vuela cuesta arriba! {v} km/h al {g} %.',
@@ -852,6 +928,7 @@ export const FRASES = {
     'Ritmo constante en el llano, {v} km/h.',
     'Sin cambios: {n} a {v} km/h.',
     'Paso regular, {v} km/h, sin altibajos.',
+    'A lo suyo, {v} km/h. Sin cambios en el ritmo.',
   ],
   r_lla4: [
     '¡Buen ritmo de {n}! {v} km/h en el llano.',
@@ -861,6 +938,7 @@ export const FRASES = {
     'Se nota que el terreno acompaña y las piernas también: {v} km/h.',
     'Ritmo vivo, {v} km/h. ¡Así se comen los kilómetros!',
     'Por encima de lo habitual: {v} km/h para {n}.',
+    'Buena cara en el llano: {v} km/h.',
   ],
   r_lla5: [
     'Qué ritmo lleva {n}: {v} km/h.',
@@ -920,6 +998,7 @@ export const FRASES = {
     '{km} km cubiertos, a {avg} km/h de media.',
     'Vamos por el km {km}. A {n} le quedan {rem}.',
     '¿Por dónde va {n}? Km {km}, y le quedan {rem}.',
+    'A {rem} km de meta y con {t} en el reloj. Así está la jornada.',
   ],
   situacion_out: [
     '{n} lleva {km} km y {t} desde que empezó.',
@@ -938,6 +1017,7 @@ export const FRASES = {
     'El perfil anuncia subida a {dist} km de aquí.',
     'Dentro de {dist} km el terreno vuelve a mirar hacia arriba.',
     'Siguiente subida: {len} km, a {dist} km de {n}.',
+    'Tranquilidad por ahora. La siguiente subida espera a {dist} km.',
   ],
   prox_hito: [
     'Próximo punto señalado: {hito}, dentro de {dist} km.',
@@ -952,6 +1032,7 @@ export const FRASES = {
     'Lo que queda es terreno favorable: no hay más cuestas serias.',
     'El perfil ya no esconde sorpresas hasta el final.',
     'De aquí a meta, ninguna subida de las grandes.',
+    'Ya no quedan subidas serias. De aquí a meta, terreno para ir a lo suyo.',
   ],
   desnivel: [
     '{n} acumula ya {up} m de desnivel subidos.',
@@ -1059,6 +1140,9 @@ export const FRASES = {
     '¿Quién se anima a dejarle un mensaje a {n}? Lo leerá al terminar.',
     '¿Os habéis fijado en el perfil de abajo? Ahí se ve todo lo que queda.',
     'Muchos ya nos seguís desde el principio. Gracias por la compañía.',
+    'Lo bonito del ciclismo es esto: kilómetros, paisaje y alguien a quien animar.',
+    'Si acabáis de llegar, bienvenidos. El punto blanco del perfil es {n}.',
+    'Seguimos atentos a todo lo que pase. Aquí no se pierde un detalle.',
   ],
   luna: [
     'Recordamos que {n} avanza por la Luna. Aquí el paisaje no tiene comparación.',
@@ -1139,6 +1223,7 @@ export const FRASES = {
     'Todo en calma. La pausa continúa y nosotros seguimos aquí.',
     'Pausa de {min} min por ahora. Buen momento para escribir en el chat.',
     'Sin novedades por el momento. Seguimos pendientes del GPS.',
+    'La pausa sigue. Nosotros, aquí, sin movernos del micrófono.',
   ],
   p2_in: [
     'Sigue la pausa en el rodillo, {min} min.',
@@ -1191,6 +1276,7 @@ export const FRASES = {
     'Fin de la pausa. {n} continúa.',
     '@b ¡Otra vez sobre la bici! {n} reanuda.',
     '@b ¡Vuelven las pedaladas! {n} sigue.',
+    'Y ahí vuelve {n}. Seguimos.',
   ],
   reanuda_t: [
     '¡De nuevo en marcha tras {t} de pausa! {n} sigue adelante.',
@@ -1270,6 +1356,8 @@ export const FRASES = {
     '¡Así se anima! El directo está que arde.',
     '¡Ánimos y más ánimos! A {n} no le falta compañía en los mensajes.',
     '¡La grada virtual está entregada!',
+    'Siguen entrando ánimos. Así da gusto retransmitir.',
+    'El directo está lleno de ánimos para {n}. Seguid así.',
   ],
   // ---------- marcas del día ----------
   velmax: [
@@ -1325,6 +1413,7 @@ export const FRASES = {
     'Bajamos el micrófono. ¡Qué jornada! Gracias por seguirla con nosotros.',
     'Se acaba la retransmisión con {n} en meta. ¡Nos vemos en la siguiente!',
     'Por aquí nos quedamos. Gracias por acompañar a {n} hasta la meta.',
+    'Hasta aquí el directo. Gracias por estar al otro lado y hasta la próxima.',
   ],
   fin_in: [
     'Termina la sesión de {n}. ¡Gracias por acompañarnos!',
@@ -1334,6 +1423,7 @@ export const FRASES = {
     'Cerramos el micrófono. {n} termina con {km} km. ¡Gracias!',
     'Sesión terminada. Si {n} vuelve a entrenar, el directo aparecerá aquí solo.',
     'Por aquí nos quedamos hoy. Gracias por acompañar a {n}.',
+    'Se acaba la sesión. Gracias por la compañía y hasta la próxima.',
   ],
   fin_out: [
     'El directo se ha cerrado: ha dejado de llegar señal del GPS. Si {n} vuelve a emitir, aparecerá aquí solo.',
