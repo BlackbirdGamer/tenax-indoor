@@ -13,15 +13,15 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=198" rel="stylesheet" />
-  <link href="css/mobile.css?v=198" rel="stylesheet" />
-  <link href="css/update.css?v=198" rel="stylesheet" />
-  <link href="css/achv.css?v=198" rel="stylesheet" />
-  <link href="css/shell.css?v=198" rel="stylesheet" />
-  <link href="css/account.css?v=198" rel="stylesheet" />
-  <link href="css/rings.css?v=198" rel="stylesheet" />
-  <script src="js/mobile.js?v=198"></script>
-  <link href="css/compe.css?v=198" rel="stylesheet" />
+  <link href="css/style.css?v=199" rel="stylesheet" />
+  <link href="css/mobile.css?v=199" rel="stylesheet" />
+  <link href="css/update.css?v=199" rel="stylesheet" />
+  <link href="css/achv.css?v=199" rel="stylesheet" />
+  <link href="css/shell.css?v=199" rel="stylesheet" />
+  <link href="css/account.css?v=199" rel="stylesheet" />
+  <link href="css/rings.css?v=199" rel="stylesheet" />
+  <script src="js/mobile.js?v=199"></script>
+  <link href="css/compe.css?v=199" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -882,6 +882,23 @@
     </div>
   </section>
 
+  <!-- Salida sin terminar (la app se cerró, se colgó o se quedó sin batería): js/rescue.js -->
+  <section id="rescue" class="modal rescue" hidden>
+    <div class="card">
+      <div class="rs-head"><span class="rs-ico">⚠️</span><div><span class="tag">Aviso de emergencia</span><h2>Tienes una salida sin terminar</h2></div></div>
+      <p class="small">La app se cerró antes de que terminaras (cuelgue, batería, pestaña cerrada o el móvil la paró). Lo que llevabas hecho está guardado:</p>
+      <p id="rs-text" class="rs-text"></p>
+      <div class="rs-prog"><div id="rs-bar"></div></div>
+      <p id="rs-when" class="mut small"></p>
+      <div class="rs-btns">
+        <button id="rs-go" class="go big">Seguir rodando donde lo dejé</button>
+        <button id="rs-save" class="ghost">Guardar lo hecho y ver el resumen</button>
+        <button id="rs-fit" class="ghost">Descargar el archivo (.fit)</button>
+        <button id="rs-drop" class="danger">Descartar esta salida</button>
+      </div>
+      <p id="rs-status" class="mut small"></p>
+    </div>
+  </section>
   <section id="summary" class="modal" hidden>
     <div class="card">
       <h1 id="summary-title">Sesión terminada</h1>
@@ -913,9 +930,9 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/account.js?v=198"></script>
-  <script type="module" src="js/app.js?v=198"></script>
-  <script src="js/update.js?v=198" defer></script>
-  <script src="js/shell.js?v=198" defer></script>
+  <script type="module" src="js/account.js?v=199"></script>
+  <script type="module" src="js/app.js?v=199"></script>
+  <script src="js/update.js?v=199" defer></script>
+  <script src="js/shell.js?v=199" defer></script>
 </body>
 </html>

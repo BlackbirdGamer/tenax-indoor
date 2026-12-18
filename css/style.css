@@ -1013,3 +1013,16 @@ html.touch #hud .boxsize { width: 28px; height: 28px; }
 #setup .gar-steps { margin: 0; padding-left: 20px; line-height: 1.5; color: #e9ecdc; }
 #setup .gar-note { opacity: .85; }
 #setup .gar-card [hidden] { display: none; }
+
+/* ---- Aviso de salida sin terminar (respaldo) ---- */
+.modal.rescue { z-index: 90; background: rgba(20, 24, 12, .82); }
+.modal.rescue .card { max-width: 520px; width: 100%; border-top: 6px solid #e0862a; }
+.rs-head { display: flex; gap: 12px; align-items: center; }
+.rs-ico { font-size: 40px; line-height: 1; }
+.rs-head h2 { margin: 2px 0 0; font-size: 24px; }
+.rs-text { font-size: 17px; line-height: 1.45; margin: 8px 0; }
+.rs-prog { height: 10px; border-radius: 999px; background: rgba(127,127,127,.25); overflow: hidden; }
+.rs-prog > div { height: 100%; width: 0; background: #e0862a; }
+.rs-btns { display: grid; gap: 8px; margin-top: 14px; }
+.rs-btns button { width: 100%; min-height: 48px; }
+#rs-go { background: #e0862a; color: #fff; font-weight: 700; border: 0; }

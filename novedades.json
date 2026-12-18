@@ -1,6 +1,11 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.124", "fecha": "2026-12-18", "novedades": [
+      "Tu salida ya no se pierde: se guarda cada 5 segundos mientras ruedas",
+      "Si la app se cierra, se cuelga o te quedas sin batería, al volver te avisa y puedes seguir rodando donde lo dejaste, guardar lo hecho o descargar el .fit",
+      "Si se cae el Bluetooth del rodillo, la salida no se inventa vatios: se para a 0 hasta que vuelve a conectar"
+    ] },
     { "version": "v0.9.123", "fecha": "2026-12-18", "novedades": [
       "TENAX › Live te da un código de 8 letras para el campo TENAX de tu Garmin: se escribe una vez y listo",
       "Con el móvil en el maillot (Traccar) y el Garmin en la bici, tu posición la da el móvil y en el Garmin ves quién te sigue y sus ánimos",

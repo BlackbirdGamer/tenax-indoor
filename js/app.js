@@ -1,36 +1,37 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=198';
-import { BikePhysics } from './physics.js?v=198';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=198';
-import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=198';
-import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=198';
-import { readActivityFiles, summarize } from './activity.js?v=198';
-import { Scene3D } from './scene.js?v=198';
-import { Hud, toast } from './hud.js?v=198';
-import { download, buildTcx } from './tcx.js?v=198';
-import { buildFit } from './fit.js?v=198';
-import { Bridge } from './connect.js?v=198';
-import { PlaceNamer } from './places.js?v=198';
-import { ViewerSim } from './viewsim.js?v=198';
-import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=198';
-import { initCreator } from './creator.js?v=198';
-import { planetOf, toVirtual, PLANET_ROUTES, PLANETS, loadPlanetWindow, planetWindowAt, planetMap, toReal } from './planets.js?v=198';
-import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=198';
-import { TrainerDiag } from './diag.js?v=198';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=199';
+import { BikePhysics } from './physics.js?v=199';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=199';
+import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=199';
+import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=199';
+import { readActivityFiles, summarize } from './activity.js?v=199';
+import { Scene3D } from './scene.js?v=199';
+import { Hud, toast } from './hud.js?v=199';
+import { download, buildTcx } from './tcx.js?v=199';
+import { buildFit } from './fit.js?v=199';
+import { Bridge } from './connect.js?v=199';
+import { PlaceNamer } from './places.js?v=199';
+import { ViewerSim } from './viewsim.js?v=199';
+import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=199';
+import { initCreator } from './creator.js?v=199';
+import { planetOf, toVirtual, PLANET_ROUTES, PLANETS, loadPlanetWindow, planetWindowAt, planetMap, toReal } from './planets.js?v=199';
+import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=199';
+import { TrainerDiag } from './diag.js?v=199';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=198';
-import { Weather, PRESETS } from './weather.js?v=198';
-import { initShop, renderShop, stopShopPreview, releaseShopPreview, points, pointsFor, shopState, setShopState, equipped, homeBikeKind } from './shop.js?v=198';
-import { initAchv, renderAchv, achvCheck, achvOverview, achvSummaryText } from './achievements.js?v=198';
-import { showHome3D, releaseHome3D } from './home3d.js?v=198';
-import { initBoxDrag } from './boxdrag.js?v=198';
-import { ringsHtml, statsHtml, saveGoals } from './homestats.js?v=198';
-import { LiveCast, liveIdentity, liveLink } from './live.js?v=198';
-import { OutdoorRide } from './outdoor.js?v=198';
-import { activeRace, loadRace, initRaceUI } from './race.js?v=198';
-import { Race, fmtHMS, country3 } from './compe.js?v=198';
-import { initCompeUI } from './compe-ui.js?v=198';
-import { flagImg } from './flags.js?v=198';
+import { MiniEarth } from './minimap3d.js?v=199';
+import { Weather, PRESETS } from './weather.js?v=199';
+import { initShop, renderShop, stopShopPreview, releaseShopPreview, points, pointsFor, shopState, setShopState, equipped, homeBikeKind } from './shop.js?v=199';
+import { initAchv, renderAchv, achvCheck, achvOverview, achvSummaryText } from './achievements.js?v=199';
+import { showHome3D, releaseHome3D } from './home3d.js?v=199';
+import { initBoxDrag } from './boxdrag.js?v=199';
+import { ringsHtml, statsHtml, saveGoals } from './homestats.js?v=199';
+import { LiveCast, liveIdentity, liveLink } from './live.js?v=199';
+import { OutdoorRide } from './outdoor.js?v=199';
+import { activeRace, loadRace, initRaceUI } from './race.js?v=199';
+import { Race, fmtHMS, country3 } from './compe.js?v=199';
+import { initCompeUI } from './compe-ui.js?v=199';
+import { flagImg } from './flags.js?v=199';
+import { rescue, routeGpx } from './rescue.js?v=199';
 const mini = new MiniEarth('minimap3d');
 mini.onFail = () => { $('minimap3d').hidden = true; $('minimap').hidden = false; };
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
@@ -52,7 +53,7 @@ function miniTick(now) {
 const namer = new PlaceNamer();
 
 // Al subir la versión, añade arriba en novedades.json lo que trae (se enseña antes de actualizar).
-const APP_VERSION = 'v0.9.123';
+const APP_VERSION = 'v0.9.124';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -164,6 +165,8 @@ let lastFrame = 0, lastHud = 0;
 let startTime = null;
 let race = null; // carrera con rivales simulados o grupeta (compe.js)
 let wakeLock = null;
+let rideTrainer = false; // la salida va con rodillo (si se cae, la potencia es 0, no la simulada)
+let lastBackup = 0;
 
 // ---------- Navegación de la pantalla principal ----------
 function go(page) {
@@ -379,6 +382,8 @@ function renderProfile() {
 
 // ---------- Rutas ----------
 let routeTab = 'app';
+let lastLoadedText = ''; // GPX de la ruta elegida (para el respaldo de la salida)
+let pendingResume = null; // salida recuperada que se va a seguir rodando
 let selectedKey = null;
 for (const b of document.querySelectorAll('#pg-route [data-tab]')) {
   b.addEventListener('click', () => {
@@ -431,8 +436,8 @@ async function pickRoute(key) {
     const r = PLANET_ROUTES.find((o) => 'p' + o.id === key);
     $('rd-name').textContent = r.name;
     setRouteStatus('Cargando ruta…');
-    try { await loadPlanetWindow(`samples/planet-${r.id}.dem.json?v=198`); } catch (e) { console.warn('Relieve recortado no disponible', e); }
-    const t = await (await fetch(`samples/planet-${r.id}.gpx?v=198`)).text();
+    try { await loadPlanetWindow(`samples/planet-${r.id}.dem.json?v=199`); } catch (e) { console.warn('Relieve recortado no disponible', e); }
+    const t = await (await fetch(`samples/planet-${r.id}.gpx?v=199`)).text();
     if (selectedKey === key) { await loadText(t, r.name, r.name); if (route) route.pid = r.id; }
     return;
   }
@@ -440,10 +445,10 @@ async function pickRoute(key) {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
     setRouteStatus('Cargando ruta…');
-    const r = await fetch(x.file + '?v=198');
+    const r = await fetch(x.file + '?v=199');
     await loadText(await r.text(), x.label, x.label);
     // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=198';
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=199';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
@@ -620,6 +625,7 @@ $('up-save').onclick = async () => {
 };
 
 async function loadText(text, fallbackName, forceName) {
+  lastLoadedText = text;
   try {
     setRouteStatus('Procesando ruta…');
     const { name, pts, type } = parseGpx(text);
@@ -735,7 +741,7 @@ trainer.addEventListener('data', (e) => {
   if (d.cadence !== undefined) live.cadence = d.cadence;
   if (d.hr && !hrm.connected) { live.hr = d.hr; live.tHr = performance.now(); }
 });
-trainer.addEventListener('disconnected', () => { if (!trainer.userClosed) toast('Rodillo desconectado, reintentando…'); devStatus(); });
+trainer.addEventListener('disconnected', () => { if (!trainer.userClosed) toast('Rodillo desconectado, reintentando… Tu salida está guardada.', 6000); devStatus(); backupRide(); });
 trainer.addEventListener('connected', devStatus);
 trainer.addEventListener('lost', () => toast('No se pudo reconectar el rodillo. Pulsa 🚲 para conectarlo otra vez.', 8000));
 hrm.addEventListener('lost', () => toast('No se pudo reconectar el pulso. Pulsa ❤ para conectarlo otra vez.', 8000));
@@ -995,7 +1001,7 @@ function trainerTile() {
 
 // ---------- Inicio ----------
 let mode = 'ride'; // 'ride' = pedalear, 'viewer' = visor de terreno
-$('btn-start').onclick = () => startSession('ride');
+$('btn-start').onclick = () => startSession('ride', pendingResume);
 $('btn-viewer').onclick = () => startSession('viewer');
 
 // Bici del ciclista: la de Ajustes, o automática según el tipo/nombre del GPX
@@ -1070,8 +1076,10 @@ if (TOUCH) {
   }, { passive: false });
 }
 
-async function startSession(m) {
+async function startSession(m, resume = null) {
   if (!route) return;
+  if (m !== 'ride') resume = null;
+  pendingResume = null;
   mode = m;
   readSettings();
   physics.riderKg = settings.riderKg;
@@ -1087,7 +1095,7 @@ async function startSession(m) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=198');
+      const { SceneCartoon } = await import('./cartoon.js?v=199');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
@@ -1128,7 +1136,7 @@ async function startSession(m) {
   distance = 0; physics.v = 0; stats.reset();
   // Carrera o grupeta: rivales simulados con sus tiempos, y sus muñecos (solo en cartoon)
   race = null;
-  if ((mode === 'ride' && !workout) || mode === 'viewer') {
+  if ((mode === 'ride' && !workout && !resume) || mode === 'viewer') {
     try {
       // en el visor siempre hay ciclistas rondando alrededor (aunque al rodar se vaya solo)
       const cc = mode === 'viewer' ? compeUI?.viewerCfg() : compeUI?.session();
@@ -1141,12 +1149,13 @@ async function startSession(m) {
   $('v-tr').hidden = true;
   player = mode === 'ride' && workout ? new WorkoutPlayer(workout, settings.ftp) : null;
   ergOn = true; workoutDoneShown = false;
+  if (resume) applyResume(resume);
   wkHud(0);
   // Pantalla de precarga: el terreno de la salida y los primeros km se cargan antes de empezar
   $('preload').hidden = false;
   $('pl-bar').style.width = '0%';
   $('pl-pct').textContent = '0 %';
-  const pre = scene.preload(route, 0, scene.preloadKm(), (p, txt) => {
+  const pre = scene.preload(route, distance, scene.preloadKm(), (p, txt) => {
     const pct = Math.floor(p * 100);
     $('pl-bar').style.width = pct + '%';
     $('pl-pct').textContent = pct + ' %';
@@ -1157,7 +1166,12 @@ async function startSession(m) {
   $('preload').hidden = true;
   startAudit();
   running = true; paused = false; finished = false;
-  startTime = Date.now();
+  startTime = resume ? resume.meta.startTime : Date.now();
+  rideTrainer = trainer.connected; lastBackup = 0;
+  if (mode === 'ride') {
+    if (resume) { rescue.resume(resume.meta.id, stats.sec.length); toast(`Seguimos desde el km ${fmtN(distance / 1000, 1)}`, 5000); }
+    else rescue.begin(startTime, { key: selectedKey, name: route.name, total: route.total, gpx: route.planet ? lastLoadedText : routeGpx(route) });
+  }
   if (mode === 'ride' && settings.liveOn) liveCast.start({ name: settings.liveName || settings.name, route, equip: equipped(), bikeKind: bikeKind(), priv: settings.livePrivate });
   $('btn-pause').textContent = 'Pausa';
   devStatus();
@@ -1208,13 +1222,17 @@ function frame(now) {
   if (mode === 'viewer') { viewerFrame(now, dt); weatherFrame(dt); scene.render(route, distance, !viewer.playing || viewer.speed <= 60); showAhead(now); miniTick(now); requestAnimationFrame(frame); return; }
 
   const usingTrainer = trainer.connected;
+  if (usingTrainer) rideTrainer = true;
+  // Si el rodillo se cae a mitad de salida no se inventan vatios: se queda a 0 hasta que vuelva a conectar
+  const trainerLost = rideTrainer && !usingTrainer;
   // ERG: el entrenamiento manda los vatios; sin rodillo, la simulación sigue al objetivo
   const ergTarget = player && ergOn && !player.done ? player.target : null;
   if (!usingTrainer && ergTarget != null && simWatts !== ergTarget) { simWatts = ergTarget; simRange.value = simWatts; $('sim-val').textContent = simWatts; }
-  const power = usingTrainer ? (now - live.tPower < 3000 ? live.power : 0) : simWatts;
-  const cadence = usingTrainer ? (now - live.tPower < 3000 ? live.cadence : 0) : (simWatts > 0 ? 85 + Math.round(Math.sin(now / 3000) * 3) : 0);
+  const power = usingTrainer ? (now - live.tPower < 3000 ? live.power : 0) : trainerLost ? 0 : simWatts;
+  const cadence = usingTrainer ? (now - live.tPower < 3000 ? live.cadence : 0) : trainerLost ? 0 : (simWatts > 0 ? 85 + Math.round(Math.sin(now / 3000) * 3) : 0);
   const hr = now - live.tHr < 5000 ? live.hr : 0;
   const here = sampleAt(route, distance);
+  if (now - lastBackup > 5000) { lastBackup = now; backupRide(); } // respaldo de la salida cada 5 s
 
   updateWeatherPhysics(dt, here);
   if (!paused && !finished) {
@@ -1577,7 +1595,8 @@ function finish(completed) {
   $('btn-upload-strava').disabled = false;
   $('summary').hidden = false;
   if (settings.autoStrava && bridge.strava && mode === 'ride' && stats.elapsed >= 60) $('btn-upload-strava').click();
-  scene.flyOverview(route);
+  try { scene.flyOverview(route); } catch (e) { console.warn('Vista final', e); }
+  if (mode === 'ride') rescue.clear();
 }
 // Clasificación final: los 10 primeros y, si quedas más abajo, tu zona
 function raceTable(res) {
@@ -2117,3 +2136,121 @@ go('home');
 devStatus();
 // Sexo del ciclista también en Configuración (el CEO lo pidió «en ajustes»): es el mismo ajuste que el de Datos personales
 $('cfg-sex').addEventListener('change', (e) => { const el = $('set-sex'); el.value = e.target.value; el.dispatchEvent(new Event('change', { bubbles: true })); });
+
+
+// ---------- Respaldo de la salida (js/rescue.js) ----------
+// Cada 5 s, al salir de la app, al pasar a segundo plano y si se cae el rodillo, se guarda la salida en curso.
+// Al volver a abrir la app con una salida sin terminar sale un aviso: seguir rodando, guardar o descargar lo hecho.
+function rideState() {
+  const { sec, cum, roll30, last3, secAcc, ...st } = stats;
+  return {
+    v: 1, startTime, distance, total: route.total, routeName: route.name, routeKey: selectedKey, stats: st,
+    workout: player ? player.w : null, ergOn,
+    player: player ? { t: player.t, bias: player.bias, comp: player.comp, testP: player.testP, done: player.done, counted: player.counted } : null,
+  };
+}
+function backupRide(sync = false) {
+  if (mode !== 'ride' || !running || finished || !route || !rescue.active || stats.elapsed < 15) return;
+  try { rescue.save(rideState(), stats.sec, sync); } catch (e) { console.warn('Respaldo', e); }
+}
+addEventListener('pagehide', () => backupRide(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) backupRide(true); });
+addEventListener('beforeunload', () => backupRide(true));
+
+// Pone en marcha los datos guardados (estadísticas, muestras, punto de la ruta y entrenamiento)
+function applyResume(r) {
+  const m = r.meta;
+  Object.assign(stats, m.stats);
+  stats.sec = r.sec;
+  const pw = r.sec.map((x) => x.power || 0);
+  stats.cum = [0];
+  for (const p of pw) stats.cum.push(stats.cum[stats.cum.length - 1] + p);
+  stats.roll30 = pw.slice(-30); stats.last3 = pw.slice(-3); stats.secAcc = { t: 0, p: 0, n: 0 };
+  distance = Math.max(0, Math.min(route.total - 1, m.distance || 0));
+  if (player && m.player) Object.assign(player, m.player);
+  ergOn = m.ergOn ?? true;
+}
+// Vuelve a cargar la ruta de la salida: la misma de la lista si se puede, y si no la copia guardada
+async function restoreRoute(d) {
+  const m = d.meta, key = m.routeKey;
+  go('route');
+  route = null;
+  try { if (key && 'spm'.includes(key[0])) await pickRoute(key); } catch (e) { console.warn('Respaldo: ruta de la lista', e); }
+  if (!route || Math.abs(route.total - m.total) > Math.max(50, m.total * 0.01)) {
+    if (!d.route?.gpx) throw new Error('no se ha guardado la ruta');
+    selectedKey = null;
+    $('route-detail').hidden = false;
+    $('rd-name').textContent = m.routeName;
+    await loadText(d.route.gpx, m.routeName, m.routeName);
+  }
+  if (!route) throw new Error('no se pudo rehacer la ruta');
+  workout = m.workout || null;
+  showRouteWorkout();
+}
+const agoText = (t) => {
+  const min = Math.round((Date.now() - t) / 60000);
+  return min < 2 ? 'hace un momento' : min < 60 ? `hace ${min} min` : min < 1440 ? `hace ${Math.round(min / 60)} h` : `el ${new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })} a las ${new Date(t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
+};
+async function checkRescue() {
+  const m = await rescue.latest();
+  if (!m) return;
+  if (!m.stats || m.stats.elapsed < 30 || Date.now() - m.savedAt > 30 * 86400e3) { rescue.clear(); return; }
+  const pct = m.total ? Math.min(100, Math.round((m.distance / m.total) * 100)) : 0;
+  $('rs-text').innerHTML = `<b>${esc(m.routeName)}</b>${m.workout ? ` · ${esc(m.workout.name)}` : ''}<br>` +
+    `${fmtN(m.stats.distance / 1000, 2)} km · ${fmtTime(m.stats.elapsed)} · +${fmtN(m.stats.ascent)} m · ${pct} % de la ruta`;
+  $('rs-when').textContent = `Empezaste ${agoText(m.startTime)}. Último guardado ${agoText(m.savedAt)}.`;
+  $('rs-bar').style.width = pct + '%';
+  $('rs-status').textContent = '';
+  $('rescue').hidden = false;
+}
+async function rescueAction(kind) {
+  const btns = [...document.querySelectorAll('#rescue button')];
+  for (const b of btns) b.disabled = true;
+  $('rs-status').textContent = 'Recuperando la salida…';
+  try {
+    const d = await rescue.load();
+    if (!d) throw new Error('no queda nada guardado');
+    await restoreRoute(d);
+    if (kind === 'go') {
+      pendingResume = d;
+      $('btn-start').textContent = `Seguir desde el km ${fmtN((d.meta.distance || 0) / 1000, 1)}`;
+      $('rescue').hidden = true;
+      $('route-detail').scrollIntoView({ block: 'nearest' });
+      toast('Conecta el rodillo (y el pulso) si quieres y pulsa «Seguir desde el km…»', 8000);
+      return;
+    }
+    // Guardar o descargar: se monta la salida tal como estaba, sin abrir el 3D
+    mode = 'ride';
+    startTime = d.meta.startTime;
+    stats.reset();
+    player = workout ? new WorkoutPlayer(workout, settings.ftp) : null;
+    applyResume(d);
+    if (kind === 'fit') {
+      if (!stats.sec.length) throw new Error('no hay muestras guardadas para el archivo');
+      fitTo(sessionFit(), fitName(), null, 'Archivo .fit descargado');
+      $('rs-status').textContent = 'Archivo descargado. La salida sigue pendiente: puedes guardarla o seguir rodando.';
+      player = null;
+      return;
+    }
+    $('rescue').hidden = true;
+    running = false; finished = false; race = null;
+    finish(false);
+  } catch (e) {
+    console.warn('Respaldo', e);
+    $('rs-status').textContent = 'No se pudo recuperar: ' + e.message;
+  } finally {
+    for (const b of btns) b.disabled = false;
+  }
+}
+$('rs-go').onclick = () => rescueAction('go');
+$('rs-save').onclick = () => rescueAction('save');
+$('rs-fit').onclick = () => rescueAction('fit');
+$('rs-drop').onclick = () => {
+  if (!confirm('¿Borrar esta salida sin guardarla? No se puede deshacer.')) return;
+  rescue.clear();
+  $('rescue').hidden = true;
+  toast('Salida descartada');
+};
+// Si eliges otra ruta, ya no se sigue la salida recuperada
+$('pg-route').addEventListener('click', (e) => { if (pendingResume && e.target.closest('.rcard')) { pendingResume = null; showRouteWorkout(); } });
+setTimeout(checkRescue, 600);
