@@ -1155,7 +1155,7 @@ export class SceneCartoon {
   _osmDetails() {
     if (this.osmP) return this.osmP;
     const { route } = this;
-    const key = 'rodillo3d.osm3.' + (route.name || '') + '.' + Math.round(route.total);
+    const key = 'rodillo3d.osm4.' + (route.name || '') + '.' + Math.round(route.total);
     this.osmP = (async () => {
       let data = null;
       try { data = JSON.parse(localStorage.getItem(key) || 'null'); } catch {}
@@ -1180,6 +1180,9 @@ export class SceneCartoon {
           node["amenity"="place_of_worship"]["name"]${A};
           node["man_made"~"^(windmill|cross)$"]${A};
           way["natural"="cliff"]${A};
+          node["natural"="tree"]${A};
+          way["natural"="tree_row"]${A};
+          way["barrier"~"^(wall|fence|hedge|retaining_wall)$"]${A};
         );out tags geom qt;`;
         const urls = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
         for (const url of [...urls, ...urls]) {
@@ -1194,7 +1197,7 @@ export class SceneCartoon {
           } catch (e) { console.warn('Detalles de OpenStreetMap no disponibles en', url, e); }
         }
       }
-      const o = { ok: !!data, stands: [], fields: [], fuels: [], roofs: [], art: [], cliffs: [] };
+      const o = { ok: !!data, stands: [], fields: [], fuels: [], roofs: [], art: [], cliffs: [], trees: [], lines: [] };
       // Datos abiertos de los elementos con nombre: se piden a la vez (de 4 en 4) para no retrasar la carga
       const pre = new Map(), cand = (data || []).filter((e) => (e.t.name || e.t.wikidata) && (e.t.tourism === 'artwork' || e.t.historic || e.t.amenity === 'place_of_worship' || e.t.amenity === 'fountain' || e.t.man_made));
       {
@@ -1208,6 +1211,12 @@ export class SceneCartoon {
         const xz = e.p.map(([la, lo]) => this.xz(la, lo));
         // tajos y paredes de roca (la parte alta queda a la izquierda de la línea): solo los que pasan junto a la ruta
         if (e.t.natural === 'cliff') { if (xz.length >= 2 && xz.some((q) => this.nearestRoute(q[0], q[1], 40))) o.cliffs.push(xz); continue; }
+        // árboles sueltos, hileras de árboles, setos, muros y vallas que el mapa marca junto a la ruta
+        if (e.t.natural === 'tree') { if (this.nearestRoute(xz[0][0], xz[0][1], 150)) o.trees.push(xz[0]); continue; }
+        if (e.t.natural === 'tree_row' || e.t.barrier) {
+          if (xz.length >= 2 && xz.some((q) => this.nearestRoute(q[0], q[1], 150))) o.lines.push({ kind: e.t.natural === 'tree_row' ? 'row' : e.t.barrier, pts: xz });
+          continue;
+        }
         { let cx = 0, cz = 0; for (const p of xz) { cx += p[0] / xz.length; cz += p[1] / xz.length; } if (!this.nearestRoute(cx, cz, 150)) continue; }
         const ring = new Float32Array(xz.flat());
         const c = xz.reduce((a, p) => [a[0] + p[0] / xz.length, a[1] + p[1] / xz.length], [0, 0]);
@@ -2837,6 +2846,38 @@ export class SceneCartoon {
       if (g) { c.rock = new THREE.Mesh(g, this.mat.solid); group.add(c.rock); }
     }
 
+    // Muros, vallas y setos del mapa (OpenStreetMap: barrier=wall/retaining_wall/fence/hedge), con su trazado real.
+    // Nunca en la trayectoria: el tramo que pasa a menos de 2,5 m de por donde va el ciclista no se dibuja (portillos,
+    // cancelas y pasos abiertos).
+    {
+      const BAR = { wall: [1.3, 0.3, C('#dcd2bf')], retaining_wall: [0.9, 0.4, C('#c9bfa8')], hedge: [1.4, 0.8, C('#5f8a45')], fence: [1.1, 0, C('#8a7a62')] };
+      for (const ln of this.osm?.lines || []) {
+        const spec = BAR[ln.kind];
+        if (!spec) continue;
+        const [hgt, th, colr] = spec;
+        const d = densify(ln.pts.flat(), 2);
+        for (let k = 0; k + 3 < d.length; k += 2) {
+          const ax = d[k], az = d[k + 1], bx = d[k + 2], bz = d[k + 3], mx = (ax + bx) / 2, mz = (az + bz) / 2;
+          if (mx < cX0 || mx >= cX1 || mz < cZ0 || mz >= cZ1) continue;
+          if (this._nearPath(mx, mz, 2.5) || this._nearPath(ax, az, 2.5) || this._nearPath(bx, bz, 2.5)) continue;
+          const ya = this.surfaceAt(ax, az) - h0 - 0.1, yb = this.surfaceAt(bx, bz) - h0 - 0.1;
+          if (isNaN(ya) || isNaN(yb)) continue;
+          if (ln.kind === 'fence') { // postes cada 2 m y un larguero arriba
+            box(solid, ax, az, ya, ya + hgt, 0.05, colr);
+            const A = [ax, ya + hgt - 0.12, az], B = [bx, yb + hgt - 0.12, bz], B2 = [bx, yb + hgt, bz], A2 = [ax, ya + hgt, az];
+            solid.quad(A, B, B2, A2, colr); solid.quad(B, A, A2, B2, colr);
+            continue;
+          }
+          const L = Math.hypot(bx - ax, bz - az) || 1, nx = (-(bz - az) / L) * th / 2, nz = ((bx - ax) / L) * th / 2;
+          const a1 = [ax + nx, ya, az + nz], b1 = [bx + nx, yb, bz + nz], a2 = [ax - nx, ya, az - nz], b2 = [bx - nx, yb, bz - nz];
+          const up = (p, y) => [p[0], p[1] + y, p[2]];
+          solid.quad(a1, b1, up(b1, hgt + 0.1), up(a1, hgt + 0.1), colr);
+          solid.quad(b2, a2, up(a2, hgt + 0.1), up(b2, hgt + 0.1), colr);
+          solid.quad(up(a1, hgt + 0.1), up(b1, hgt + 0.1), up(b2, hgt + 0.1), up(a2, hgt + 0.1), colr);
+        }
+      }
+    }
+
     // Regla: la calzada por la que va el ciclista manda. Aceras, pasos, tramos de tierra y otras calles que se
     // cruzan quedan por debajo de ella (antes asomaban franjas de arena o de acera sobre el asfalto y tapaban las ruedas)
     c.rcorr = rcorr; c.flat = [];
@@ -3011,6 +3052,33 @@ export class SceneCartoon {
         if (r < 0.03) continue; // alguna marra
         trees.push([x, z, kind === 1 ? 0.5 + r * 0.15 : kind === 2 ? 0.45 + r * 0.1 : 0.5 + r * 0.2, hash(z, x), kind]);
         if (kind === 2) vines++;
+      }
+    }
+    // Árboles sueltos e hileras de árboles del mapa (natural=tree / tree_row), donde están; nunca en la trayectoria
+    {
+      // tampoco encima de una calzada del mapa: el árbol mapeado suele estar en la acera, pero el GPS de quien lo
+      // mapeó o el ancho de la calle lo pueden dejar sobre el asfalto
+      const onRoad = (x, z) => sub.roads.some((rd) => {
+        if (rd.sub === 'footway' || rd.sub === 'pedestrian' || rd.cls === 'path') return false;
+        const hw = (rd.cls === 'rail' ? 3 : ROADS[rd.cls]?.[0] ?? 4) / 2 + 1, p = rd.pts;
+        for (let k = 0; k + 3 < p.length; k += 2) {
+          const ex = p[k + 2] - p[k], ez = p[k + 3] - p[k + 1];
+          const t = Math.max(0, Math.min(1, ((x - p[k]) * ex + (z - p[k + 1]) * ez) / (ex * ex + ez * ez || 1)));
+          if (Math.hypot(p[k] + ex * t - x, p[k + 1] + ez * t - z) < hw) return true;
+        }
+        return false;
+      });
+      const put = (x, z) => {
+        if (x < X0 || x >= X1 || z < Z0 || z >= Z1 || trees.length > 3700 || this._nearPath(x, z, 3.5) || onRoad(x, z)) return;
+        const r = hash(x * 3, z * 7);
+        trees.push([x, z, 0.8 + r * 0.5, hash(z, x), 0]);
+        mark(x, z);
+      };
+      for (const [x, z] of this.osm?.trees || []) put(x, z);
+      for (const ln of this.osm?.lines || []) {
+        if (ln.kind !== 'row') continue;
+        const d = densify(ln.pts.flat(), 7);
+        for (let k = 0; k < d.length; k += 2) put(d[k], d[k + 1]);
       }
     }
     // Lindes: árboles y matorrales a los lados de caminos y pistas de campo

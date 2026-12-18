@@ -31,9 +31,10 @@ async function main() {
   const { name, pts } = parseGpx(await (await fetch(file)).text());
   await fillMissingElevation(pts);
   const route = buildRoute(name, pts);
-  if (ROUTES[key]) route.osmUrl = file.replace(/\.gpx$/, '.osm.json') + '?v=119';
+  if (ROUTES[key]) route.osmUrl = file.replace(/\.gpx$/, Q.get('osm') ? '.osm-' + Q.get('osm') + '.json' : '.osm.json') + '?v=119';
   const s = new SceneCartoon('toon');
   if (Q.get('sinfoto')) s.noOrtho = true;
+  if (Q.get('sincatastro')) s.noCatastro = true; // sin edificios del Catastro (si el servicio no responde, todas las pasadas igual)
   if (Q.get('mdt') === '0') s.noMdt = true; // para comparar con el relieve de 30 m
   if (Q.get('mdtr')) globalThis.MDT_R = +Q.get('mdtr');
   if (Q.get('sigpac') === '0') s.noSigpac = true; // para comparar sin los recintos del SIGPAC
