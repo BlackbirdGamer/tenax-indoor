@@ -27,16 +27,31 @@ foreach ($f in $files) {
 Bien "Código en $Base"
 
 $ErrorActionPreference = 'Continue'  # PowerShell 5.1 corta si java/monkeyc escriben avisos
-Paso '2/6 Comprobando Java'
-$java = Get-Command java -ErrorAction SilentlyContinue
-if (-not $java) {
-  Write-Host '   Instalando Java (Temurin 17 JDK) con winget...'
-  try { winget install --silent --accept-package-agreements --accept-source-agreements EclipseAdoptium.Temurin.17.JDK | Out-Null } catch {}
-  $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
-  $java = Get-Command java -ErrorAction SilentlyContinue
+Paso '2/6 Comprobando Java (hace falta 11 o más nuevo)'
+function JavaBueno {
+  # Busca primero un JDK de Adoptium/Microsoft/Oracle >= 11; si no, el java del PATH si es >= 11.
+  $cands = @()
+  foreach ($root in @("$env:ProgramFiles\Eclipse Adoptium", "$env:ProgramFiles\Microsoft", "$env:ProgramFiles\Java")) {
+    if (Test-Path $root) { $cands += Get-ChildItem $root -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^jdk-?(1[1-9]|[2-9]\d)' } | ForEach-Object { Join-Path $_.FullName 'bin\java.exe' } }
+  }
+  $p = Get-Command java -ErrorAction SilentlyContinue; if ($p) { $cands += $p.Source }
+  foreach ($j in $cands) {
+    if (-not (Test-Path $j)) { continue }
+    $v = (& $j -version 2>&1 | Out-String)
+    if ($v -match 'version "(\d+)' -and [int]$Matches[1] -ge 11) { return $j }
+  }
+  return $null
 }
-if (-not $java) { Falta 'Java. Instálalo desde https://adoptium.net (Temurin 17, JDK) y vuelve a lanzar este comando.'; return }
-Bien 'Java instalado'
+$java = JavaBueno
+if (-not $java) {
+  Write-Host '   Tu Java es antiguo o no hay. Instalando Java 17 (Temurin JDK) con winget... (Windows puede pedir permiso)'
+  try { winget install --silent --accept-package-agreements --accept-source-agreements EclipseAdoptium.Temurin.17.JDK | Out-Null } catch {}
+  $java = JavaBueno
+}
+if (-not $java) { Falta 'Java 17. Instálalo desde https://adoptium.net (Temurin 17, JDK, Windows x64 .msi) y vuelve a lanzar este comando.'; Start-Process 'https://adoptium.net/temurin/releases/?version=17&os=windows&arch=x64&package=jdk'; return }
+$env:JAVA_HOME = Split-Path (Split-Path $java)
+$env:Path = (Split-Path $java) + ';' + $env:Path   # el SDK usará este Java y no el 8
+Bien "Java: $java"
 
 Paso '3/6 Buscando el SDK de Garmin (Connect IQ)'
 $ciq = Join-Path $env:APPDATA 'Garmin\ConnectIQ'
@@ -60,7 +75,7 @@ public class TenaxGenKey { public static void main(String[] a) throws Exception 
   KeyPairGenerator g = KeyPairGenerator.getInstance("RSA"); g.initialize(4096);
   Files.write(Paths.get(a[0]), g.generateKeyPair().getPrivate().getEncoded()); } }
 '@ | Set-Content -Encoding ASCII $gen
-  & java $gen $Key 2>&1 | Out-Null
+  & $java $gen $Key 2>&1 | Out-Null
   if (-not (Test-Path $Key)) { Falta 'no se pudo crear la clave (hace falta Java JDK 11 o más nuevo).'; return }
   Bien "Clave nueva creada en $Key"
   Write-Host '   IMPORTANTE: haz una copia de esa carpeta (pendrive o nube privada). Sin esta clave no se pueden publicar actualizaciones del campo.' -ForegroundColor Cyan
