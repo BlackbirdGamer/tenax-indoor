@@ -1,6 +1,10 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.120", "fecha": "2026-12-18", "novedades": [
+      "El sexo de tu ciclista también se elige en Configuración",
+      "La ropa de calle de la ciclista cae mejor: sin huecos en el bajo de la sudadera"
+    ] },
     { "version": "v0.9.119", "fecha": "2026-12-18", "novedades": [
       "Quien te ve en TENAX Live puede mandarte mensajes rápidos («¡Ánimo!», «¡Qué animal!»…) y te salen en pantalla mientras ruedas"
     ] },

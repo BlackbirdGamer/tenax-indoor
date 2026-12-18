@@ -13,15 +13,15 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=194" rel="stylesheet" />
-  <link href="css/mobile.css?v=194" rel="stylesheet" />
-  <link href="css/update.css?v=194" rel="stylesheet" />
-  <link href="css/achv.css?v=194" rel="stylesheet" />
-  <link href="css/shell.css?v=194" rel="stylesheet" />
-  <link href="css/account.css?v=194" rel="stylesheet" />
-  <link href="css/rings.css?v=194" rel="stylesheet" />
-  <script src="js/mobile.js?v=194"></script>
-  <link href="css/compe.css?v=194" rel="stylesheet" />
+  <link href="css/style.css?v=195" rel="stylesheet" />
+  <link href="css/mobile.css?v=195" rel="stylesheet" />
+  <link href="css/update.css?v=195" rel="stylesheet" />
+  <link href="css/achv.css?v=195" rel="stylesheet" />
+  <link href="css/shell.css?v=195" rel="stylesheet" />
+  <link href="css/account.css?v=195" rel="stylesheet" />
+  <link href="css/rings.css?v=195" rel="stylesheet" />
+  <script src="js/mobile.js?v=195"></script>
+  <link href="css/compe.css?v=195" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -587,6 +587,11 @@
       <div id="pg-config" class="page" hidden>
         <button class="back" data-go="home">‹ Inicio</button>
         <h2 class="ptitle">Configuración</h2>
+        <div class="block">
+          <h3>Tu ciclista</h3>
+          <label class="fld">Sexo<select id="cfg-sex"><option value="hombre">Hombre</option><option value="mujer">Mujer</option></select></label>
+          <p class="mut small">Cambia tu personaje en Inicio, la tienda y las rutas. También está en Datos personales.</p>
+        </div>
         <div id="acc-card" class="block acc-block">
           <h3>Tu cuenta TENAX</h3>
           <div id="acc-card-body"></div>
@@ -891,9 +896,9 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/account.js?v=194"></script>
-  <script type="module" src="js/app.js?v=194"></script>
-  <script src="js/update.js?v=194" defer></script>
-  <script src="js/shell.js?v=194" defer></script>
+  <script type="module" src="js/account.js?v=195"></script>
+  <script type="module" src="js/app.js?v=195"></script>
+  <script src="js/update.js?v=195" defer></script>
+  <script src="js/shell.js?v=195" defer></script>
 </body>
 </html>

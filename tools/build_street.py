@@ -33,7 +33,10 @@ _sh = bpy.data.objects['Human.shoes06']; _sb = bmesh.new(); _sb.from_mesh(_sh.da
 SHOE_BVH = BVHTree.FromBMesh(_sb); _sb.free()   # el puño del pantalón queda por fuera de la zapatilla
 for _ in range(8):  # cuerpo suavizado: la tela pasa por encima de pezones y músculos sin marcarlos
     bmesh.ops.smooth_vert(_bm, verts=_bm.verts[:], factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
-BODY_BVH = BVHTree.FromBMesh(_bm); _bm.free()
+BODY_BVH = BVHTree.FromBMesh(_bm)
+for _ in range(40):  # aún más suave para el pecho de la mujer (si no, la tela marca el pezón)
+    bmesh.ops.smooth_vert(_bm, verts=_bm.verts[:], factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+BODY_SOFT = BVHTree.FromBMesh(_bm); _bm.free()
 SMOOTH = {'street_hoodie': 6, 'street_jacket': 6, 'street_pants': 4}
 def mat(name, rgb):
     m = bpy.data.materials.new(name); m.use_nodes = True
@@ -62,6 +65,8 @@ def garment(name, keep, offset, mats, assign, extra=None, min_off=lambda p: 0.01
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
     # el GLB trae los vértices partidos en las costuras de la textura: se unen, si no la tela se abre en rendijas
     bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
+    if WOMAN:  # agujeritos de la piel (pezón): se tapan, si no sus bordes no se suavizan y la tela marca un pico
+        bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=12)
     bm.normal_update()
     for f in bm.faces:
         c = W @ f.calc_center_median(); n = (W.to_3x3() @ f.normal).normalized()
@@ -88,7 +93,7 @@ def garment(name, keep, offset, mats, assign, extra=None, min_off=lambda p: 0.01
         # cuerpo de mujer: la tela tampoco marca el pecho (pezón) ni la raja de los glúteos
         def in_soft(p):
             if not WOMAN: return False
-            chest = p.y < YC - 0.02 and abs(p.x) < 0.17 and z_neck - 0.32 < p.z < z_neck - 0.08
+            chest = p.y < YC - 0.02 and abs(p.x) < 0.19 and z_neck - 0.34 < p.z < z_neck - 0.03
             seat = p.y > YC + 0.02 and abs(p.x) < 0.17 and Z_HEM - 0.01 < p.z < z_hip + 0.12
             return chest or seat
         ub = [v for v in inner if in_up_back(W @ v.co) or in_soft(W @ v.co)]
@@ -101,11 +106,25 @@ def garment(name, keep, offset, mats, assign, extra=None, min_off=lambda p: 0.01
             # en la espalda la piel tiene un relieve donde iban las letras TENAX: si se empuja contra ella, la tela hace un
             # pliegue en «^». Allí solo cuenta el cuerpo suavizado (el de debajo no se dibuja de calle: no puede asomar)
             back_logo = name != 'street_pants' and (p.y > 0.05 and z_hip + 0.1 < p.z < z_neck and abs(p.x) < 0.2 or in_soft(p))
-            for bvh, m in ((BODY_BVH, min_off(p)),) + (() if back_logo else ((BODY_RAW, 0.006),)) + (((SHOE_BVH, 0.012),) if name == 'street_pants' and p.z < LZ(0.3) else ()):  # suavizado con holgura, y nunca dentro de la piel real
+            for bvh, m in ((BODY_SOFT if back_logo and WOMAN and p.y < YC else BODY_BVH, min_off(p)),) + (() if back_logo else ((BODY_RAW, 0.006),)) + (((SHOE_BVH, 0.012),) if name == 'street_pants' and p.z < LZ(0.3) else ()):  # suavizado con holgura, y nunca dentro de la piel real
                 loc, nrm, _, _ = bvh.find_nearest(p)
                 if loc is not None and ((p - loc).dot(nrm) < m): p = loc + nrm * m
             v.co = W.inverted() @ p
         if it < 2: bmesh.ops.smooth_vert(bm, verts=inner, factor=0.3, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    if WOMAN and name != 'street_pants':
+        # pecho: un último alisado sin volver a empujar contra la piel (de calle el cuerpo de debajo no se dibuja), así
+        # la tela no marca el pezón
+        cz = [v for v in inner if in_soft(W @ v.co) and (W @ v.co).y < YC]
+        for _ in range(20):
+            bmesh.ops.smooth_vert(bm, verts=cz, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        # y la tela del pecho, a la distancia justa del cuerpo muy suavizado (que no tiene pezón)
+        Wi = W.inverted()
+        for v in cz:
+            q = W @ v.co
+            loc, nrm, _, _ = BODY_SOFT.find_nearest(q)
+            if loc is not None: v.co = Wi @ (loc + nrm * (min_off(q) + 0.002))
+        for _ in range(10):
+            bmesh.ops.smooth_vert(bm, verts=cz, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     if name == 'street_pants':  # bajo del puño recto a 0,14 m: la zapatilla (cortada a 0,15) queda por dentro del puño
         Wi = W.inverted()
         for v in bm.verts:
@@ -463,6 +482,13 @@ for o in list(bpy.data.objects):
     if o not in (rig, hoodie, jacket, pants, shoes): bpy.data.objects.remove(o, do_unlink=True)
 for o in (hoodie, jacket, pants, shoes): print('MALLA', o.name, len(o.data.vertices), [m.name for m in o.data.materials])
 rig.data.pose_position = 'POSE'
+if WOMAN:  # las normales venían copiadas de la piel (con su pezón): se quitan y se calculan de la tela ya alisada
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and o.name.startswith('street_') and 'custom_normal' in o.data.attributes:
+            o.data.attributes.remove(o.data.attributes['custom_normal'])
+        if o.type == 'MESH' and o.name.startswith('street_'):
+            for a in ('sharp_edge', 'sharp_face'):
+                if a in o.data.attributes: o.data.attributes.remove(o.data.attributes[a])
 bpy.ops.export_scene.gltf(filepath=DST, export_format='GLB', export_animations=False, export_skins=True, export_apply=False,
                           export_yup=True, export_def_bones=False, export_materials='EXPORT')
 print('DONE', DST)

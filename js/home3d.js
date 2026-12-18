@@ -31,11 +31,11 @@ export function releaseHome3D() { try { stage?.release(); } catch (e) { /* nada 
 async function makeStage(box) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { RIDER_PARAMS, riderSet } = await import('./rider-params.js?v=194');
-  const { applyKit } = await import('./kit.js?v=194');
+  const { RIDER_PARAMS, riderSet } = await import('./rider-params.js?v=195');
+  const { applyKit } = await import('./kit.js?v=195');
   const ac = new AbortController(); // para quitar sus escuchas al liberarlo
-  const { ITEM } = await import('./shop-data.js?v=194');
-  const { streetOn, streetLook, dressStreet: dressStreetM } = await import('./street.js?v=194');
+  const { ITEM } = await import('./shop-data.js?v=195');
+  const { streetOn, streetLook, dressStreet: dressStreetM } = await import('./street.js?v=195');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.outputColorSpace = THREE.SRGBColorSpace;

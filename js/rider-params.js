@@ -10,8 +10,8 @@ export const RIDER_PARAMS = {
 // Ciclista mujer (sexo en Datos personales): mismos huesos, UV y materiales; archivos *_mujer.glb.
 // WOMAN[tipo] = versiones de sus archivos; si un tipo no está, se usa el hombre.
 export const WOMAN = {
-  carretera: { v: 1, menuV: 1, standV: 1, ttV: 1, streetV: 1 },
-  montana: { v: 1, menuV: 1, standV: 1, streetV: 1 },
+  carretera: { v: 1, menuV: 1, standV: 1, ttV: 1, streetV: 2 },
+  montana: { v: 1, menuV: 1, standV: 1, streetV: 2 },
 };
 export function riderSex() {
   try { return JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}').sex === 'mujer' ? 'mujer' : 'hombre'; } catch { return 'hombre'; }
