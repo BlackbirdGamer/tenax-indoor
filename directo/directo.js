@@ -8,7 +8,7 @@ import { initChat } from './chat.js?v=5';
 import { flagImg } from '../js/flags.js?v=204';
 import { PLANETS, PLANET_ROUTES, loadPlanetWindow, planetMap } from '../js/planets.js?v=190';
 
-const LIVE_VERSION = 'v2.6'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
+const LIVE_VERSION = 'v2.7'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 const ownBridge = (() => { try { return JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}').workerUrl || ''; } catch { return ''; } })();
@@ -201,6 +201,8 @@ function ensureMap() {
     center: [-4, 40], zoom: 5, pitch: 0, maxPitch: 80, attributionControl: false,
   });
   map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
+  // en el móvil los créditos del mapa quedan como un ⓘ pequeño (se abren al tocarlo), sin tapar nada
+  if (innerWidth <= 600) setTimeout(() => document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'), 1200);
   map.once('idle', () => document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
   map.on('dragstart', () => { if (cam !== 'all') setCam('free'); });
   const el = document.createElement('div');
@@ -482,8 +484,16 @@ const heading = (a, b) => (Math.atan2((b.lon - a.lon) * Math.cos((a.lat * Math.P
 // El ciclista se centra en la parte del mapa que no tapan la barra de arriba y el panel de datos
 function viewPad() {
   const pr = $('watch').querySelector('.panel').getBoundingClientRect(), side = pr.top < 80;
-  document.documentElement.style.setProperty('--ph', (side ? 0 : Math.max(0, innerHeight - pr.top)) + 'px');
-  return side ? { top: 60, bottom: 0, left: 0, right: pr.width } : { top: 80, bottom: Math.max(0, innerHeight - pr.top), left: 0, right: 0 };
+  const ph = side ? 0 : Math.max(0, innerHeight - pr.top);
+  if (ph !== viewPad.ph) { viewPad.ph = ph; document.documentElement.style.setProperty('--ph', ph + 'px'); }
+  if (side) return { top: 60, bottom: 0, left: 0, right: pr.width };
+  // en el móvil el comentarista va encima del panel: el ciclista se centra entre la calle (arriba) y él
+  let bot = pr.top, top = 80;
+  if (innerWidth <= 600) {
+    top = 96;
+    const c = $('cmt'); if (c && !c.hidden) { const cr = c.getBoundingClientRect(); if (cr.height && cr.top > innerHeight / 2) bot = Math.min(bot, cr.top); }
+  }
+  return { top, bottom: Math.max(0, innerHeight - bot), left: 0, right: 0 };
 }
 let lastDone = -1, lastProf = 0;
 function loop(now) {
