@@ -550,8 +550,13 @@ class TenaxField extends WatchUi.DataField {
         dc.drawText(w / 2, y - ph / 8, pf, bv, Graphics.TEXT_JUSTIFY_CENTER);
         var pw = dc.getTextWidthInPixels(bv, pf);
         if (bigK == 15) {
-            dc.setColor(z >= 0 ? ZONE_COLORS[z] : dim, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w / 2 + pw / 2 + 4, y + ph / 2 - xh, Graphics.FONT_SMALL, z >= 0 ? "Z" + (z + 1).toString() : "", Graphics.TEXT_JUSTIFY_LEFT);
+            if (z >= 0) { // pastilla de color con la zona (en letra suelta, la «Z» del Edge parecía un 7)
+                var zf = Graphics.FONT_XTINY, zw = dc.getTextWidthInPixels("Z7", zf) + 8, zx = w / 2 + pw / 2 + 4;
+                dc.setColor(ZONE_COLORS[z], Graphics.COLOR_TRANSPARENT);
+                dc.fillRoundedRectangle(zx, y + ph / 2 - xh - 2, zw, xh, 4);
+                dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(zx + zw / 2, y + ph / 2 - xh - 2, zf, "Z" + (z + 1).toString(), Graphics.TEXT_JUSTIFY_CENTER);
+            }
             dc.setColor(dim, Graphics.COLOR_TRANSPARENT);
             dc.drawText(w / 2 + pw / 2 + 4, y + ph / 2, xf, bl, Graphics.TEXT_JUSTIFY_LEFT);
         } else {
