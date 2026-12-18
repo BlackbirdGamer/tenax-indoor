@@ -17,3 +17,11 @@
 #setup .lc-ses li img { width: 48px; height: 48px; }
 #setup .lc-x { border: 0; background: none; color: #9a9d8c; font-size: 13px; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
 #setup .lc-x:hover { background: #f3e3e0; color: #a33; }
+
+/* Avisos en el móvil y el reloj (js/avisos.js) */
+#setup .lp-state.lp-bad { color: #b3261e; }
+#setup .lp-steps { margin: 0; padding: 10px 12px 10px 32px; background: #eef0e2; border-radius: 12px; display: grid; gap: 6px; font-size: 14px; color: #2f3a14; }
+#setup .lp-steps[hidden], #setup .lp-warn[hidden] { display: none; }
+#setup .lp-warn { margin: 0; padding: 8px 10px; border-radius: 10px; background: #fff3e0; color: #7a3d00; border: 1px solid #ffcc80; }
+#setup .lp-watch summary { cursor: pointer; font-size: 13.5px; color: #4B5320; font-weight: 600; }
+#setup .lp-watch ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; color: #4a4f3c; }
