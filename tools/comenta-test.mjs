@@ -14,7 +14,7 @@ const ok = (m) => console.log('  ✓ ' + m);
 
 // ---- 1. el banco ----
 console.log('BANCO DE FRASES');
-const TOK = new Set('calle n v g km rem tot hito town alt up left len gain gmed gmax top restc t avg dist nsub p hr cad bat min vam ev ruta desn lugar dato hh'.split(' '));
+const TOK = new Set('calle n v g km rem tot hito town alt up left len gain gmed gmax top restc t avg dist nsub p hr cad bat min vam ev ruta desn lugar dato hh lista ele off'.split(' '));
 let total = 0;
 for (const [k, list] of Object.entries(FRASES)) {
   total += list.length;
@@ -53,6 +53,7 @@ function run(title, o) {
   const T0 = 1.8e9, now0 = T0 * 1000; let t = 0, d = o.joinD || 0, el = o.joinD ? o.joinD / 6 : 0;
   const race = o.mode === 'race' ? { event: 'Marcha de prueba', start: o.startIn != null ? now0 + o.startIn * 1000 : 0 } : null;
   c.start({ mode: o.mode, name: o.name ?? 'Sergio Chamorro', routeName: o.mode === 'out' ? 'Salida en exterior' : 'La Legión', total: o.mode === 'out' ? 0 : R.total, pts: o.mode === 'out' ? [] : R.pts, race, planet: o.planet || null }, T0);
+  if (o.lugares) { c.setLugares(o.lugares.slice(0, 3), false, T0); c.setLugares(o.lugares, true, T0); } // el estudio llega por partes
   const log = []; const stops = (o.stops || []).map((s) => ({ ...s })); let stop = null, lastSend = -1e9, townI = 0, ended = false;
   const end = o.endD ?? R.total + 30;
   const push = (r) => { if (r) { log.push({ t, d, ...r }); if (V) console.log(`    [${String(Math.floor(t / 60)).padStart(3)}:${String(Math.floor(t % 60)).padStart(2, '0')} km ${(d / 1000).toFixed(1).padStart(5)}] ${r.key.padEnd(9)} ${r.text}`); } };
@@ -102,11 +103,17 @@ for (const [n, R] of [['La Legión', LEG], ['Alpe d\'Huez', ALP]]) { const A = a
 
 const pw = (t, d) => 165 + 35 * Math.sin(t / 700) + (d > 30000 && d < 36000 ? 70 : 0) - (d > 60000 && d < 68000 ? 60 : 0);
 const towns = [{ d: 9500, name: 'Arriate', street: 'Calle Ronda' }, { d: 9900, name: 'Arriate', street: 'Campo abierto' }, { d: 15000, name: 'Cerca de Arriate', street: 'Camino de Parchite' }, { d: 31000, name: 'Alcalá del Valle' }, { d: 41000, name: 'Setenil de las Bodegas' }, { d: 77000, name: 'Montejaque' }, { d: 81000, name: 'Benaoján' }, { d: 97000, name: 'Ronda' }];
-let r = run('Carrera La Legión, Traccar 10 s, con paradas', { route: LEG, mode: 'race', every: 10, power: pw, vcap: 13, towns, stops: [{ d: 41200, dur: 420 }, { d: 20000, dur: 70 }, { d: 71000, dur: 1500 }], gapNoCover: [50000, 53000], off: [86000, 86900], bat0: 45, cheers: [600, 620, 640, 660] });
+// lo que el estudio automático encuentra de verdad en el mapa de La Legión (tools/comenta-estudio-test.mjs) + nombres trampa
+const lugares = [{ name: 'Casa del Gigante', kind: 'hist', d: 2600, off: 50, ele: null }, { name: 'Cerro de la Pastora', kind: 'cima', d: 9600, off: 230, ele: 805 }, { name: 'Río Guadalcobacín', kind: 'rio', d: 23500, off: 0, ele: null },
+  { name: 'Rio Trejo', kind: 'rio', d: 51800, off: 0, ele: null }, { name: 'Río Guadares', kind: 'rio', d: 78900, off: 0, ele: null }, { name: 'Guadiaro', kind: 'rio', d: 89500, off: 0, ele: null },
+  { name: 'Barranco de la Caída', kind: 'rio', d: 60000, off: 0, ele: null }, { name: 'Cruz del Muerto', kind: 'monu', d: 65000, off: 10, ele: null }, { name: 'Mirador de Setenil', kind: 'mirador', d: 52300, off: 20, ele: null }, { name: 'Bar Paco', kind: 'bar', d: 30000, off: 5, ele: null }];
+let r = run('Carrera La Legión, Traccar 10 s, con paradas', { lugares, route: LEG, mode: 'race', every: 10, power: pw, vcap: 13, towns, stops: [{ d: 41200, dur: 420 }, { d: 20000, dur: 70 }, { d: 71000, dur: 1500 }], gapNoCover: [50000, 53000], off: [86000, 86900], bat0: 45, cheers: [600, 620, 640, 660] });
 for (const k of ['entrada', 'salida', 'subida', 'hito', 'dist', 'meta', 'p1', 'p2', 'reanuda', 'fuera', 'bat', 'pueblo', 'calle', 'color']) has(r, k);
 none(r, /Campo abierto|en Cerca de/, 'calle o población sin nombre de verdad');
+has(r, 'lugar', 4); has(r, 'estudio');
+none(r, /Muerto|Caída|Bar Paco|Mirador de Setenil/, 'nombra un lugar que debía descartar');
 none(r, /rodillo|vatios| W\b/, 'habla de rodillo o vatios en la calle');
-r = run('Carrera La Legión, Traccar ahorro 100 s', { route: LEG, mode: 'race', every: 100, power: pw, vcap: 13, towns });
+r = run('Carrera La Legión, Traccar ahorro 100 s', { lugares, route: LEG, mode: 'race', every: 100, power: pw, vcap: 13, towns });
 for (const k of ['subida', 'hito', 'dist', 'meta']) has(r, k);
 r = run('Carrera a pie (marcha), 30 s', { route: LEG, mode: 'race', every: 30, foot: 2.6, endD: 30000, towns });
 none(r, /pedal|bici|rueda/i, 'frases de bici a pie');

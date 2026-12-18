@@ -14,7 +14,7 @@
 //  · Habla poco y a tiempo: un comentario cada minuto o dos, y siempre en los momentos importantes.
 //
 // Sin DOM: recibe datos y devuelve frases. Así se prueba entero en Node (tools/comenta-test.mjs).
-import { FRASES, SITIOS } from './comenta-frases.js?v=2';
+import { FRASES, SITIOS, PROHIBIDAS } from './comenta-frases.js?v=3';
 
 const nf1 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const nf0 = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 });
@@ -106,7 +106,7 @@ export function analyze(pts) {
 }
 
 // Pasos del recorrido junto a un punto (distancia a cada tramo, no a cada vértice: los puntos van cada 25-50 m)
-function passes(pts, lat, lon, r) {
+export function passes(pts, lat, lon, r) {
   const kx = 111320 * Math.cos((lat * Math.PI) / 180), ky = 111320, out = [];
   let best = null;
   for (let i = 0; i < pts.length - 1; i++) {
@@ -139,6 +139,10 @@ const shortName = (name) => {
   return w.length === 2 && w[0].length >= 3 && !/^(el|la|los|las|don|doña|team|club|ciclista)$/i.test(w[0]) ? w[0] : w.join(' ') || 'nuestro directo';
 };
 
+// Lugares del estudio automático: cuánto pesa cada tipo al elegir, y nombres que no se dicen en antena.
+const LUG_PRI = { hist: 6, cima: 5, collado: 5, rio: 4, mirador: 4, santuario: 3, monu: 2, templo: 2, agua: 1 };
+const LUG_NO = /muert|difunt|ahorcad|accident|cementeri|matad|calvari|infierno|diablo|demoni/i;
+
 export class Comentarista {
   // rate: velocidad del reloj (1 = tiempo real). hitos: listas de sitios [{name, lat, lon, r, pass}].
   constructor({ seed = '', hitos = [], rate = 1 } = {}) {
@@ -163,7 +167,7 @@ export class Comentarista {
     this.climb = null; this.rampAt = -1e9; this.descFast = -1;
     this.vmax = 0; this.vmaxAt = -1e9; this.pmax = 0; this.pmaxAt = -1e9; this.pSum = 0; this.pT = 0;
     this.offSince = null; this.offSaid = false; this.cheers = []; this.cheerAt = -1e9; this.cheered = false;
-    this.town = ''; this.townAt = -1e9; this.lastHito = null; this.trail = []; this.upFree = 0; this.freeAt = -1e9;
+    this.town = ''; this.townAt = -1e9; this.lastHito = null; this.lugRaw = []; this.lug = []; this.lugAt = -1e9; this.lugSum = false; this.trail = []; this.upFree = 0; this.freeAt = -1e9;
     this.nextFill = t + 50 + this.rand() * 30; this.lastFill = ''; this.connLost = null; this.datoSaid = new Set();
     this.introAt = null;
   }
@@ -410,6 +414,8 @@ export class Comentarista {
     });
     // sitios emblemáticos
     for (const h of this.hitos) if (x(h.d - 40) && this.once('hito' + h.d)) this.hito(h, t);
+    // lugares que el estudio automático ha encontrado en el mapa (como mucho uno cada 2 min y medio)
+    if (!cur.hid) for (const l of this.lug) if (x(l.d - 30) && t - this.lugAt > 150 && (!this.lastHito || t - this.lastHito.t > 60) && this.once('lug:' + l.key)) { this.lugarMapa(l, t); break; }
     // distancia
     for (const th of this.remMarks()) {
       if (x(tot - th * 1000) && this.once('q' + th)) {
@@ -435,6 +441,41 @@ export class Comentarista {
     else if (h.dato && !this.datoSaid.has(h.name)) { this.datoSaid.add(h.name); tail = h.dato; }
     else if (this.rand() < 0.45 && this.total - this.prev.d > 2500) tail = this.say('hito_rem');
     this.push('hito', 2, tx, 45, tail);
+  }
+
+  // ---------- estudio automático del recorrido (directo/comenta-estudio.js) ----------
+  // list: [{ name, kind, d, off, ele }] tal cual sale del mapa. Aquí se decide qué se nombra: nada con palabras que
+  // puedan alarmar, nada que ya cuente un sitio emblemático apuntado a mano, y no más de un lugar cada 700 m.
+  setLugares(list, done, t) {
+    if (!this.on || !this.known || this.info.planet || this.ended) return;
+    const said = new Set((this.lug || []).filter((l) => this.seen.has('lug:' + l.key)).map((l) => l.key));
+    const cand = [];
+    for (const o of list || []) {
+      if (!o?.name || !LUG_PRI[o.kind] || !(o.d >= 0) || PROHIBIDAS.test(o.name) || LUG_NO.test(o.name)) continue;
+      const key = o.name.toLowerCase(), words = key.split(/[^\p{L}]+/u).filter((w) => w.length >= 5);
+      if (this.hitos.some((h) => Math.abs(h.d - o.d) < 2500 && words.some((w) => h.name.toLowerCase().includes(w)))) continue;
+      if (o.kind !== 'rio' && o.kind !== 'agua' && this.hitos.some((h) => Math.abs(h.d - o.d) < 400)) continue;
+      cand.push({ ...o, key, pri: LUG_PRI[o.kind] + (said.has(key) ? 100 : 0) });
+    }
+    cand.sort((a, b) => b.pri - a.pri || a.off - b.off || a.d - b.d);
+    const keep = [];
+    for (const c of cand) if (!keep.some((k) => Math.abs(k.d - c.d) < 700 || k.key === c.key)) keep.push(c);
+    this.lug = keep.sort((a, b) => a.d - b.d);
+    if (done && !this.lugSum && !this.finished) {
+      this.lugSum = true;
+      const d = this.prev?.d || 0, ahead = this.lug.filter((l) => l.d > d + 300);
+      if (ahead.length >= 2) {
+        const top = ahead.slice().sort((a, b) => b.pri - a.pri || a.d - b.d).slice(0, 3).sort((a, b) => a.d - b.d).map((l) => l.name);
+        this.push('estudio', 1, this.say('estudio', { lista: top.slice(0, -1).join(', ') + ' y ' + top[top.length - 1] }), 400);
+      }
+    }
+  }
+  lugarMapa(l, t) {
+    if (this.prev.d - l.d > 600) return; // con datos muy espaciados ya queda atrás: mejor callar que decir «aquí»
+    this.lugAt = t;
+    const off = l.off >= 30 ? String(Math.round(l.off / 10) * 10) : null, ele = l.ele && !this.R.noEle ? nf0.format(l.ele) : null;
+    const tail = (l.kind === 'cima' || l.kind === 'collado') && ele ? this.say('lug_ele_t', { ele, off }) || this.say('lug_ele_t', { ele }) : off ? this.say('lug_off_t', { off }) : this.rand() < 0.4 && this.total - this.prev.d > 2500 ? this.say('hito_rem') : null;
+    this.push('lugar', l.pri % 100 >= 5 ? 2 : 1, this.say('lug_' + l.kind, { hito: l.name, km: km1(l.d) }), 40, tail);
   }
 
   // Población (la da el mapa: js/places.js). No se dice en zona privada ni si acaba de nombrarse el mismo sitio.
@@ -628,7 +669,7 @@ export class Comentarista {
     this.lastEmit = rt; this.lastLen = q.text.length + (q.tail || '').length; this.lastText = q.text; this.lastKey = q.key;
     this.nextFill = t + (75 + this.rand() * 55) * (this.rate > 1 ? Math.sqrt(this.rate) : 1);
     // Dos voces: quien NARRA lo que pasa (n) y quien lo COMENTA con datos y contexto (c)
-    const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1), who = /^(color|ritmo|marca|recorrido|desn|animo|bat|calle)$/.test(q.key) ? 'c' : 'n';
+    const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1), who = /^(color|ritmo|marca|recorrido|desn|animo|bat|calle|estudio)$/.test(q.key) ? 'c' : 'n';
     const parts = [{ who, text: cap(q.text) }];
     if (q.tail) parts.push({ who: 'c', text: cap(q.tail) });
     return { text: parts.map((x) => x.text).join(' '), key: q.key, pri: q.pri, parts };
