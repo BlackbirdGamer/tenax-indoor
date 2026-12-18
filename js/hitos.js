@@ -9,12 +9,14 @@
 // prensa local) y se apuntan aquí. Nada inventado: si no se sabe dónde está un sitio, no se pone.
 //
 //   r     metros a los que tiene que pasar la ruta para que cuente (por defecto 150)
+//   look  [lat, lon] de lo que hay que ver desde allí: al saltar, el visor deja la vista mirando hacia ese punto
+//   up    grados que hay que levantar la vista para verlo (si está en alto)
 //   pass  si la ruta pasa varias veces: 0 = la primera, -1 = la última; sin poner = la que pasa más cerca
 //
 // Las rutas sin sitios investigados no se quedan vacías: routePlaces() añade siempre la salida, la meta, el
 // punto más alto, los modelos de emblems.js que haya en la ruta y las subidas más grandes.
 
-import { EMBLEMS } from './emblems.js?v=212';
+import { EMBLEMS } from './emblems.js?v=214';
 
 export const HITOS = [
   // --- 101 km de La Legión (Ronda). Fuentes: recorrido oficial publicado en prensa (Málaga Hoy, 2022-2026),
@@ -31,7 +33,8 @@ export const HITOS = [
   { name: 'Cuesta del Cachondeo (inicio)', lat: 36.74195, lon: -5.1711, r: 100, pass: -1 },
   // Dato de Terreno 3D: km 100,30 del GPX 2025, 411 m al oeste del puente. Aquí se hacen la foto con el
   // Puente Nuevo a la espalda (allí van el fotógrafo y el grupo posando).
-  { id: 'fotografo-cachondeo', name: 'Cuesta del Cachondeo: la foto con el Puente Nuevo', lat: 36.740724, lon: -5.170457, r: 60, pass: -1 },
+  { id: 'fotografo-cachondeo', name: 'Cuesta del Cachondeo: la foto con el Puente Nuevo', lat: 36.740724, lon: -5.170457, r: 60, pass: -1,
+    look: [36.74085, -5.16585], up: 11 },
 
   // --- Novelda (Alicante). Posición: OpenStreetMap (way «Castell de la Mola», 38.40843, -0.79284); el santuario está
   //     pegado al castillo. Apuntado por Comentarista (18-dic-2026) para la salida Novelda-Sagraja del CEO.
@@ -67,16 +70,16 @@ const km = (m) => (m / 1000).toFixed(1).replace('.', ',');
 // Devuelve { places: [{ name, d }], climbs: [{ name, d }] } (d en metros desde la salida).
 export function routePlaces(route) {
   const places = [];
-  const add = (name, d, id) => {
+  const add = (name, d, id, h) => {
     // Dos apuntes del mismo sitio (uno aquí y otro en emblems.js) no se repiten
     if (places.some((p) => (id && p.id === id) || (Math.abs(p.d - d) < 60 && !p.fixed))) return;
-    places.push({ name, d, id });
+    places.push({ name, d, id, look: h?.look, up: h?.up });
   };
   const pick = (ps, pass) => (pass === -1 ? ps[ps.length - 1] : pass === 0 ? ps[0] : ps.reduce((a, b) => (b.off < a.off ? b : a)));
   const earth = !route.planet; // en Marte y la Luna no hay sitios de la Tierra
   for (const h of earth ? HITOS : []) {
     const ps = passes(route, h.lat, h.lon, h.r || 150);
-    if (ps.length) add(h.name, pick(ps, h.pass).d, h.id);
+    if (ps.length) add(h.name, pick(ps, h.pass).d, h.id, h);
   }
   for (const e of earth ? EMBLEMS : []) {
     if (!e.name) continue; // los que no tienen nombre (p. ej. el sitio de un fotógrafo) se apuntan arriba

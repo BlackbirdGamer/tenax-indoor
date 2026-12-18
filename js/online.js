@@ -8,9 +8,9 @@
 //
 // Movimiento: los datos llegan cada 2 s y a veces a trompicones. Cada ciclista se mueve solo con su última
 // velocidad y la diferencia con lo que dice el puente se corrige poco a poco, sin saltos ni marcha atrás.
-import { liveIdentity } from './live.js?v=212';
-import { ITEM, ITEMS } from './shop-data.js?v=212';
-import { country3 } from './compe.js?v=212';
+import { liveIdentity } from './live.js?v=214';
+import { ITEM, ITEMS } from './shop-data.js?v=214';
+import { country3, gridSlot } from './compe.js?v=214';
 
 const CFG_KEY = 'rodillo3d.online', KEYS_KEY = 'rodillo3d.onlineKeys', MEETS_KEY = 'rodillo3d.onlineMeets';
 const SEND_MS = 2000, SEND_PAUSED_MS = 5000;
@@ -289,10 +289,11 @@ export class OnlineSession {
         cad: (p.vs || 0) > 0.5 ? p.cad : 0, fin: f.fin, online: true });
     }
     // En la salida (esperando la hora o recién arrancados) se colocan en parrilla alrededor de la línea, no unos sobre otros
-    const GRID = [[0, -1.25], [0, 1.25], [-2.4, 0], [-2.4, -1.25], [-2.4, 1.25]];
+    // (misma parrilla que los simulados: siempre detrás de la línea, con hueco entre ellos y hacia atrás)
+    const first = taken.filter((o) => !o.mate).length; // si hay carrera simulada, se ponen detrás de sus filas
     out.filter((o) => o.d < 60).sort((a, b) => (a.key < b.key ? -1 : 1)).forEach((o, i) => {
-      const g = GRID[i % 5], row = Math.floor(i / 5), k = 1 - o.d / 60;
-      o.lat += (g[1] - o.lat) * k; o.d += (g[0] - row * 4.8) * k;
+      const g = gridSlot(i + first, wide > 1.5), k = 1 - o.d / 60;
+      o.lat += (g[1] - o.lat) * k; o.d += g[0] * k;
     });
     const near = out.filter((o) => Math.abs(o.d - userD) < 300).sort((a, b) => a.d - b.d);
     const all = taken.filter((o) => Math.abs(o.d - userD) < 300);
