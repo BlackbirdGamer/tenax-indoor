@@ -7,6 +7,7 @@
 // lee de una textura de huesos compartida (una fila por fotograma), así que el procesador no toca a nadie salvo a
 // los que andan y a los que llevan algo en la mano. Lejos se usa el cuerpo de 850 triángulos.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const URL = 'models/publico.bin?v=2';
 const SEXES = ['hombre', 'mujer'];
@@ -38,7 +39,7 @@ function parse(buf) {
   const tex = new Uint16Array(W * 4 * total);
   const rowOf = {};
   let row = 0;
-  const hand = {}, HB = meta.bones.indexOf('hand_r');
+  const hand = {}, HB = meta.bones.indexOf('hand_r'), head = {}, HD = meta.bones.indexOf('head');
   for (const sex of SEXES) {
     const b = meta.bodies[sex], src = at(Uint16Array, b.bones, b.frames * W * 4);
     tex.set(src, row * W * 4);
@@ -47,6 +48,10 @@ function parse(buf) {
     const h = new Float32Array(b.frames * 12);
     for (let f = 0; f < b.frames; f++) for (let k = 0; k < 12; k++) h[f * 12 + k] = THREE.DataUtils.fromHalfFloat(src[(f * W + HB * 3) * 4 + k]);
     hand[sex] = { m: h, palm: new THREE.Vector3(...b.hand) };
+    // cabeza (para el casco de los ciclistas parados): su matriz por fotograma y sus medidas en reposo
+    const hm = new Float32Array(b.frames * 12);
+    for (let f = 0; f < b.frames; f++) for (let k = 0; k < 12; k++) hm[f * 12 + k] = THREE.DataUtils.fromHalfFloat(src[(f * W + HD * 3) * 4 + k]);
+    head[sex] = { m: hm, ...headBox(at(Float32Array, b.lods[0].pos, b.lods[0].n * 3), at(Uint8Array, b.lods[0].ski, b.lods[0].n * 4), at(Uint8Array, b.lods[0].skw, b.lods[0].n * 4), HD) };
     row += b.frames;
   }
   const boneTex = new THREE.DataTexture(tex, W, total, THREE.RGBAFormat, THREE.HalfFloatType);
@@ -63,7 +68,7 @@ function parse(buf) {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.4);
     return g;
   });
-  D = { meta, boneTex, rowOf, geo, hand, mat: makeMaterial(boneTex) };
+  D = { meta, boneTex, rowOf, geo, hand, head, mat: makeMaterial(boneTex) };
   return D;
 }
 
@@ -118,6 +123,80 @@ diffuseColor.rgb *= cc;`);
   return m;
 }
 
+// Medidas de la cabeza en reposo (mira hacia -z): coronilla, medio ancho y de dónde a dónde va la parte alta del cráneo
+function headBox(pos, ski, skw, HD) {
+  let top = -1e9, hw = 0;
+  const idx = [];
+  for (let i = 0; i < pos.length / 3; i++) {
+    let k = 0; for (let j = 1; j < 4; j++) if (skw[i * 4 + j] > skw[i * 4 + k]) k = j;
+    if (ski[i * 4 + k] !== HD || skw[i * 4 + k] < 200) continue;
+    idx.push(i); top = Math.max(top, pos[i * 3 + 1]); hw = Math.max(hw, Math.abs(pos[i * 3]));
+  }
+  let z0 = 1e9, z1 = -1e9;
+  for (const i of idx) if (pos[i * 3 + 1] > top - 0.1) { z0 = Math.min(z0, pos[i * 3 + 2]); z1 = Math.max(z1, pos[i * 3 + 2]); }
+  return { top, hw, z0, z1 };
+}
+
+// CICLISTAS PARADOS (p.cyclist; pedido del CEO para la foto de la cuesta del Cachondeo): la misma gente, vestida de
+// ciclista. Maillot de manga corta y culote los hace el shader (mismas prendas, cortadas); aquí el casco y la bici.
+const HELMET = ['#f2f2ee', '#17181b', '#d93a32', '#ff6a13', '#2f6fd0', '#f2d21b', '#4b5320', '#e8eef2'];
+const FRAME = ['#d93a32', '#17181b', '#2f6fd0', '#f2f2ee', '#ff6a13', '#4b5320', '#3aa66b', '#8a8f96'];
+// Casco de ciclismo ventilado: media cáscara con el borde más bajo en la nuca y rejillas oscuras a lo largo
+function helmetGeometry(h) {
+  if (h.helm) return h.helm;
+  const zc = (h.z0 + h.z1) / 2, rz = (h.z1 - h.z0) / 2 + 0.03, rx = h.hw + 0.016, ry = 0.118;
+  const g = new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI * 0.56).toNonIndexed();
+  const P = g.attributes.position, col = new Float32Array(P.count * 3);
+  for (let i = 0; i < P.count; i += 3) {
+    // rejillas: franjas a lo largo (de delante atrás), entre la coronilla y el borde
+    const cx = (P.getX(i) + P.getX(i + 1) + P.getX(i + 2)) / 3, cy = (P.getY(i) + P.getY(i + 1) + P.getY(i + 2)) / 3;
+    const vent = cy > 0.25 && cy < 0.93 && Math.abs(((Math.abs(cx) * 5.2) % 1) - 0.5) < 0.2;
+    for (let k = 0; k < 3; k++) col.fill(vent ? 0.05 : 1, (i + k) * 3, (i + k) * 3 + 3);
+  }
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+    const tail = z > 0 ? 1 + 0.12 * z : 1; // algo más largo por detrás
+    P.setXYZ(i, x * rx, y * ry - Math.max(0, z) * 0.035 + Math.max(0, -z) * 0.012, z * rz * tail);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.translate(0, h.top - 0.098, zc);
+  g.computeVertexNormals();
+  return (h.helm = g);
+}
+// Bici parada (sin ciclista), de frente a -z. kind: 'mtb' (rueda gorda, manillar plano) o 'road'.
+const _bike = {};
+function bikeGeometry(kind) {
+  if (_bike[kind]) return _bike[kind];
+  const mtb = kind !== 'road', R = mtb ? 0.36 : 0.335, tyre = mtb ? 0.033 : 0.014, parts = [];
+  const paint = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); parts.push(g.index ? g.toNonIndexed() : g); };
+  const FR = [1, 1, 1], BLK = [0.02, 0.02, 0.022], GRY = [0.3, 0.31, 0.33];
+  const tube = (a, b, r, c) => {
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), g = new THREE.CylinderGeometry(r, r, d.length(), 6, 1, true);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(THREE.Object3D.DEFAULT_UP, d.clone().normalize())); g.translate(...A.add(B).multiplyScalar(0.5).toArray()); paint(g, c);
+  };
+  const zr = 0.53, zf = -0.55, bb = [0, 0.3, 0.1], seat = [0, 0.8, 0.26], headT = [0, mtb ? 0.86 : 0.84, -0.36], headB = [0, 0.72, -0.4];
+  for (const z of [zr, zf]) {
+    const w = new THREE.TorusGeometry(R - tyre, tyre, 6, 20); w.rotateY(Math.PI / 2); w.translate(0, R, z); paint(w, BLK);
+    const rim = new THREE.TorusGeometry(R - tyre * 2 - 0.008, 0.008, 4, 20); rim.rotateY(Math.PI / 2); rim.translate(0, R, z); paint(rim, GRY);
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI; tube([0, R + Math.sin(a) * (R - tyre * 2), z + Math.cos(a) * (R - tyre * 2)], [0, R - Math.sin(a) * (R - tyre * 2), z - Math.cos(a) * (R - tyre * 2)], 0.0025, GRY); }
+  }
+  const t = mtb ? 0.021 : 0.016;
+  tube(bb, [0, 0.9, 0.29], t, FR); tube(seat, headT, t, FR); tube(bb, headB, t * 1.2, FR); tube(headB, [0, headT[1] + 0.05, headT[2] + 0.012], t * 1.1, FR);
+  for (const x of [-0.05, 0.05]) { tube([x * 0.6, bb[1], bb[2]], [x, R, zr], 0.011, FR); tube([x * 0.3, seat[1] - 0.03, seat[2]], [x, R, zr], 0.009, FR); tube([x, headB[1], headB[2]], [x, R, zf], mtb ? 0.018 : 0.012, mtb ? BLK : FR); }
+  const sad = new THREE.BoxGeometry(0.13, 0.035, 0.26); sad.translate(0, 0.92, 0.3); paint(sad, BLK);
+  const barY = headT[1] + 0.07, barZ = headT[2] - 0.07;
+  tube([0, headT[1] + 0.05, headT[2] + 0.012], [0, barY, barZ], 0.014, BLK);
+  if (mtb) tube([-0.33, barY + 0.01, barZ + 0.02], [0.33, barY + 0.01, barZ + 0.02], 0.012, BLK);
+  else { tube([-0.2, barY, barZ], [0.2, barY, barZ], 0.011, BLK); for (const x of [-0.2, 0.2]) { tube([x, barY, barZ], [x, barY - 0.02, barZ - 0.09], 0.011, BLK); tube([x, barY - 0.02, barZ - 0.09], [x, barY - 0.13, barZ - 0.03], 0.011, BLK); } }
+  const ring = new THREE.CylinderGeometry(0.09, 0.09, 0.006, 12); ring.rotateZ(Math.PI / 2); ring.translate(0.045, bb[1], bb[2]); paint(ring, GRY);
+  tube([0.06, bb[1], bb[2]], [0.06, bb[1] - 0.16, bb[2] + 0.06], 0.008, GRY); tube([-0.06, bb[1], bb[2]], [-0.06, bb[1] + 0.16, bb[2] - 0.06], 0.008, GRY);
+  const g = mergeGeometries(parts); g.computeBoundingSphere();
+  return (_bike[kind] = g);
+}
+const _gm = {};
+const helmetMat = (c) => (_gm['h' + c] ||= new THREE.MeshLambertMaterial({ color: c, vertexColors: true, side: THREE.DoubleSide }));
+const bikeMat = () => (_gm.bike ||= new THREE.MeshLambertMaterial({ vertexColors: true }));
+
 // Paraguas (en la palma derecha; el palo sube 0,8 m) y cámara de fotógrafo con flash
 const _um = {};
 function umbrella(color, r) {
@@ -142,7 +221,10 @@ const hash = (a, b = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul((b 
 const TRIM = ['#f2f2ee', '#1d1d1d', '#d8d2c0', '#ff6a13'], SHOES = ['#f2f2ee', '#1d1d1d', '#8a8f96', '#f2f2ee', '#3b4a6b'];
 
 // Gente de un sitio (un tramo de público, un puesto...). list: { x, y, z, yaw, seed, do: 'cheer'|'wave'|'clap'|'idle'|'give'|'walk',
-//   sex?, skin, hair, shirt, pants, soldier?, hold? (Object3D en la mano derecha), walk? (lo mueve quien llame con setPos) }
+//   sex?, skin, hair, shirt, pants, soldier?, hold? (Object3D en la mano derecha), walk? (lo mueve quien llame con setPos),
+//   cyclist? (true o 'mtb' | 'road': ciclista parado, con casco, maillot y culote; shirt es el color del maillot),
+//   bike? (solo con cyclist; por defecto true: su bici parada a su derecha. false = sin bici.
+//          { dx, dz, yaw }: metros a su derecha, metros hacia delante y giro respecto a él) }
 // La gente aparece cuando publico.bin ya está cargado (normalmente al momento).
 export class Crowd {
   constructor(list) {
@@ -166,9 +248,11 @@ export class Crowd {
       p._scale = new THREE.Vector3(sc * wide, sc, sc * (0.96 + (wide - 1) * 0.6));
       // con lluvia: paraguas (de pie, sin moverse del sitio), poncho con capucha o nada
       const r = h(31), still = !p.walk && !p.hold && p.do !== 'photo';
-      p._rainRole = p.soldier ? (r < 0.7 ? 2 : 0) : still && r < 0.45 ? 1 : r < 0.85 ? 2 : 0;
+      // el ciclista parado no saca paraguas ni poncho: lleva el casco
+      p._rainRole = p.cyclist ? 0 : p.soldier ? (r < 0.7 ? 2 : 0) : still && r < 0.45 ? 1 : r < 0.85 ? 2 : 0;
       const pc = p.soldier ? 4 : Math.floor(h(32) * PONCHO.length);
-      const flags = (p.soldier ? 4 : (h(17) < 0.3 ? 1 : 0) + (h(18) < 0.18 ? 2 : 0)) + (h(19) < 0.5 || p.soldier ? 8 : 0)
+      const flags = p.cyclist ? 3 // manga corta y culote corto, calcetín claro
+        : (p.soldier ? 4 : (h(17) < 0.3 ? 1 : 0) + (h(18) < 0.18 ? 2 : 0)) + (h(19) < 0.5 || p.soldier ? 8 : 0)
         + (p._rainRole === 2 ? 16 + 32 * pc : 0);
       if (p._rainRole === 1) {
         const [u0, ul] = D.meta.clips.umbrella;
@@ -176,9 +260,14 @@ export class Crowd {
         p._animDry = p._anim;
         p.umb = umbrella(PONCHO[(pc + 3) % PONCHO.length], h(35));
       }
-      const shoes = p.soldier ? '#17181b' : SHOES[Math.floor(h(20) * SHOES.length)];
-      const trim = p.soldier ? '#4b5320' : h(21) < 0.5 ? new THREE.Color(p.shirt).multiplyScalar(0.8) : TRIM[Math.floor(h(22) * TRIM.length)];
-      const ptrim = p.soldier ? '#4b5320' : h(23) < 0.5 ? new THREE.Color(p.pants).multiplyScalar(0.85) : TRIM[Math.floor(h(24) * TRIM.length)];
+      if (p.cyclist) {
+        p.pants = '#17181b';
+        p._helm = new THREE.Mesh(helmetGeometry(D.head[p.sex]), helmetMat(HELMET[Math.floor(h(41) * HELMET.length)]));
+        p._helm.matrixAutoUpdate = false; p._helm.userData.crowd = true;
+      }
+      const shoes = p.soldier ? '#17181b' : p.cyclist ? (h(20) < 0.5 ? '#f2f2ee' : '#17181b') : SHOES[Math.floor(h(20) * SHOES.length)];
+      const trim = p.soldier ? '#4b5320' : p.cyclist ? (h(21) < 0.6 ? p.shirt || '#4b5320' : TRIM[Math.floor(h(22) * TRIM.length)]) : h(21) < 0.5 ? new THREE.Color(p.shirt).multiplyScalar(0.8) : TRIM[Math.floor(h(22) * TRIM.length)];
+      const ptrim = p.soldier ? '#4b5320' : p.cyclist ? '#17181b' : h(23) < 0.5 ? new THREE.Color(p.pants).multiplyScalar(0.85) : TRIM[Math.floor(h(24) * TRIM.length)];
       p._colA = [hex(p.skin), hex(p.hair || '#2b1e15'), hex(p.shirt || '#4b5320'), hex(trim)];
       p._colB = [hex(p.pants || '#2b2c30'), hex(ptrim), hex(shoes), flags];
     });
@@ -210,7 +299,25 @@ export class Crowd {
       const cx = L.reduce((a, p) => a + p.x, 0) / L.length, cz = L.reduce((a, p) => a + p.z, 0) / L.length;
       this.meshes.push({ sex, list: L, lods, cx, cz, lod: -1 });
     }
+    // bicis paradas de los ciclistas: una malla instanciada por tipo
+    for (const kind of ['mtb', 'road']) {
+      const L = this.list.filter((p) => p.cyclist && p.bike !== false && !p.move && (p.cyclist === 'road' ? 'road' : 'mtb') === kind);
+      if (!L.length) continue;
+      const im = new THREE.InstancedMesh(bikeGeometry(kind), bikeMat(), L.length);
+      im.userData.crowd = true; // geometría compartida: no se libera con el grupo
+      L.forEach((p, k) => {
+        const s = (p.seed * 1000) | 0, b = typeof p.bike === 'object' && p.bike ? p.bike : {};
+        const dx = b.dx ?? 0.44, dz = b.dz ?? 0.3, yaw = p.yaw + (b.yaw ?? (hash(s, 43) - 0.5) * 0.3);
+        const c = Math.cos(p.yaw), sn = Math.sin(p.yaw); // derecha = +x y delante = -z del cuerpo, girados con él
+        _p.set(p.x + dx * c - dz * sn, p.y, p.z - dx * sn - dz * c);
+        im.setMatrixAt(k, _m.compose(_p, _q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw), _one));
+        im.setColorAt(k, _col.set(FRAME[Math.floor(hash(s, 42) * FRAME.length)]));
+      });
+      im.computeBoundingSphere();
+      this.group.add(im); (this.bikes ||= []).push(im);
+    }
     for (const p of this.list) {
+      if (p._helm) this.group.add(p._helm);
       if (p.hold) this.group.add(p.hold);
       if (p.umb) { p.umb.visible = false; this.group.add(p.umb); }
     }
@@ -233,6 +340,7 @@ export class Crowd {
       m.list.forEach((p, k) => {
         if (p.move) { p.move(p, t); for (const im of m.lods) im.setMatrixAt(k, this._mat(p, _m)); moved = true; }
         if (p.hold) this._hold(p, t, p.hold);
+        if (p._helm) this._head(p, t, p._helm);
         if (p.umb && rainOn) this._hold(p, t, p.umb);
         if (p.flash) p.flash.visible = ((t + p.seed * 3.7) % p.flashEvery) < 0.07;
       });
@@ -248,6 +356,14 @@ export class Crowd {
     _v.copy(H.palm).applyMatrix4(_m).applyMatrix4(this._mat(p, _m2));
     obj.position.copy(_v);
     obj.rotation.y = p.yaw;
+  }
+  // el casco sigue a la cabeza (posición y giro), con la misma cuenta de fotograma que el shader
+  _head(p, t, obj) {
+    const H = D.head[p.sex], a = p._anim;
+    const f = (a[0] - D.rowOf[p.sex]) + ((Math.floor(t * 24 * a[3] + a[2]) % a[1]) + a[1]) % a[1];
+    const e = H.m.subarray(f * 12, f * 12 + 12);
+    _m.set(e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10], e[11], 0, 0, 0, 1);
+    obj.matrix.multiplyMatrices(this._mat(p, _m2), _m);
   }
   // empieza o deja de llover: los del paraguas cambian de postura y lo sacan (el poncho lo pone el shader)
   _rain() {
@@ -270,7 +386,10 @@ export class Crowd {
       for (const k of Object.keys(g.attributes)) if (!k.startsWith('i')) g.deleteAttribute(k);
       g.setIndex(null); g.dispose(); im.dispose();
     }
+    for (const im of this.bikes || []) im.dispose(); // su geometría es compartida y se queda
+    this.bikes = null;
     this.meshes = null;
   }
 }
+const _one = new THREE.Vector3(1, 1, 1), _col = new THREE.Color();
 const _p = new THREE.Vector3(), _c = new THREE.Vector3(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();

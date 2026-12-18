@@ -12,7 +12,7 @@
   <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.js"></script>
   <link href="directo.css?v=9" rel="stylesheet" />
-  <link href="chat.css?v=3" rel="stylesheet" />
+  <link href="chat.css?v=4" rel="stylesheet" />
 </head>
 <body>
   <!-- Portada: quién está entrenando ahora -->
@@ -66,9 +66,16 @@
     </div>
     <div id="cheer-fx" class="cheer-fx" aria-live="polite"></div>
     <aside id="chat" class="chat" hidden aria-label="Chat del directo">
-      <header><b>Chat del directo</b><span>Lo ven todos y se guarda para el ciclista</span><button id="chat-x" type="button" aria-label="Cerrar el chat">✕</button></header>
+      <header>
+        <div class="chat-tabs" role="tablist" aria-label="Chats del directo">
+          <button id="chat-tab-r" type="button" role="tab" aria-selected="true" class="on">💌 Para <span id="chat-who">el ciclista</span><i hidden></i></button>
+          <button id="chat-tab-v" type="button" role="tab" aria-selected="false">👥 Entre espectadores<i hidden></i></button>
+        </div>
+        <button id="chat-x" type="button" aria-label="Cerrar el chat">✕</button>
+        <span id="chat-sub"></span>
+      </header>
       <ul id="chat-list" class="chat-list" aria-live="polite"></ul>
-      <p id="chat-empty" class="chat-empty">Todavía no hay mensajes. ¡Sé el primero en animar!</p>
+      <p id="chat-empty" class="chat-empty"></p>
       <p id="chat-off" class="chat-empty" hidden>El chat de este directo está apagado.</p>
       <p id="chat-note" class="chat-note" hidden></p>
       <p id="chat-anon" class="chat-anon" role="alert" hidden><b>⚠ Vas a enviarlo como anónimo.</b> Si quieres que sepa quién le ha escrito cuando termine, pon tu nombre. Si prefieres mandarlo así, pulsa enviar otra vez.</p>
@@ -77,7 +84,7 @@
         <input id="chat-name" maxlength="16" placeholder="Tu nombre" autocomplete="nickname" aria-label="Tu nombre">
         <div class="chat-row"><button id="chat-stk" type="button" aria-label="Stickers" title="Stickers">😀</button><input id="chat-text" maxlength="140" placeholder="Escribe un mensaje…" aria-label="Mensaje" enterkeyhint="send"><button id="chat-send" type="submit">Enviar</button></div>
       </form>
-      <p class="chat-tip">💌 <b>Déjale un mensaje de ánimo.</b> Al terminar su carrera o entrenamiento los leerá todos.</p>
+      <p id="chat-tip" class="chat-tip"></p>
     </aside>
     <footer class="panel" id="panel">
       <button id="panel-tg" class="panel-tg" type="button" aria-expanded="true" aria-controls="panel"><i></i><span>Ocultar datos</span></button>
@@ -110,6 +117,6 @@
       </div>
     </footer>
   </section>
-  <script type="module" src="directo.js?v=19"></script>
+  <script type="module" src="directo.js?v=20"></script>
 </body>
 </html>

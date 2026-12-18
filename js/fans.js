@@ -17,8 +17,8 @@
 // Las personas tienen el cuerpo del ciclista (MPFB) y movimientos de Mesh2Motion (CC0): ver crowd.js. Un InstancedMesh por
 // cuerpo y tramo; la animación la hace la tarjeta gráfica. En el móvil hay la mitad de gente (se salta uno de cada dos).
 import * as THREE from 'three';
-import { Crowd, loadCrowd, photoCamera } from './crowd.js?v=210';
-import { EMBLEMS } from './emblems.js?v=210';
+import { Crowd, loadCrowd, photoCamera } from './crowd.js?v=212';
+import { EMBLEMS } from './emblems.js?v=212';
 
 const BLOCK = 50;
 const SHIRTS = ['#d93a32', '#ffffff', '#2f6fd0', '#f2c230', '#2fa35a', '#ff6a13', '#1d1d1d', '#9b4fd1', '#4b5320', '#e85d9a', '#7fc3e8'];
@@ -185,7 +185,7 @@ export class RoadFans {
         if (Math.abs(off) < 4) off = 4.5; // hueco para el fotógrafo de la carrera, que está en el punto exacto
         clusters.push({ off, n: size, selfie: size === 1 && hash(S + c, n + 11) < 0.6, seed: S + c * 101 + n });
         left -= size;
-        off += size * 0.8 + 3.5 + hash(S + c, n + 13) * 5;
+        off += size * 1.0 + 3.5 + hash(S + c, n + 13) * 5;
       }
       out.push({ d: q.i * step, bx, bz, clusters });
     }
@@ -293,11 +293,11 @@ export class RoadFans {
           x: q.x, z: q.z, y: q.y, seed: ((cl.seed + m * 17) % 97) * 0.37, act: Math.floor(hash(cl.seed, 20 + m) * 4),
           shirt: SHIRTS[Math.floor(hash(cl.seed, 30 + m) * SHIRTS.length)], pants: '#1d1d1d',
           skin: SKIN[Math.floor(hash(cl.seed, 40 + m) * SKIN.length)], hair: HAIR[Math.floor(hash(cl.seed, 50 + m) * HAIR.length)],
-          cyclist: true, // ciclista parado: Diseño lo viste con casco y maillot (crowd.js)
+          cyclist: hash(cl.seed, 80 + m) < 0.7 ? 'mtb' : 'road', // ciclista parado, con casco, maillot y su bici al lado (crowd.js)
         });
         const posers = [];
         for (let m = 0; m < cl.n; m++) {
-          const q = spot(F.hw + 1.0 + (m % 2) * 0.15, (m - (cl.n - 1) / 2) * 0.75);
+          const q = spot(F.hw + 1.0 + (m % 2) * 0.15, (m - (cl.n - 1) / 2) * 1.0); // a 1 m: cabe la bici parada de cada uno
           if (!q) continue;
           const p = person(q, m);
           p.yaw = look(p, 2 * p.x - sp.bx, 2 * p.z - sp.bz) + (hash(cl.seed, 60 + m) - 0.5) * 0.25; // de espaldas al fondo
@@ -307,7 +307,7 @@ export class RoadFans {
         if (!posers.length) continue;
         const cx = posers.reduce((a, p) => a + p.x, 0) / posers.length, cz = posers.reduce((a, p) => a + p.z, 0) / posers.length;
         const q = cl.selfie ? null : spot(F.hw + 3.6, 0);
-        if (q) { const ph = person(q, 9); ph.photo = true; ph.yaw = look(ph, cx, cz); civ.push(ph); }
+        if (q) { const ph = person(q, 9); ph.photo = true; ph.bike = false; ph.yaw = look(ph, cx, cz); civ.push(ph); } // su bici la sujeta el que posa
         else { posers[0].photo = true; } // selfi: sostiene él la cámara
         civ.push(...posers);
       }
