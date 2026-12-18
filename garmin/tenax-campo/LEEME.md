@@ -39,3 +39,10 @@ En los ajustes del campo eliges 1 dato grande (por defecto, vatios de 3 s con su
 - **Enlace de tu canal**: cópialo de TENAX › Live (el mismo que usa el campo TENAX Live).
 - **Tu FTP**.
 - **Dato grande** y **Recuadro 1 a 6**: qué dato va en cada uno.
+
+## Cómo viajan los datos (puentes)
+`Reloj/Edge → Bluetooth → app Garmin Connect del móvil → Internet → puente TENAX (Cloudflare) → TENAX Live`, y la respuesta (mensajes, subida, perfil, km que faltan) vuelve por el mismo camino.
+- **Solo el campo TENAX**: posición del GPS del reloj. Cada 15 s en aparatos con Connect IQ 5+, cada 5 min en Edge 530/830/1030 y Fenix 6.
+- **Recomendado en Edge 530 / Fenix 6: Traccar en el móvil + campo TENAX, con el mismo enlace del canal.** Traccar manda la posición cada pocos segundos (mapa fluido) y el campo manda pulso, potencia y cadencia y recoge los mensajes. El puente los une en un solo directo.
+- **Solo Traccar**: posición sí, pero sin mensajes en el reloj.
+- Hace falta el móvil con datos y la app Garmin Connect abierta o en segundo plano (en iPhone, si el sistema la cierra, no llegan los envíos del reloj).
