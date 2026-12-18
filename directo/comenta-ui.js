@@ -3,7 +3,7 @@
 // transparente. El botón «–» lo recoge (queda solo el micrófono, que se ilumina cuando hay algo nuevo) y la
 // elección se recuerda. Opcional: leerlo en voz alta con la voz del propio aparato (apagado por defecto).
 // Todo va protegido: si algo falla aquí, el directo sigue igual.
-import { Comentarista } from './comenta.js?v=2';
+import { Comentarista } from './comenta.js?v=3';
 import { HITOS } from '../js/hitos.js?v=214c';
 import { EMBLEMS } from '../js/emblems.js?v=214';
 
@@ -91,6 +91,17 @@ export function initComenta({ $ }) {
   });
   setInterval(tick, 1000);
 
+  // Estudio automático del recorrido (comenta-estudio.js): se carga aparte y, si falla, se comenta sin él.
+  let estudio = null;
+  const estudia = safe((o, e) => {
+    estudio?.stop(); estudio = null;
+    if (o.mode === 'out' || o.planet || !(o.pts?.length > 1)) return;
+    import('./comenta-estudio.js?v=3').then((m) => {
+      if (eng !== e) return;
+      estudio = m.estudiar(o.pts, { pos: () => e.prev?.d || 0, onUpdate: safe((list, st) => { if (eng === e) e.setLugares(list, st.done, now()); }) });
+    }).catch((err) => console.warn('Comentarista: estudio del recorrido no disponible', err));
+  });
+
   return {
     // Empieza (o sigue, si es el mismo directo que vuelve tras un corte). o: { id, mode, name, routeName, total, pts, race, planet, clock, rate }
     start: safe((o) => {
@@ -101,13 +112,14 @@ export function initComenta({ $ }) {
       key = k; list.textContent = '';
       eng = new Comentarista({ seed: (o.id || o.name || '') + new Date().toDateString(), hitos: [HITOS, EMBLEMS], rate });
       eng.start({ mode: o.mode, name: o.name, routeName: o.routeName, total: o.total, pts: o.pts, race: o.race, planet: o.planet }, now());
+      estudia(o, eng);
     }),
     sample: safe((s) => { eng?.sample(s, now(), Date.now()); }),
     place: safe((town, street) => { eng?.place(town, street, now()); }),
     cheer: safe(() => { eng?.cheer(now()); }),
     conn: safe((ok) => { eng?.conn(ok, now()); }),
     end: safe(() => { eng?.end(now()); tick(); }),
-    reset: safe(() => { eng = null; key = ''; box.hidden = true; list.textContent = ''; if (synth) synth.cancel(); }),
+    reset: safe(() => { estudio?.stop(); estudio = null; eng = null; key = ''; box.hidden = true; list.textContent = ''; if (synth) synth.cancel(); }),
     get engine() { return eng; },
   };
 }
