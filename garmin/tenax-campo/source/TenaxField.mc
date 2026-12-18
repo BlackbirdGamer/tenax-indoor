@@ -330,6 +330,7 @@ class TenaxField extends WatchUi.DataField {
         var cheer = Time.now().value() < _cheerUntil;
 
         if (h < 80) { drawSmall(dc, w, h, fg, cheer); return; }
+        if (h >= 170) { drawFull(dc, w, h, fg, bg, cheer); return; }
 
         // Franja TENAX (verde militar) con el punto del directo y quién te ve
         var bandH = h >= 170 ? (h / 6 < 48 ? h / 6 : 48) : 22;
@@ -411,6 +412,153 @@ class TenaxField extends WatchUi.DataField {
         var pfArr = liveOn() && _live != null ? (_live as Dictionary)["pf"] : null;
         if (pfArr instanceof Array && (pfArr as Array).size() > 2) { drawProfile(dc, pfArr as Array, gx, gy, gw, gh, fg); }
         else if (_lat.size() > 1) { drawTrack(dc, gx, gy, gw, gh); }
+    }
+
+    // ---------- Pantalla completa: arco de zonas, vatios grandes, cuadrícula de datos y perfil abajo ----------
+    private function drawFull(dc as Graphics.Dc, w as Number, h as Number, fg as Number, bg as Number, cheer as Boolean) as Void {
+        var round = System.getDeviceSettings().screenShape == System.SCREEN_SHAPE_ROUND;
+        var dim = bg == Graphics.COLOR_BLACK ? Graphics.COLOR_LT_GRAY : Graphics.COLOR_DK_GRAY;
+        var line = bg == Graphics.COLOR_BLACK ? Graphics.COLOR_DK_GRAY : Graphics.COLOR_LT_GRAY;
+        var z = _pow >= 0 ? zone(_pow) : -1;
+        var r = _pow > 0 ? _pow.toFloat() / ftp() / 1.8 : 0.0; if (r > 1.0) { r = 1.0; }
+        var xf = Graphics.FONT_XTINY, xh = dc.getFontHeight(xf);
+        var y = 0;
+
+        // 1. Zonas (arco en reloj redondo, barra en Edge) con la marca de tus vatios
+        if (round) {
+            var cx = w / 2, rr = w / 2 - 6;
+            dc.setPenWidth(8);
+            var prev = 0.0;
+            for (var i = 0; i < 7; i++) {
+                var top = i < 6 ? ZONE_TOPS[i] / 1.8 : 1.0;
+                dc.setColor(ZONE_COLORS[i], Graphics.COLOR_TRANSPARENT);
+                dc.drawArc(cx, cx, rr, Graphics.ARC_CLOCKWISE, (150 - prev * 120).toNumber(), (150 - top * 120).toNumber() + (i < 6 ? 1 : 0));
+                prev = top;
+            }
+            dc.setPenWidth(1);
+            if (_pow > 0) {
+                var a = Math.toRadians(150 - r * 120);
+                var mx = cx + (rr * Math.cos(a)).toNumber(), my = cx - (rr * Math.sin(a)).toNumber();
+                dc.setColor(fg, Graphics.COLOR_TRANSPARENT); dc.fillCircle(mx, my, 8);
+                dc.setColor(z >= 0 ? ZONE_COLORS[z] : OLIVE, Graphics.COLOR_TRANSPARENT); dc.fillCircle(mx, my, 5);
+            }
+            y = h / 9;
+            drawTag(dc, w / 2, y, cheer, fg);
+            y += xh;
+        } else {
+            var bandH = xh + 6;
+            dc.setColor(cheer ? ORANGE : OLIVE, Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(0, 0, w, bandH);
+            drawTag(dc, w / 2, 3, cheer, Graphics.COLOR_WHITE);
+            y = bandH + 3;
+            var bx = 6, bw = w - 12, prev = 0.0;
+            for (var i = 0; i < 7; i++) {
+                var top = i < 6 ? ZONE_TOPS[i] / 1.8 : 1.0;
+                dc.setColor(ZONE_COLORS[i], Graphics.COLOR_TRANSPARENT);
+                dc.fillRectangle(bx + (bw * prev).toNumber(), y, (bw * (top - prev)).toNumber() - 1, 7);
+                prev = top;
+            }
+            if (_pow > 0) {
+                var mx = bx + (bw * r).toNumber();
+                dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+                dc.fillPolygon([[mx - 6, y + 15], [mx + 6, y + 15], [mx, y + 8]]);
+            }
+            y += 16;
+        }
+
+        // 2. Vatios (3 s) grandes con su zona
+        var pf = Graphics.FONT_NUMBER_HOT, ph = dc.getFontHeight(pf);
+        dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, y - ph / 8, pf, _pow >= 0 ? _pow.toString() : "--", Graphics.TEXT_JUSTIFY_CENTER);
+        var pw = dc.getTextWidthInPixels(_pow >= 0 ? _pow.toString() : "--", pf);
+        dc.setColor(z >= 0 ? ZONE_COLORS[z] : dim, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2 + pw / 2 + 4, y + ph / 2 - xh, Graphics.FONT_SMALL, z >= 0 ? "Z" + (z + 1).toString() : "", Graphics.TEXT_JUSTIFY_LEFT);
+        dc.setColor(dim, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2 + pw / 2 + 4, y + ph / 2, xf, "W", Graphics.TEXT_JUSTIFY_LEFT);
+        y += ph - ph / 8;
+
+        // 3. Cuadrícula de datos (2 columnas; 2 filas en reloj, 3 en Edge alto). El mensaje del directo nunca la tapa: sale en la franja TENAX.
+        var cells = gridCells();
+        var rows = h >= 280 ? 3 : 2;
+        var vf = Graphics.FONT_NUMBER_MILD, vh = dc.getFontHeight(vf);
+        var rowH = vh + xh - 2;
+        var gTop = y;
+        dc.setColor(line, Graphics.COLOR_TRANSPARENT);
+        dc.drawLine(round ? w / 6 : 4, gTop, round ? w * 5 / 6 : w - 4, gTop);
+        var ci = 0;
+        for (var row = 0; row < rows; row++) {
+            var ry = gTop + row * rowH;
+            for (var col = 0; col < 2; col++) {
+                if (ci >= cells.size()) { break; }
+                var c = cells[ci]; ci += 1;
+                var cx2 = col == 0 ? w / 4 + (round ? w / 24 : 0) : w * 3 / 4 - (round ? w / 24 : 0);
+                dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(cx2, ry, vf, c[0] as String, Graphics.TEXT_JUSTIFY_CENTER);
+                dc.setColor(dim, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(cx2, ry + vh - 4, xf, c[1] as String, Graphics.TEXT_JUSTIFY_CENTER);
+            }
+            dc.setColor(line, Graphics.COLOR_TRANSPARENT);
+            dc.drawLine(w / 2, ry + 4, w / 2, ry + rowH - 4);
+            dc.drawLine(round ? w / 8 : 4, ry + rowH, round ? w * 7 / 8 : w - 4, ry + rowH);
+        }
+        y = gTop + rows * rowH + 2;
+
+        // 4. Abajo: la subida que viene y el perfil de lo que queda (o el dibujo de tu recorrido)
+        var cl = liveOn() ? sub("cl") : null;
+        if (cl != null && num(cl, "l") > 0) {
+            var g = num(cl, "g");
+            dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2, y, xf, (num(cl, "i") < 100 ? "SUBIENDO: " : "SUBIDA EN " + km(num(cl, "i")) + " · ") + km(num(cl, "l")) + " KM AL " + (g / 10).toString() + "," + (g % 10).toString() + "%", Graphics.TEXT_JUSTIFY_CENTER);
+            y += xh;
+        }
+        var gx = round ? w / 4 : 8, gw = round ? w / 2 : w - 16, gh = h - y - (round ? h / 12 : 4);
+        if (gh < 18) { return; }
+        var pfArr = liveOn() && _live != null ? (_live as Dictionary)["pf"] : null;
+        if (pfArr instanceof Array && (pfArr as Array).size() > 2) { drawProfile(dc, pfArr as Array, gx, y + 2, gw, gh - 2, fg); }
+        else if (_lat.size() > 1) { drawTrack(dc, gx, y + 2, gw, gh - 2); }
+    }
+
+    // Etiqueta TENAX con el punto del directo, quién te ve y los mensajes esperando
+    private function drawTag(dc as Graphics.Dc, cx as Number, y as Number, cheer as Boolean, col as Number) as Void {
+        var f = Graphics.FONT_XTINY;
+        if (cheer) { // unos segundos, la franja TENAX se cambia por el mensaje (no tapa ningún dato)
+            var who = cheerWho();
+            dc.setColor(col == Graphics.COLOR_WHITE ? col : ORANGE, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, y, f, cheerText() + (who.length() > 0 ? " · " + who : ""), Graphics.TEXT_JUSTIFY_CENTER);
+            return;
+        }
+        var lt = liveText();
+        var tw = dc.getTextWidthInPixels("TENAX", f), ew = lt.length() > 0 ? dc.getTextWidthInPixels(lt, f) + 14 : 0;
+        var x = cx - (tw + ew) / 2;
+        dc.setColor(col == Graphics.COLOR_WHITE ? col : OLIVE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, y, f, "TENAX", Graphics.TEXT_JUSTIFY_LEFT);
+        if (ew > 0) {
+            var fh = dc.getFontHeight(f);
+            dc.setColor(liveOn() ? (cheer ? ORANGE : Graphics.COLOR_RED) : Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(x + tw + 7, y + fh / 2, 4);
+            dc.setColor(col, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(x + tw + 14, y, f, lt, Graphics.TEXT_JUSTIFY_LEFT);
+        }
+    }
+
+    // Datos de la cuadrícula, en este orden: lo que falta y la llegada, la vuelta o bloque, pulso y cadencia
+    private function gridCells() as Array<Array> {
+        var out = [] as Array<Array>;
+        var rem = _live != null && liveOn() ? num(_live, "rem") : -1;
+        var left = rem >= 0 ? rem.toFloat() : _toDest;
+        if (left > 0) {
+            out.add([km(left), "KM QUEDAN"]);
+            if (_avgSpeed > 1.0) {
+                var t = System.getClockTime();
+                var mins = t.hour * 60 + t.min + (left / _avgSpeed / 60.0).toNumber();
+                out.add([((mins / 60) % 24).toString() + ":" + (mins % 60).format("%02d"), "LLEGADA"]);
+            } else { out.add([clock(_timer / 1000), "TIEMPO"]); }
+        }
+        out.add([clock(_lapSec), (_workout ? "BLOQUE " : "VUELTA ") + _lapN.toString()]);
+        out.add([_lapPow.toString(), "W MEDIA"]);
+        out.add([_hr > 0 ? _hr.toString() : "--", "PULSO"]);
+        out.add([_cad > 0 ? _cad.toString() : "--", "CADENCIA"]);
+        return out;
     }
 
     private function drawBrand(dc as Graphics.Dc, w as Number, cy as Number, cheer as Boolean) as Void {
