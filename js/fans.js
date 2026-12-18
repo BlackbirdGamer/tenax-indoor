@@ -35,7 +35,7 @@ function makeBatch(list, soldier) {
     p.soldier = soldier;
     p.do = p.photo ? 'photo' : p.walk ? 'walk' : ACT[p.act] || 'idle';
     if (p.walk) p.move = walkMove;
-    if (p.photo) { const c = photoCamera(); p.hold = c.cam; p.flash = c.flash; p.flashEvery = 2.5 + (p.seed % 1) * 3; }
+    if (p.photo) { const c = photoCamera(p.star); p.hold = c.cam; p.flash = c.flash; p.flashEvery = 2.5 + (p.seed % 1) * 3; }
   }
   return new Crowd(list);
 }
@@ -48,6 +48,28 @@ function walkMove(p, t) {
   p.y = w.ys[i];
   const dir = go ? 1 : -1;
   p.yaw = Math.atan2(-w.ux * dir, -w.uz * dir);
+}
+
+// Puesto del fotógrafo emblemático: toldo pequeño de tela (2 × 2 m) y, debajo, una silla plegable de pesca vacía.
+// Sin nombre, marca ni rasgos de nadie: solo los objetos, que quien conoce la carrera reconoce.
+let _stall = null;
+function photoStall() {
+  if (!_stall) {
+    const L = (c) => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide });
+    const pole = L('#c9cdd2'), cloth = L('#5c6b3a'), seat = L('#2f5d8a'), leg = L('#2a2b2e');
+    const g = new THREE.Group(), box = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
+    for (const [px, pz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(0.04, 2.0, 0.04, pole, px, 1.0, pz);
+    const top = new THREE.Mesh(new THREE.ConeGeometry(1.55, 0.45, 4, 1, true), cloth); top.rotation.y = Math.PI / 4; top.position.y = 2.22; g.add(top);
+    for (const [w, d, x, z] of [[2.1, 0.03, 0, -1.03], [2.1, 0.03, 0, 1.03], [0.03, 2.1, -1.03, 0], [0.03, 2.1, 1.03, 0]]) box(w, 0.18, d, cloth, x, 1.93, z); // faldón
+    // silla de pesca: asiento y respaldo de tela, patas en tijera
+    box(0.46, 0.03, 0.4, seat, 0.35, 0.42, 0.3);
+    const back = box(0.46, 0.4, 0.03, seat, 0.35, 0.68, 0.5); back.rotation.x = 0.15;
+    for (const sx of [-0.21, 0.21]) for (const r of [0.5, -0.5]) { const o = box(0.025, 0.52, 0.025, leg, 0.35 + sx, 0.21, 0.3); o.rotation.x = r; }
+    for (const sx of [-0.21, 0.21]) box(0.025, 0.5, 0.025, leg, 0.35 + sx, 0.62, 0.5);
+    box(0.3, 0.22, 0.2, leg, -0.45, 0.11, 0.35); // bolsa de las cámaras
+    _stall = g;
+  }
+  return _stall.clone();
 }
 
 // ---------------------------------------------------------------- reparto por la ruta
@@ -119,7 +141,7 @@ export class RoadFans {
     const sold = (n) => this.mil && r(n) < 0.2;
     // Fotógrafos (pedido del CEO: en todas las carreras hay): uno cada 3 km más o menos, uno a la salida de cada puente
     // de más de 25 m (el que fotografía a los ciclistas cruzándolo, como en el Puente Nuevo de Ronda) y dos en la meta.
-    for (const x of this._photoSpots()) if (x >= d0 && x < d0 + BLOCK) out.push({ s0: x - d0, s1: x - d0, side: r(40 + Math.round(x)) < 0.5 ? 1 : -1, rows: 1, gap: 1, photo: true });
+    for (const x of this._photoSpots()) if (x >= d0 && x < d0 + BLOCK) out.push({ s0: x - d0, s1: x - d0, side: r(40 + Math.round(x)) < 0.5 ? 1 : -1, rows: 1, gap: 1, photo: true, star: this.stars?.get(x) });
     if (r(41) < BLOCK / 3000 && d0 > 300 && d0 < T - 300) out.push({ s0: 5 + r(42) * 40, s1: 0, side: r(43) < 0.5 ? 1 : -1, rows: 1, gap: 1, photo: true });
     if (d0 <= T - 20 && d0 + BLOCK > T - 20) for (const side of [1, -1]) out.push({ s0: T - 20 - d0, s1: T - 20 - d0, side, rows: 1, gap: 1, photo: true, far: 1.5 });
     if (d0 + BLOCK > T - 250 || d0 < 120) { // salida y meta: gente a los dos lados
@@ -162,7 +184,7 @@ export class RoadFans {
     for (const e of EMBLEMS) {
       if (e.kind !== 'photo') continue;
       const [ex, ez] = sc.xz(e.lat, e.lon), q = sc.nearestRoute(ex, ez, e.r || 30);
-      if (q) out.push(q.i * step);
+      if (q) { out.push(q.i * step); (this.stars ||= new Map()).set(q.i * step, e); }
     }
     return (this.spots = out);
   }
@@ -222,13 +244,17 @@ export class RoadFans {
     };
     const civ = [], sol = [];
     let pending = false;
+    const extras = [];
     for (const g of plan) {
       for (let row = 0; row < g.rows; row++) {
         for (let s = g.s0 + (row ? g.gap / 2 : 0); s <= Math.max(g.s0, g.s1) + 1e-6; s += g.gap) {
           const d = d0 + s, fi = d / step, i = Math.round(fi);
           if (this.thin && !g.field && !g.photo && hash(k * 131 + Math.round(s * 10), row + 3) < 0.5) continue;
           if (d < 0 || d > this.T || sc.flag?.[i] || busy.some(([bd, r]) => Math.abs(bd - d) < r)) continue;
-          const F = br._frame(fi), seed = k * 977 + s * 13 + row * 5 + g.side;
+          const F = br._frame(fi);
+          // fotógrafo emblemático: en el lado donde la gente se hace la foto (el contrario al fondo), que es donde se pone
+          if (g.star?.selfieBack) { const [bx, bz] = sc.xz(g.star.selfieBack[0], g.star.selfieBack[1]); g.side = (F.px * (bx - F.x) + F.pz * (bz - F.z)) > 0 ? -1 : 1; }
+          const seed = k * 977 + s * 13 + row * 5 + g.side;
           const j = (hash(seed | 0, 1) - 0.5) * 0.35;
           // en calles estrechas se arriman a la fachada, pero siempre en la acera (fuera de la calzada)
           let x, z, y, ok = false;
@@ -254,6 +280,13 @@ export class RoadFans {
             const fx = -F.px * g.side * 0.55 - F.dx, fz = -F.pz * g.side * 0.55 - F.dz;
             p.yaw = Math.atan2(-fx, -fz);
             p.shirt = h(9) < 0.5 ? '#ff6a13' : '#f2c230'; p.pants = '#1d1d1d'; // peto de prensa, bien visible, delante del público
+            if (g.star) { // el fotógrafo famoso de la carrera (CEO): de pie, cámara profesional enorme y su puesto para pasar el día
+              p.star = true; p.clip = 'photo';
+              const sx = x + F.px * g.side * 2.0 + F.dx * 1.7, sz = z + F.pz * g.side * 2.0 + F.dz * 1.7, sy = br._ground(F, sx, sz);
+              if (!Number.isNaN(sy) && Math.abs(sy - y) < 1 && !inHouse(sx, sz) && this._clearOfRoute(sx - F.px * g.side * 1.3, sz - F.pz * g.side * 1.3)) {
+                const st = photoStall(); st.position.set(sx, sy, sz); st.rotation.y = Math.atan2(F.dx, F.dz); extras.push(st);
+              }
+            }
           }
           if (g.walk) { // anda por el arcén: tramo de hasta 24 m, comprobado entero
             const half = 12, ys = [];
@@ -319,6 +352,7 @@ export class RoadFans {
     if (!batches.length) return out;
     const group = new THREE.Group();
     for (const b of batches) group.add(b.group);
+    for (const m of extras) group.add(m);
     group.userData.crowd = true;
     return Object.assign(out, { group, batches });
   }

@@ -207,13 +207,20 @@ function umbrella(color, r) {
   g.add(canopy, pole);
   return g;
 }
-export function photoCamera() {
+export function photoCamera(big) { // big: cámara profesional con teleobjetivo largo (fotógrafos emblemáticos)
   const g = new THREE.Group(), k = _um.cam ||= new THREE.MeshLambertMaterial({ color: '#17181b' });
   const body = new THREE.Mesh(_um.cb ||= new THREE.BoxGeometry(0.14, 0.1, 0.08), k); body.position.set(-0.05, 0.02, 0.03);
   const lens = new THREE.Mesh(_um.cl ||= new THREE.CylinderGeometry(0.035, 0.04, 0.14, 10), k); lens.rotation.x = Math.PI / 2; lens.position.set(-0.05, 0.02, -0.07);
   const flash = new THREE.Mesh(_um.fl ||= new THREE.SphereGeometry(0.09, 8, 6), _um.fm ||= new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, depthWrite: false }));
   flash.position.set(-0.05, 0.12, -0.05); flash.visible = false;
   g.add(body, lens, flash); g.scale.setScalar(1.3);
+  if (big) {
+    const w = _um.cw ||= new THREE.MeshLambertMaterial({ color: '#e9e6dc' });
+    const tele = new THREE.Mesh(_um.ct ||= new THREE.CylinderGeometry(0.06, 0.045, 0.34, 12), w); tele.rotation.x = Math.PI / 2; tele.position.set(-0.05, 0.02, -0.27);
+    const hood = new THREE.Mesh(_um.ch ||= new THREE.CylinderGeometry(0.075, 0.065, 0.12, 12), k); hood.rotation.x = Math.PI / 2; hood.position.set(-0.05, 0.02, -0.5);
+    const grip = new THREE.Mesh(_um.cg ||= new THREE.BoxGeometry(0.16, 0.07, 0.09), k); grip.position.set(-0.05, -0.06, 0.03);
+    g.add(tele, hood, grip); g.scale.setScalar(1.45);
+  }
   return { cam: g, flash };
 }
 const hex = (c) => { const k = new THREE.Color(c); return Math.round(k.r * 255) * 65536 + Math.round(k.g * 255) * 256 + Math.round(k.b * 255); };
@@ -240,7 +247,7 @@ export class Crowd {
       const s = (p.seed * 1000) | 0, h = (k) => hash(s, k);
       p.sex ||= h(11) < 0.45 ? 'mujer' : 'hombre';
       by[p.sex].push(p);
-      const names = CLIP_OF[p.do] || CLIP_OF.idle, clip = names[Math.floor(h(12) * names.length)];
+      const names = CLIP_OF[p.do] || CLIP_OF.idle, clip = (p.clip && names.includes(p.clip) ? p.clip : null) || names[Math.floor(h(12) * names.length)];
       const [f0, len] = D.meta.clips[clip];
       p._anim = [D.rowOf[p.sex] + f0, len, Math.floor(h(13) * len), p.do === 'walk' ? 1 : 0.85 + h(14) * 0.3];
       p._clip = clip;
