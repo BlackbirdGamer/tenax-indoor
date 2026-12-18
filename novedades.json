@@ -2,6 +2,14 @@
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
     {
+      "version": "v0.9.113",
+      "fecha": "2026-12-18",
+      "novedades": [
+        "Rutas: nueva pestaña «Crear mi propia ruta». Toca en el mapa la salida, los puntos de paso y el final, y la app traza la ruta por carreteras y caminos reales (carretera, gravel o BTT).",
+        "Elige ida, ida y vuelta o circular; ves los km, el desnivel y el perfil con el mismo relieve del 3D. Guárdala en «Mis rutas», exporta el GPX y ruédala en 3D como cualquier otra."
+      ]
+    },
+    {
       "version": "v0.9.112",
       "fecha": "2026-12-18",
       "novedades": [

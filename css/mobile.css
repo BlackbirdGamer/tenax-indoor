@@ -378,3 +378,11 @@ html.m #hud .vw-btns .vw-goto > * { height: 34px; }
 html.m #hud .vw-btns .vw-goto input { width: 54px; }
 html.m #hud .vw-btns select { max-width: 120px; }
 @media (orientation: landscape) { html.m #hud .viewer-bar { width: min(440px, calc(100vw - 200px)); } }
+/* «Crear mi propia ruta» en el móvil: el buscador ocupa toda la fila y el mapa algo más alto */
+html.m #setup .cr-search { flex-wrap: wrap; }
+html.m #setup .cr-search input { flex: 1 1 100%; }
+html.m #setup .cr-search button { flex: 1; }
+html.m #setup .cr-seg { min-width: 0; flex: 1 1 100%; }
+html.m #setup .cr-prof-sel { flex: 1 1 100%; }
+html.m #setup .cr-seg button { font-size: 14px; }
+html.m #setup .cr-map { height: 52vh; }

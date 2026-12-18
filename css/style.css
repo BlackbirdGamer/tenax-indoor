@@ -980,3 +980,21 @@ html.touch #hud .boxsize { width: 28px; height: 28px; }
   scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); padding-right: 24px; }
 #hud .vw-btns::-webkit-scrollbar { display: none; }
 #hud .vw-btns > * { flex: none; scroll-snap-align: start; }
+
+/* «Crear mi propia ruta» */
+#setup .creator { display: grid; gap: 10px; }
+#setup .cr-search { display: flex; gap: 6px; }
+#setup .cr-search input { flex: 1; min-width: 0; }
+#setup .cr-opts { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+#setup .cr-seg { display: flex; gap: 4px; background: var(--g-card); border: 1px solid var(--g-line); border-radius: 12px; padding: 4px; flex: 1; min-width: 240px; }
+#setup .cr-seg button { flex: 1; border: 0; background: transparent; font-weight: 700; color: var(--g-mut); min-height: 36px; }
+#setup .cr-seg button[aria-pressed=true] { background: var(--g-deep); color: #fff; }
+#setup .cr-prof-sel { min-width: 140px; }
+#setup .cr-mapwrap { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--g-line); }
+#setup .cr-map { display: block; width: 100%; height: min(56vh, 460px); touch-action: none; cursor: crosshair; background: #e8e4da; }
+#setup .cr-zoom { position: absolute; right: 8px; top: 8px; display: grid; gap: 4px; }
+#setup .cr-zoom button { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--g-line); background: #fff; font-size: 20px; font-weight: 700; padding: 0; }
+#setup .cr-attr { position: absolute; right: 0; bottom: 0; background: rgba(255,255,255,.8); padding: 1px 6px; font-size: 11px; }
+#setup .cr-stats { margin: 0; font-weight: 700; font-size: 18px; }
+#setup .cr-stats:empty { display: none; }
+#setup .cr-prof { width: 100%; height: 110px; }

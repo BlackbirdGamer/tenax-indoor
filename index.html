@@ -13,15 +13,15 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=187" rel="stylesheet" />
-  <link href="css/mobile.css?v=187" rel="stylesheet" />
-  <link href="css/update.css?v=187" rel="stylesheet" />
-  <link href="css/achv.css?v=187" rel="stylesheet" />
-  <link href="css/shell.css?v=187" rel="stylesheet" />
-  <link href="css/account.css?v=187" rel="stylesheet" />
-  <link href="css/rings.css?v=187" rel="stylesheet" />
-  <script src="js/mobile.js?v=187"></script>
-  <link href="css/compe.css?v=187" rel="stylesheet" />
+  <link href="css/style.css?v=188" rel="stylesheet" />
+  <link href="css/mobile.css?v=188" rel="stylesheet" />
+  <link href="css/update.css?v=188" rel="stylesheet" />
+  <link href="css/achv.css?v=188" rel="stylesheet" />
+  <link href="css/shell.css?v=188" rel="stylesheet" />
+  <link href="css/account.css?v=188" rel="stylesheet" />
+  <link href="css/rings.css?v=188" rel="stylesheet" />
+  <script src="js/mobile.js?v=188"></script>
+  <link href="css/compe.css?v=188" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -196,6 +196,33 @@
           <button data-tab="app" aria-pressed="true">Rutas de la app</button>
           <button data-tab="mine" aria-pressed="false">Mis rutas</button>
           <button data-tab="world" aria-pressed="false">Rutas del mundo</button>
+          <button data-tab="create" aria-pressed="false">Crear mi propia ruta</button>
+        </div>
+        <div id="tab-create" class="creator" hidden>
+          <div class="cr-search">
+            <input id="cr-q" type="search" placeholder="Busca un pueblo o ciudad" aria-label="Buscar un sitio" />
+            <button id="cr-go" class="ghost">Buscar</button>
+            <button id="cr-here" class="ghost" title="Ir a donde estoy">Mi ubicación</button>
+          </div>
+          <div class="cr-opts">
+            <div id="cr-mode" class="cr-seg" role="group" aria-label="Tipo de ruta">
+              <button data-mode="oneway" aria-pressed="true">Ida</button>
+              <button data-mode="back" aria-pressed="false">Ida y vuelta</button>
+              <button data-mode="loop" aria-pressed="false">Circular</button>
+            </div>
+            <label class="fld cr-prof-sel">Por dónde<select id="cr-profile"><option value="road">Carretera</option><option value="gravel">Gravel</option><option value="mtb">BTT</option></select></label>
+          </div>
+          <div class="cr-mapwrap">
+            <canvas id="cr-map" class="cr-map" aria-label="Mapa: toca para poner puntos"></canvas>
+            <div class="cr-zoom"><button id="cr-zin" aria-label="Acercar">+</button><button id="cr-zout" aria-label="Alejar">−</button></div>
+            <small class="cr-attr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · rutas <a href="https://brouter.de/" target="_blank" rel="noopener">BRouter</a></small>
+          </div>
+          <div class="rbtns"><button id="cr-undo" class="ghost" disabled>Deshacer punto</button><button id="cr-clear" class="ghost" disabled>Borrar todo</button></div>
+          <p id="cr-status" class="mut small"></p>
+          <p id="cr-stats" class="cr-stats"></p>
+          <canvas id="cr-prof" class="cr-prof" hidden></canvas>
+          <label class="fld">Nombre de la ruta<input id="cr-name" type="text" maxlength="80" placeholder="Por ejemplo: Vuelta por la Serranía" /></label>
+          <div class="rbtns"><button id="cr-save" class="go" disabled>Guardar en «Mis rutas» y elegirla</button><button id="cr-gpx" class="ghost" disabled>Exportar GPX</button></div>
         </div>
         <div id="tab-world" hidden>
           <p class="mut small">Rutas ciclistas reales de <b>OpenStreetMap</b>, de carretera y de BTT, por continente y país. El track se descarga al elegirla y la app le pone la altitud. Las que la gente va añadiendo al mapa aparecen al pulsar «Actualizar».</p>
@@ -861,9 +888,9 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/account.js?v=187"></script>
-  <script type="module" src="js/app.js?v=187"></script>
-  <script src="js/update.js?v=187" defer></script>
-  <script src="js/shell.js?v=187" defer></script>
+  <script type="module" src="js/account.js?v=188"></script>
+  <script type="module" src="js/app.js?v=188"></script>
+  <script src="js/update.js?v=188" defer></script>
+  <script src="js/shell.js?v=188" defer></script>
 </body>
 </html>
