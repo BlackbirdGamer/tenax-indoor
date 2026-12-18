@@ -168,6 +168,8 @@ class TenaxField extends WatchUi.DataField {
             if (ch instanceof Dictionary) {
                 var n = (ch as Dictionary)["n"];
                 if (n instanceof Number) {
+                    // El contador volvió a empezar (salida nueva en TENAX Live): se cuentan desde cero
+                    if (_cheerSeen > 0 && (n as Number) < _cheerSeen) { _cheerSeen = 0; }
                     if (_cheerSeen >= 0 && (n as Number) > _cheerSeen) { queueCheers(ch as Dictionary, (n as Number) - _cheerSeen); }
                     _cheerSeen = n as Number;
                 }
