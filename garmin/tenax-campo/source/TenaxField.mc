@@ -388,6 +388,11 @@ class TenaxField extends WatchUi.DataField {
         var v = (_live as Dictionary)[k];
         return v instanceof Dictionary ? v as Dictionary : null;
     }
+    // Para las cifras grandes: las letras de números de Garmin (p. ej. Edge 530) no traen la coma; se usa el punto
+    private function kmN(m as Number or Float) as String {
+        var k = m.toFloat() / 1000.0;
+        return k >= 100.0 ? k.format("%.0f") : k.format("%.1f");
+    }
     private function km(m as Number or Float) as String {
         var k = m.toFloat() / 1000.0;
         if (k >= 100.0) { return k.format("%.0f"); }
@@ -815,13 +820,13 @@ class TenaxField extends WatchUi.DataField {
         if (k == 1 || k == 2) {
             var rem = liveRem();
             var left = _toDest > 0.0 ? _toDest : rem.toFloat();
-            if (k == 1) { return [left > 0 ? km(left) : "--", "KM QUEDAN"]; }
+            if (k == 1) { return [left > 0 ? kmN(left) : "--", "KM QUEDAN"]; }
             if (left <= 0 || _etaS < 0.0) { return ["--", "LLEGADA"]; }
             var t = System.getClockTime();
             var mins = t.hour * 60 + t.min + (_etaS / 60.0).toNumber();
             return [((mins / 60) % 24).toString() + ":" + (mins % 60).format("%02d"), "LLEGADA"];
         }
-        if (k == 3) { return [km(routeDone()), "KM HECHOS"]; }
+        if (k == 3) { return [kmN(routeDone()), "KM HECHOS"]; }
         if (k == 4) { return [clock(_timer / 1000), "TIEMPO"]; }
         if (k == 5) { return [(_speed * 3.6).format("%.1f"), "KM/H"]; }
         if (k == 6) { return [(_avgSpeed * 3.6).format("%.1f"), "KM/H MEDIA"]; }
@@ -885,6 +890,9 @@ class TenaxField extends WatchUi.DataField {
             if (v < lo) { lo = v; } if (v > hi) { hi = v; }
         }
         var span = hi - lo; if (span < 40) { span = 40; }
+        // Fila de arriba reservada para las etiquetas (el perfil y tu punto nunca las tapan) y margen a la izquierda para el punto
+        var ph2 = h - dc.getFontHeight(Graphics.FONT_XTINY) - 2;
+        var px0 = x + 6, pw2 = w - 6;
         var pd = num(_live, "pd");
         var step = done ? _altStep : (mode == 2 ? _aheadStep.toFloat() : (pd > 0 ? pd.toFloat() : 400.0));
         var light = fg == Graphics.COLOR_WHITE ? Graphics.COLOR_DK_GRAY : Graphics.COLOR_LT_GRAY;
@@ -894,10 +902,10 @@ class TenaxField extends WatchUi.DataField {
         dc.drawLine(x, y + h / 2, x + w, y + h / 2);
         dc.drawRectangle(x, y, w, h + 1);
         // Tramos coloreados por pendiente
-        var x0 = x, y0 = y + h - 1 - ((pf[0] as Number) - lo) * (h - 4) / span;
+        var x0 = px0, y0 = y + h - 1 - ((pf[0] as Number) - lo) * (ph2 - 4) / span;
         for (var i = 1; i < n; i++) {
             var v = pf[i] as Number;
-            var x1 = x + w * i / (n - 1), y1 = y + h - 1 - (v - lo) * (h - 4) / span;
+            var x1 = px0 + pw2 * i / (n - 1), y1 = y + h - 1 - (v - lo) * (ph2 - 4) / span;
             // color con la pendiente media de ~300 m alrededor del tramo (como ClimbPro: sin rayas por cada bache del track)
             var ia = i - 2 < 0 ? 0 : i - 2, ib = i + 1 < n ? i + 1 : n - 1;
             dc.setColor(gradeColor((((pf[ib] as Number) - (pf[ia] as Number)) * 100 / (step * (ib - ia))).toNumber()), Graphics.COLOR_TRANSPARENT);
@@ -907,13 +915,13 @@ class TenaxField extends WatchUi.DataField {
             x0 = x1; y0 = y1;
         }
         // Dónde estás
-        var cx = done ? x + w : x, cy = 0;
-        if (done) { cy = y + h - 1 - ((pf[n - 1] as Number) - lo) * (h - 4) / span; }
+        var cx = done ? x + w : px0, cy = 0;
+        if (done) { cy = y + h - 1 - ((pf[n - 1] as Number) - lo) * (ph2 - 4) / span; }
         else { // lo que viene: el punto avanza con lo rodado desde que llegó el perfil (no espera al siguiente envío)
             var f = mode == 2 ? 0.0 : (_dist - _liveDist) / step; if (f < 0.0) { f = 0.0; } if (f > (n - 1).toFloat()) { f = (n - 1).toFloat(); }
             var i0 = f.toNumber(); var i1 = i0 + 1 < n ? i0 + 1 : i0; var t = f - i0;
             var ev = (pf[i0] as Number) + ((pf[i1] as Number) - (pf[i0] as Number)) * t;
-            cx = x + (w * f / (n - 1)).toNumber(); cy = (y + h - 1 - (ev - lo) * (h - 4) / span).toNumber();
+            cx = px0 + (pw2 * f / (n - 1)).toNumber(); cy = (y + h - 1 - (ev - lo) * (ph2 - 4) / span).toNumber();
         }
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT); dc.fillCircle(cx, cy, 6);
         dc.setColor(ORANGE, Graphics.COLOR_TRANSPARENT); dc.fillCircle(cx, cy, 4);
