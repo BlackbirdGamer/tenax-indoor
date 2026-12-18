@@ -8,7 +8,7 @@ import { initChat } from './chat.js?v=5';
 import { flagImg } from '../js/flags.js?v=204';
 import { PLANETS, PLANET_ROUTES, loadPlanetWindow, planetMap } from '../js/planets.js?v=190';
 
-const LIVE_VERSION = 'v2.3'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
+const LIVE_VERSION = 'v2.4'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 const ownBridge = (() => { try { return JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}').workerUrl || ''; } catch { return ''; } })();
@@ -30,13 +30,13 @@ function open(watch) {
   if (!BRIDGE) { $('conn').textContent = 'TENAX Live todavía no está en marcha (falta montar el puente).'; showEmpty(true); return; }
   const ws = new WebSocket(WS + '?role=viewer' + (watch ? '&id=' + encodeURIComponent(watch) : ''));
   sock = ws;
-  ws.onopen = () => { retry = 0; $('conn').textContent = 'En directo · se actualiza sola'; };
+  ws.onopen = () => { retry = 0; $('conn').textContent = 'En directo · se actualiza sola'; if (watch) cmt.conn(true); };
   ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } onMsg(m); };
   ws.onclose = () => {
     if (sock !== ws) return;
     sock = null;
     $('conn').textContent = 'Reconectando…';
-    if (watch) setState('off', 'Reconectando…');
+    if (watch) { setState('off', 'Reconectando…'); cmt.conn(false); }
     retryTimer = setTimeout(() => open(sockWatch), Math.min(20000, 1500 * 2 ** retry++));
   };
 }
@@ -47,13 +47,13 @@ function onMsg(m) {
   else if (m.t === 'hello') startWatch(m);
   else if (m.t === 's') liveState(m);
   else if (m.t === 'trail') onTrail(m.pts || []);
-  else if (m.t === 'cheer') { cheerFx(m.name, m.k); chat.cheer(m); }
+  else if (m.t === 'cheer') { cheerFx(m.name, m.k); chat.cheer(m); cmt.cheer(); }
   else if (m.t === 'chat') chat.msg(m);
   else if (m.t === 'chatlog') chat.log(m);
   else if (m.t === 'chatno') chat.no(m);
   else if (m.t === 'chatmod') chat.mod(m);
-  else if (m.t === 'off') offline('Ahora no está entrenando', 'Deja esta página abierta: el directo empezará solo cuando se suba al rodillo.');
-  else if (m.t === 'end') offline('El entrenamiento ha terminado', 'Si vuelve a entrenar, el directo aparecerá aquí solo.');
+  else if (m.t === 'off') { cmt.reset(); offline('Ahora no está entrenando', 'Deja esta página abierta: el directo empezará solo cuando se suba al rodillo.'); }
+  else if (m.t === 'end') { cmt.end(); offline('El entrenamiento ha terminado', 'Si vuelve a entrenar, el directo aparecerá aquí solo.'); }
 }
 
 // ---------- portada ----------
@@ -97,6 +97,12 @@ $('demo-race').onclick = () => go('demo-carrera');
 // ---------- chat del directo (chat.js): lo ven todos y queda guardado para el ciclista ----------
 const chat = initChat({ $, send: (o) => { if (sock?.readyState !== 1) return false; sock.send(JSON.stringify(o)); return true; }, demo: () => !!demoTimer });
 
+// ---------- comentarista (comenta-ui.js): cuenta el directo con frases; todas sus llamadas van protegidas ----------
+// Se carga aparte y después: si su archivo no llegara o fallara, el directo funciona igual, solo que sin comentarista.
+const cmtIdle = { start() {}, sample() {}, place() {}, cheer() {}, conn() {}, end() {}, reset() {} };
+let cmt = cmtIdle, cmtInfo = null;
+import('./comenta-ui.js?v=2').then((m) => { cmt = m.initComenta({ $ }) || cmtIdle; if (cmtInfo && cur) cmt.start(cmtInfo); }).catch((e) => console.warn('Comentarista no disponible', e));
+
 // ---------- ánimos: llegan al directo de todos y, con el campo de datos TENAX, le vibra el reloj ----------
 const CHEER_KEY = 'tenax.live.name';
 try { $('cheer-name').value = localStorage.getItem(CHEER_KEY) || ''; } catch { /* sin almacenamiento */ }
@@ -118,7 +124,7 @@ $('cheer-list').onclick = (e) => {
   if (!Number.isInteger(k)) return;
   const name = $('cheer-name').value.trim().slice(0, 16), b = $('cheer-btn');
   try { localStorage.setItem(CHEER_KEY, name); } catch { /* nada */ }
-  if (demoTimer) cheerFx(name, k); // en la demostración no hay nadie a quien mandárselo
+  if (demoTimer) { cheerFx(name, k); cmt.cheer(); } // en la demostración no hay nadie a quien mandárselo
   else if (sock?.readyState === 1) sock.send(JSON.stringify({ t: 'cheer', name, k }));
   else return;
   $('cheer-list').hidden = true;
@@ -139,18 +145,32 @@ async function startDemo(race, luna) {
   const k = Math.max(1, Math.round(Math.max(25, r.total / 2000) / r.step)), pts = [];
   for (let i = 0; i < r.n; i += k) pts.push([r.lat[i] / kp, r.lon[i] / kp, Math.round(r.ele[i]), i * r.step]);
   if (new URLSearchParams(location.search).get('c') !== (race ? 'demo-carrera' : luna ? 'demo-luna' : 'demo')) return;
-  if (race) startWatch({ mode: 'out', src: 'garmin', name: 'Demostración', kit: { m: '#4b5320', a: '#ff6a13' }, route: { name: r.name, total: r.total, pts }, race: { event: 'Marcha de Ronda (demostración)', bib: '127', start: Date.now() - 2400e3 } });
-  else startWatch({ name: 'Demostración', kit: { m: '#4b5320', a: '#ff6a13' }, route: { name: r.name, total: r.total, pts } });
+  const SIMX = Math.max(1, Math.min(30, Math.round(+qs.get('x') || 1)));
+  const sim0 = Date.now() / 1000; let simT = 0; // reloj del comentarista en la demostración (acelerable)
+  const sim = { simClock: () => sim0 + simT, simRate: SIMX };
+  if (race) startWatch({ mode: 'out', src: 'garmin', name: 'Demostración', kit: { m: '#4b5320', a: '#ff6a13' }, route: { name: r.name, total: r.total, pts }, race: { event: 'Marcha de Ronda (demostración)', bib: '127', start: SIMX > 1 ? 0 : Date.now() - 3300e3 }, ...sim });
+  else startWatch({ name: 'Demostración', kit: { m: '#4b5320', a: '#ff6a13' }, route: { name: r.name, total: r.total, pts }, ...sim });
   setState('live demo-tag', 'DEMOSTRACIÓN');
-  let d = race ? 9000 : 1500, el = race ? 2400 : 300, t = 0;
+  // La demostración también enseña al comentarista: el ciclista simulado cambia de ritmo y hace alguna parada.
+  // La carrera empieza poco antes de Arriate y de la primera subida larga. Con &x=10 en la dirección va 10 veces más rápido.
+  let d = race ? 21400 : 1500, el = race ? 3300 : 300, t = 0, halt = 0, nextHalt = el + (race ? 400 : 260);
   const step = () => {
+    simT += SIMX;
     const i = Math.min(r.n - 1, Math.round(d / r.step)), gr = r.grade[i];
-    const p = Math.round(210 + gr * 14 + Math.sin(t / 7) * 15), v = Math.max(2.5, 9.5 - gr * 0.75);
+    if (halt <= 0 && el >= nextHalt) { halt = race ? 130 : 50; nextHalt = el + 1100; }
+    if (halt > 0) { // parada: en carrera es lo que se ve cuando deja de llegar la posición
+      halt -= SIMX; el += race ? SIMX : 0; t++;
+      liveState(race ? { d: d + 180, rd: d, p: 0, hr: 0, cad: 0, v: 0, g: 0, el, pause: true, lat: r.lat[i], lon: r.lon[i], alt: Math.round(r.ele[i]) } : { d, p: 0, hr: 112, cad: 0, v: 0, g: Math.round(gr * 10) / 10, el, pause: true });
+      setState('live demo-tag', 'DEMOSTRACIÓN');
+      return;
+    }
+    const mood = 1 + 0.2 * Math.sin(el / 240) + (Math.sin(el / 95) > 0.93 ? 0.25 : 0);
+    const p = Math.round((210 + gr * 14 + Math.sin(t / 7) * 15) * mood), v = Math.min(16, Math.max(2.5, 9.5 - gr * 0.75) * mood);
     const g = Math.round(gr * 10) / 10;
     liveState(race ? { d: d + 180, rd: d, p, hr: Math.round(128 + p / 9), cad: Math.round(88 - Math.max(0, gr) * 1.2), v, g: 0, el, pause: false, lat: r.lat[i], lon: r.lon[i], alt: Math.round(r.ele[i]) }
       : { d, p, hr: Math.round(128 + p / 9), cad: Math.round(88 - Math.max(0, gr) * 1.2), v, g, el, pause: false });
     setState('live demo-tag', 'DEMOSTRACIÓN');
-    d = (d + v) % r.total; el++; t++;
+    d = (d + v * SIMX) % r.total; el += SIMX; t++;
   };
   step(); demoTimer = setInterval(step, 1000);
 }
@@ -193,7 +213,7 @@ function resetWatch() {
   for (const k of ['p', 'hr', 'v', 'cad', 'g', 'el']) $('t-' + k).textContent = '–';
   $('msg').hidden = true;
   $('race').hidden = true; $('w-bib').hidden = true; $('watch').classList.remove('racing');
-  $('cheer').hidden = true; chat.show(false); chat.reset();
+  $('cheer').hidden = true; chat.show(false); chat.reset(); cmt.reset(); cmtInfo = null;
   marker?.remove();
   setState('off', 'Conectando…');
 }
@@ -249,6 +269,8 @@ function startWatch(m) {
   const b = new maplibregl.LngLatBounds(); for (const p of pts) b.extend([p[1], p[0]]);
   if (pts.length && !out) map.fitBounds(b, { padding: 60, duration: 0 });
   drawProfile();
+  cmtInfo = { id: m.id || qs.get('c'), mode: race ? 'race' : out ? 'out' : 'in', name: m.name, routeName: m.route?.name, total: cur.total, pts: out ? [] : pts, race, planet: cur.planet ? (cur.planet.pl.id === 'moon' ? 'moon' : 'mars') : null, clock: m.simClock, rate: m.simRate };
+  cmt.start(cmtInfo);
   if (!raf) raf = requestAnimationFrame(loop);
 }
 
@@ -288,6 +310,7 @@ function liveState(s) {
   }
   miniUpdate();
   setState(s.pause ? 'pause' : 'live', s.pause ? 'EN PAUSA' : 'EN DIRECTO');
+  cmt.sample({ d: s.d, v: s.v, g: s.g, el: raceEl(s.el || 0), pause: !!s.pause, p: s.p, hr: s.hr, cad: s.cad, alt: s.alt, bat: s.bat, off: !!(cur.race && s.off), hid: !!s.hid });
 }
 
 // ---------- exterior: el recorrido se va dibujando con las posiciones GPS ----------
@@ -427,6 +450,7 @@ function updatePlace(d, hidden, now) {
   const txt = pr.street + '|' + pr.town;
   if (txt === shownPlace) return;
   shownPlace = txt;
+  cmt.place(pr.town, pr.street);
   $('pl-street').textContent = pr.street || pr.town || '';
   $('pl-town').textContent = pr.street ? pr.town : '';
   tag.hidden = !(pr.street || pr.town);

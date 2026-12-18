@@ -13,6 +13,7 @@
   <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.js"></script>
   <link href="directo.css?v=9" rel="stylesheet" />
   <link href="chat.css?v=5" rel="stylesheet" />
+  <link href="comenta.css?v=3" rel="stylesheet" />
 </head>
 <body>
   <!-- Portada: quién está entrenando ahora -->
@@ -57,6 +58,14 @@
       <button data-cam="follow" class="on">Seguir</button><button data-cam="side">Lateral</button><button data-cam="all">Ruta</button>
     </div>
     <div id="place" class="place" hidden><b id="pl-street"></b><span id="pl-town"></span></div>
+    <aside id="cmt" class="cmt" hidden aria-label="Comentarista del directo">
+      <button id="cmt-mic" class="cmt-mic" type="button" aria-expanded="true" aria-controls="cmt-box" title="Comentarista"><i></i></button>
+      <div id="cmt-box" class="cmt-box">
+        <header><b>COMENTARISTAS</b><span class="cmt-air"><i></i>EN EL AIRE</span><button id="cmt-voz" type="button" aria-pressed="false" aria-label="Leer los comentarios en voz alta">🔇</button><button id="cmt-min" type="button" aria-label="Minimizar el comentarista" title="Minimizar">–</button></header>
+        <ol id="cmt-list" class="cmt-list" aria-live="polite"></ol>
+        <p class="cmt-beca">🚧 Comentaristas becarios en prueba. No los tengáis muy en cuenta si fallan.</p>
+      </div>
+    </aside>
     <div id="msg" class="msg" hidden></div>
     <div id="cheer" class="cheer" hidden>
       <button id="chat-btn" class="chat-btn" type="button" aria-expanded="false" aria-controls="chat" aria-label="Abrir el chat"><span class="e">💬</span><span class="t"> Chat</span><i id="chat-n" hidden></i></button>
@@ -117,6 +126,6 @@
       </div>
     </footer>
   </section>
-  <script type="module" src="directo.js?v=22"></script>
+  <script type="module" src="directo.js?v=23"></script>
 </body>
 </html>
