@@ -3677,6 +3677,7 @@ export class SceneCartoon {
       this.crank = coastCrank(this.crank, anim.cadence, dt);
       this._pose();
     }
+    this._dust(dt, x, y, z, v, fi);
     this.marker.position.set(x, y + 4, z);
     this.marker.scale.setScalar(Math.max(1.5, this.camRange / 60));
     this._focus = [lon2x(pos.lon) * SUB, lat2y(pos.lat) * SUB];
@@ -3779,6 +3780,63 @@ export class SceneCartoon {
     if (!this.renderer || !this.riderGroup || this.planet) return;
     if (!this.wx) this.wx = new ToonWeather(this);
     this.wx.update(w, dt);
+    this._wetGround = (w.wet || 0) + (w.cover || 0);
+  }
+
+  // Polvo que levantan las ruedas en caminos de tierra (y en Marte y la Luna). 96 motas como mucho, en un solo
+  // dibujo: casi nada para el móvil. Con el suelo mojado o nevado no hay polvo.
+  _dust(dt, x, y, z, v, fi) {
+    const N = 96;
+    if (!this._dustPts) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+      geo.setAttribute('aLife', new THREE.BufferAttribute(new Float32Array(N), 1));
+      this._dustV = new Float32Array(N * 3); this._dustAge = new Float32Array(N).fill(9); this._dustMax = new Float32Array(N).fill(1);
+      this._dustMat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false,
+        uniforms: { uColor: { value: new THREE.Color('#dcc8a0') }, uPx: { value: this.renderer.getPixelRatio() } },
+        vertexShader: `attribute float aLife; varying float vL; uniform float uPx;
+          void main(){ vL = aLife; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+            gl_PointSize = (aLife >= 1.0 ? 0.0 : uPx * (0.7 + 2.6 * aLife) * 260.0 / max(1.0, -mv.z)); }`,
+        fragmentShader: `uniform vec3 uColor; varying float vL;
+          void main(){ vec2 d = gl_PointCoord - 0.5; float r = dot(d, d) * 4.0; if (r > 1.0) discard;
+            gl_FragColor = vec4(uColor, (1.0 - r) * (1.0 - vL) * (1.0 - vL) * 0.5); }`,
+      });
+      this._dustPts = new THREE.Points(geo, this._dustMat);
+      this._dustPts.frustumCulled = false;
+      this.scene.add(this._dustPts);
+      this._dustAcc = 0; this._dustI = 0;
+    }
+    const pl = this.planet;
+    if (pl) this._dustMat.uniforms.uColor.value.set(pl.id === 'moon' ? '#a9a59c' : '#d29a6c');
+    const dirt = pl || (this.surf?.[fi] === 2);
+    const rate = dirt && v > 2.5 && (this._wetGround || 0) < 0.15 ? Math.min(48, v * 3.0) * (pl?.id === 'moon' ? 0.6 : 1) : 0;
+    const pos = this._dustPts.geometry.attributes.position, life = this._dustPts.geometry.attributes.aLife;
+    const bh = this.bikeHeading ?? 0, fx = Math.sin(bh), fz = -Math.cos(bh);
+    const g = pl?.id === 'moon' ? 0.3 : pl ? 0.7 : 1.4; // en la Luna el polvo sube y tarda en caer
+    this._dustAcc += rate * dt;
+    while (this._dustAcc >= 1) {
+      this._dustAcc--;
+      const i = this._dustI = (this._dustI + 1) % N, r1 = Math.random() - 0.5, r2 = Math.random();
+      pos.setXYZ(i, x - fx * 0.75 + r1 * 0.3, y + 0.08, z - fz * 0.75 + r1 * 0.3);
+      // sale hacia atrás y un poco hacia arriba, más deprisa cuanto más rápido se va
+      const sp = 0.25 + 0.12 * v;
+      this._dustV[i * 3] = -fx * sp * (0.3 + 0.4 * r2) + r1 * 0.8;
+      this._dustV[i * 3 + 1] = 0.7 + 1.1 * Math.random();
+      this._dustV[i * 3 + 2] = -fz * sp * (0.3 + 0.4 * r2) - r1 * 0.8;
+      this._dustAge[i] = 0; this._dustMax[i] = 1.2 + 1.3 * Math.random();
+    }
+    let any = false;
+    for (let i = 0; i < N; i++) {
+      const a = this._dustAge[i];
+      if (a >= this._dustMax[i]) { if (life.getX(i) < 1) { life.setX(i, 1); any = true; } continue; }
+      this._dustAge[i] = a + dt;
+      const k = i * 3, drag = Math.exp(-1.6 * dt);
+      this._dustV[k] *= drag; this._dustV[k + 2] *= drag; this._dustV[k + 1] = this._dustV[k + 1] * drag - g * 0.25 * dt;
+      pos.setXYZ(i, pos.getX(i) + this._dustV[k] * dt, Math.max(y + 0.05, pos.getY(i) + this._dustV[k + 1] * dt), pos.getZ(i) + this._dustV[k + 2] * dt);
+      life.setX(i, Math.min(0.999, (a + dt) / this._dustMax[i])); any = true;
+    }
+    if (any) { pos.needsUpdate = true; life.needsUpdate = true; }
   }
 
   preload(route, startDist, km, onProgress) {
