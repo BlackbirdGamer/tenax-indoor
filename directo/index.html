@@ -12,7 +12,7 @@
   <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.js"></script>
   <link href="directo.css?v=9" rel="stylesheet" />
-  <link href="chat.css?v=2" rel="stylesheet" />
+  <link href="chat.css?v=3" rel="stylesheet" />
 </head>
 <body>
   <!-- Portada: quién está entrenando ahora -->
@@ -71,6 +71,7 @@
       <p id="chat-empty" class="chat-empty">Todavía no hay mensajes. ¡Sé el primero en animar!</p>
       <p id="chat-off" class="chat-empty" hidden>El chat de este directo está apagado.</p>
       <p id="chat-note" class="chat-note" hidden></p>
+      <p id="chat-anon" class="chat-anon" role="alert" hidden><b>⚠ Vas a enviarlo como anónimo.</b> Si quieres que sepa quién le ha escrito cuando termine, pon tu nombre. Si prefieres mandarlo así, pulsa enviar otra vez.</p>
       <div id="chat-tray" class="chat-tray" hidden></div>
       <form id="chat-form" class="chat-form" autocomplete="off">
         <input id="chat-name" maxlength="16" placeholder="Tu nombre" autocomplete="nickname" aria-label="Tu nombre">
@@ -109,6 +110,6 @@
       </div>
     </footer>
   </section>
-  <script type="module" src="directo.js?v=17"></script>
+  <script type="module" src="directo.js?v=18"></script>
 </body>
 </html>

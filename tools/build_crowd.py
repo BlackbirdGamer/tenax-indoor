@@ -25,7 +25,9 @@ REPO = os.path.dirname(HERE)
 M = lambda f: os.path.join(REPO, 'models', f)
 OUT = M('publico.bin')
 FPS = 24
-CLIPS = ['cheer2', 'cheer1', 'give', 'clap', 'wave', 'idle', 'idle2', 'arms', 'walk', 'offer']
+CLIPS = ['cheer2', 'cheer1', 'give', 'clap', 'wave', 'idle', 'idle2', 'arms', 'walk', 'offer', 'photo', 'photok', 'umbrella']
+# umbrella: de pie con el paraguas en la mano derecha (idle2 con el brazo derecho doblado hacia arriba)
+# photo / photok: fotógrafo de pie (idle2) o agachado (crouch) con la cámara en la cara, brazos hechos aquí
 # offer: tiende algo a la carretera con la mano derecha (idle2 con el brazo derecho adelantado, hecho aquí)
 LOOP_BLEND = {'walk': 0.0}  # segundos de fundido al final para que la animación se repita sin salto (por defecto 0,4)
 SEX = {'hombre': ('ciclista2_carretera.glb', 'calle_carretera.glb', 'hoodie'),
@@ -34,6 +36,9 @@ SEX = {'hombre': ('ciclista2_carretera.glb', 'calle_carretera.glb', 'hoodie'),
 BUDGET = {'skin': 1500, 'hair': 260, 'top': 1500, 'trim': 160, 'pants': 600, 'ptrim': 120, 'shoes': 240, 'sole': 90,
           'sock': 60, 'eye': 24, 'brow': 24}
 FAR = 0.2
+# direcciones de los huesos del fotógrafo (ejes de Blender: delante -y, derecha -x, arriba +z)
+PH = dict(ur=(-0.55, -0.35, -0.76), lr=(0.42, -0.42, 0.80), hr=(0.55, -0.70, 0.45),
+          ul=(0.25, -0.45, -0.86), ll=(-0.30, -0.80, 0.52), hl=(-0.45, -0.85, 0.25))
 HIDDEN = set(range(1, 8)) | {12}  # maillot, culote y pie dentro de la zapatilla: quedan bajo la ropa
 SOCK = {10, 11, 13}
 REG = {'skin': 0, 'top': 1, 'trim': 2, 'pants': 3, 'ptrim': 4, 'shoes': 5, 'sole': 6, 'hair': 7, 'brow': 7, 'eye': 8, 'sock': 9}
@@ -403,7 +408,7 @@ def retarget(arm, floor):
     leg_t = np.linalg.norm(T['thigh_l'][:3, 3] - T['foot_l'][:3, 3])
     out = {}
     for name in CLIPS:
-        src = 'idle2' if name == 'offer' else name
+        src = {'offer': 'idle2', 'photo': 'idle2', 'photok': 'crouch', 'umbrella': 'idle2'}.get(name, name)
         F = npz[src].astype(np.float64)          # (n, B, 4, 4) mundo de Mesh2Motion
         S0 = npz[src + '__rest'].astype(np.float64)
         fps = float(npz[src + '__fps'][0])
@@ -432,6 +437,17 @@ def retarget(arm, floor):
                 Ra = Matrix(F[i0, bi, :3, :3].tolist()).to_quaternion()
                 Rb = Matrix(F[i1, bi, :3, :3].tolist()).to_quaternion()
                 Q[b] = np.array(Ra.slerp(Rb, a).to_matrix()) @ S0i[b] @ A[b]
+            if name in ('photo', 'photok'):  # cámara en la cara: codo derecho fuera, mano izquierda bajo el objetivo
+                ph = 2 * math.pi * j / nf
+                want = {'upperarm_r': PH['ur'], 'lowerarm_r': PH['lr'], 'hand_r': PH['hr'],
+                        'upperarm_l': PH['ul'], 'lowerarm_l': PH['ll'], 'hand_l': PH['hl']}
+                for b, d in want.items():
+                    Q[b] = rot_between(T[b][:3, 1], d)
+            if name == 'umbrella':
+                ph = 2 * math.pi * j / nf
+                want = {'upperarm_r': (-0.22, -0.35, -0.91), 'lowerarm_r': (-0.02, -0.78, 0.62 + 0.03 * math.sin(ph)), 'hand_r': (0.0, -0.45, 0.89)}
+                for b, d in want.items():
+                    Q[b] = rot_between(T[b][:3, 1], d)
             if name == 'offer':  # brazo derecho tendido hacia la carretera (delante es -y), con un leve vaivén
                 ph = 2 * math.pi * j / nf
                 want = {'upperarm_r': (-0.22, -0.62 - 0.05 * math.sin(ph), -0.75), 'lowerarm_r': (-0.05, -0.97, -0.12 + 0.06 * math.sin(ph)),

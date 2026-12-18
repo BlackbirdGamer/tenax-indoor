@@ -7,27 +7,30 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=205';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=206';
+import { EMBLEMS } from './emblems.js?v=206';
+import { Lighting } from './lighting.js?v=206';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS, riderSet, coastCrank } from './rider-params.js?v=205';
+import { RIDER_PARAMS, riderSet, coastCrank } from './rider-params.js?v=206';
 const STAND_ROCK = 6 * Math.PI / 180; // vaivén de la bici de pie (el mismo que tools/build_stand_pose.py)
-import { applyKit } from './kit.js?v=205';
-import { ITEM } from './shop-data.js?v=205';
-import { equipped } from './shop.js?v=205';
-import { decodeMvt } from './mvt.js?v=205';
-import { catGet, catPut, catParts, catBuildings } from './catcache.js?v=205';
-import { TENAX_BRIDGE } from './connect.js?v=205';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=205';
-import { Ortho, orthoCovers } from './ortho.js?v=205';
-import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=205';
-import { mdtTile, mdtCovers } from './mdt.js?v=205';
-import { Facades } from './facades.js?v=205';
-import { ToonWeather } from './weather-toon.js?v=205';
-import { TenaxBrand } from './tenax-brand.js?v=205';
-import { Peloton3D } from './peloton3d.js?v=205';
-import { sigpacTile, sigpacCovers } from './sigpac.js?v=205';
-import { PLANETS, planetDemTile } from './planets.js?v=205';
+import { applyKit } from './kit.js?v=206';
+import { ITEM } from './shop-data.js?v=206';
+import { equipped } from './shop.js?v=206';
+import { decodeMvt } from './mvt.js?v=206';
+import { catGet, catPut, catParts, catBuildings } from './catcache.js?v=206';
+import { TENAX_BRIDGE } from './connect.js?v=206';
+import { setCrowdRain } from './crowd.js?v=206';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=206';
+import { Ortho, orthoCovers } from './ortho.js?v=206';
+import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=206';
+import { mdtTile, mdtCovers } from './mdt.js?v=206';
+import { Facades } from './facades.js?v=206';
+import { ToonWeather } from './weather-toon.js?v=206';
+import { TenaxBrand } from './tenax-brand.js?v=206';
+import { Peloton3D } from './peloton3d.js?v=206';
+import { sigpacTile, sigpacCovers } from './sigpac.js?v=206';
+import { PLANETS, planetDemTile } from './planets.js?v=206';
 // Suelo del campo según la ortofoto (ver soilClass): verde, verde amarillento, rastrojo, arado, descampado, monte, roca
 const SOIL = ['#9cc56b', '#b2c274', '#d6c57c', '#c9a77c', '#d9cba6', '#8fae60', '#c6bfae'].map((h) => new THREE.Color(h));
 
@@ -146,19 +149,26 @@ function loadTex(url) {
 }
 
 function facadeMaterial(grad) {
-  const tex = loadTex('textures/facades.png?v=205');
+  const tex = loadTex('textures/facades.png?v=206');
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   const m = new THREE.MeshToonMaterial({ vertexColors: true, map: tex, gradientMap: grad });
+  // Ventanas encendidas al anochecer: uWinLit (0 de día, 1 de noche) lo pone el clima (weather-toon.js).
+  // Solo se encienden los cristales del atlas (azul pizarra oscuro) y cada ventana decide con su propio azar.
+  m.userData.uWinLit = { value: 0 };
   m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
+    sh.uniforms.uWinLit = m.userData.uWinLit;
+    sh.fragmentShader = 'uniform float uWinLit;\nfloat tnxHash(float a, float b) { uint h = (uint(int(a)) * 374761393u) ^ (uint(int(b)) * 668265263u); h = (h ^ (h >> 13)) * 1274126177u; return min(0.99999, float(h ^ (h >> 16)) / 4294967296.0); }\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+      float tnxLit = 0.0;
       #ifdef USE_MAP
         vec2 fu = vMapUv;
         if (fu.y >= 0.0) {
           float seed = floor(fu.x / 1000.0);
           float bay = floor(fu.x), fl = floor(fu.y);
-          float hb = fract(sin(seed * 12.9898 + 4.1) * 43758.5453);
-          float hc = fract(sin(dot(vec2(bay, seed), vec2(12.9898, 78.233))) * 43758.5453);
+          // azar con enteros (idéntico a hash() en JS): el relieve de las fachadas (facadeRelief) calcula el mismo
+          // módulo para poner el toldo, el balcón o el alféizar justo donde están pintados
+          float hb = tnxHash(seed, 7.0);
+          float hc = tnxHash(bay, seed);
           float col;
           if (fl < 0.5) col = hc < 0.32 ? 0.0 : hc < 0.78 ? 1.0 : hc < 0.9 ? 2.0 : 3.0;   // puerta, reja, tienda, cochera
           else col = hc < 0.7 ? floor(hb * 4.0) : floor(hc * 4.0);                          // mismo modelo en casi todo el edificio
@@ -166,8 +176,17 @@ function facadeMaterial(grad) {
           vec2 auv = vec2((col + f.x) / 4.0, ((fl < 0.5 ? 0.0 : 1.0) + f.y) / 2.0);
           vec4 sampledDiffuseColor = textureGrad(map, auv, dFdx(fu) / vec2(4.0, 2.0), dFdy(fu) / vec2(4.0, 2.0));
           diffuseColor *= sampledDiffuseColor;
+          if (uWinLit > 0.001) {
+            vec3 sc = sampledDiffuseColor.rgb;
+            float glass = step(sc.r + 0.03, sc.b) * step(dot(sc, vec3(0.3, 0.5, 0.2)), 0.33) * step(sc.g, sc.b + 0.02);
+            float hw = fract(sin(dot(vec3(bay, fl, seed), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+            // al anochecer se van encendiendo: primero un cuarto de las ventanas, de noche cerrada casi la mitad
+            tnxLit = glass * step(hw, 0.12 + 0.36 * uWinLit) * uWinLit * (0.75 + 0.5 * fract(hw * 7.13));
+          }
         }
       #endif
+    `).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += tnxLit * vec3(1.0, 0.74, 0.42);
     `);
   };
   return m;
@@ -176,13 +195,18 @@ function facadeMaterial(grad) {
 // Tejados: textura de teja árabe hecha en Blender (tools/build_roof_tiles.py), repetida cada 2 m.
 // v < -500: azotea lisa (sin teja).
 function roofMaterial(grad) {
-  const tex = loadTex('textures/roof_tiles.png?v=205');
+  const tex = loadTex('textures/roof_tiles.png?v=206');
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 8;
   const m = new THREE.MeshToonMaterial({ vertexColors: true, map: tex, gradientMap: grad });
+  // Ventanas encendidas al anochecer: uWinLit (0 de día, 1 de noche) lo pone el clima (weather-toon.js).
+  // Solo se encienden los cristales del atlas (azul pizarra oscuro) y cada ventana decide con su propio azar.
+  m.userData.uWinLit = { value: 0 };
   m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
+    sh.uniforms.uWinLit = m.userData.uWinLit;
+    sh.fragmentShader = 'uniform float uWinLit;\nfloat tnxHash(float a, float b) { uint h = (uint(int(a)) * 374761393u) ^ (uint(int(b)) * 668265263u); h = (h ^ (h >> 13)) * 1274126177u; return min(0.99999, float(h ^ (h >> 16)) / 4294967296.0); }\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+      float tnxLit = 0.0;
       #ifdef USE_MAP
         if (vMapUv.y > -500.0) diffuseColor *= mix(vec4(1.0), texture2D(map, vMapUv), 0.85);
       #endif
@@ -303,6 +327,7 @@ export class SceneCartoon {
     this.renderer = r;
     this.ctxRebuilt = (this.ctxRebuilt || 0) + 1;
     if (this.controls?.disconnect) { this.controls.disconnect(); this.controls.domElement = r.domElement; this.controls.connect(r.domElement); }
+    if (this.lighting) { this.lighting.composer = null; this.lighting.setMode(this.lighting.mode); } // con el lienzo rehecho, 'auto' pasa a básicas
     console.warn('Vista 3D: lienzo nuevo creado');
   }
 
@@ -370,11 +395,20 @@ export class SceneCartoon {
     // Farolas, bancos y árboles modelados en Blender (tools/build_props.py)
     this.props = {};
     try {
-      const gl = await new GLTFLoader().loadAsync('models/props.glb?v=205');
+      const gl = await new GLTFLoader().loadAsync('models/props.glb?v=206');
       gl.scene.traverse((o) => { if (o.isMesh) this.props[o.name] = o.geometry; });
       if (this.props.crown) this.treeGeo.crown = this.props.crown;
       if (this.props.trunk) this.treeGeo.trunk = this.props.trunk;
     } catch (e) { console.warn('Sin mobiliario 3D', e); }
+    // Puntos emblemáticos (js/emblems.js): modelos hechos a mano para los sitios que todo el mundo reconoce
+    this.emblemGeo = new Map();
+    await Promise.all(EMBLEMS.map(async (e) => {
+      try {
+        const g = await new GLTFLoader().loadAsync(e.model + '?v=206');
+        const geos = []; g.scene.traverse((o) => { if (o.isMesh) geos.push(o.geometry); });
+        if (geos.length) this.emblemGeo.set(e.id, geos.length > 1 ? mergeGeometries(geos) : geos[0]);
+      } catch (err) { console.warn('Punto emblemático sin modelo', e.id, err); }
+    }));
     this.mat.prop = new THREE.MeshLambertMaterial({ vertexColors: true });
 
     // Ciclista
@@ -394,6 +428,7 @@ export class SceneCartoon {
       this.renderer.setSize(window.innerWidth, window.innerHeight);
       this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();
+      this.lighting?.resize();
     });
 
     // Dirección de las teselas vectoriales (cambia con cada actualización semanal del mapa)
@@ -1788,6 +1823,41 @@ export class SceneCartoon {
     while (this._catActive < 2) { this._catActive++; run().finally(() => this._catActive--); }
   }
 
+  // Farolas de noche: bombilla encendida y charco de luz en el suelo. Un solo dibujo por trozo para cada cosa
+  // (instancias) y sin luces reales, que en el móvil cuestan mucho. El clima pone su brillo (lampsLit).
+  _lampGlow(group, lamps, h0) {
+    if (!lamps.length || !this.props.lamp) return;
+    if (!this._lampHead) { // la cabeza de la farola: los vértices más altos del modelo
+      const ps = this.props.lamp.attributes.position;
+      let top = -Infinity; for (let k = 0; k < ps.count; k++) top = Math.max(top, ps.getY(k));
+      let x = 0, z = 0, n = 0, lo = Infinity;
+      for (let k = 0; k < ps.count; k++) if (ps.getY(k) > top - 0.35) { x += ps.getX(k); z += ps.getZ(k); n++; lo = Math.min(lo, ps.getY(k)); }
+      this._lampHead = { x: x / n, z: z / n, y: lo - 0.12 };
+      this._bulbGeo = new THREE.SphereGeometry(0.22, 8, 6);
+      const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+      const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,214,150,0.9)'); gr.addColorStop(0.45, 'rgba(255,196,120,0.35)'); gr.addColorStop(1, 'rgba(255,190,110,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+      this._poolGeo = new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2);
+      this.mat.lampBulb = new THREE.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, opacity: 0, depthWrite: false });
+      this.mat.lampPool = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, opacity: 0, depthWrite: false,
+        blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    }
+    const H = this._lampHead, m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+    const bulb = new THREE.InstancedMesh(this._bulbGeo, this.mat.lampBulb, lamps.length);
+    const pool = new THREE.InstancedMesh(this._poolGeo, this.mat.lampPool, lamps.length);
+    lamps.forEach(([x, z], k) => {
+      const y = this.surfaceAt(x, z) - h0 + 0.15;
+      bulb.setMatrixAt(k, m.compose(p.set(x + H.x, y + H.y, z + H.z), q, one));
+      pool.setMatrixAt(k, m.compose(p.set(x + H.x, this.surfaceAt(x + H.x, z + H.z) - h0 + 0.06, z + H.z), q, one));
+    });
+    bulb.computeBoundingSphere(); pool.computeBoundingSphere();
+    bulb.visible = pool.visible = (this.mat.lampBulb.opacity > 0.01);
+    bulb.userData.nightOnly = pool.userData.nightOnly = true;
+    pool.renderOrder = 2;
+    group.add(bulb, pool);
+  }
+
   // un trozo entero; si el servidor tarda (el centro de un pueblo), en cuatro cuartos
   // primero el puente de TENAX (caché compartida en Cloudflare: cada zona se pide al Catastro una sola vez para
   // todos los usuarios, ver worker/catastro.js); si el puente no está o falla, directamente al Catastro
@@ -2570,7 +2640,7 @@ export class SceneCartoon {
     this.crowds?.delete(c.key);
     if (!c.group) return;
     this.scene.remove(c.group);
-    const shared = new Set([this.treeGeo.trunk, this.treeGeo.crown, this._rockGeo, ...Object.values(this.props || {})]);
+    const shared = new Set([this.treeGeo.trunk, this.treeGeo.crown, this._rockGeo, this._bulbGeo, this._poolGeo, ...(this.emblemGeo?.values() || []), ...Object.values(this.props || {})]);
     c.group.traverse((o) => { if (o.userData.crowd) return; if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); o.dispose?.(); });
     c.group = null;
   }
@@ -2835,7 +2905,9 @@ export class SceneCartoon {
             solid.quad(b, a, [a[0], a[1] + 1.0, a[2]], [b[0], b[1] + 1.0, b[2]], C('#e9e5dd'));
           }
         }
-        for (let k = 0; k < L.length; k += 6) {
+        // junto a un puente emblemático (js/emblems.js) no se ponen pilares genéricos: el modelo ya es el puente
+        const nearEmblem = EMBLEMS.some((e) => e.kind === 'bridge' && this.emblemGeo?.has(e.id) && (() => { const [ex, ez] = this.xz(e.lat, e.lon); return Math.hypot(ex - rd.pts[mi], ez - rd.pts[mi + 1]) < e.r; })());
+        for (let k = 0; k < L.length && !nearEmblem; k += 6) {
           const cx = (L[k][0] + R[k][0]) / 2, cz = (L[k][2] + R[k][2]) / 2, top = (L[k][1] + R[k][1]) / 2;
           const ground = this.surfaceAt(cx, cz) - h0;
           if (top - ground > 3) box(solid, cx, cz, ground, top, 0.8, C('#cfc9bf'));
@@ -2848,7 +2920,8 @@ export class SceneCartoon {
         ribbon(walk, rd.pts, w + 3.4, 0.16, C('#e4e0d8'), undefined, true); // acera, más clara que el suelo
       }
       if (isWalk) { pavers(this, walk, lines, rd.pts, w, color); continue; }
-      ribbon(roads, rd.pts, w, 0.22, color);
+      const edges = ribbon(roads, rd.pts, w, 0.22, color);
+      if (urban && ['minor', 'tertiary', 'secondary', 'primary'].includes(rd.cls) && !rd.sub && !rd.tunnel) kerbs(this, solid, edges, rd, sub.roads);
       roadMarks(this, rd, w, urban, sub.roads, lines, area);
     }
     for (const wv of sub.water) ribbon(area, wv.pts, wv.w, 0.12, GROUND.water, (k, n, x, z) => this.waterAt(x, z));
@@ -2888,7 +2961,19 @@ export class SceneCartoon {
         solid.quad(a, b, [b[0], b[1] + 1.0, b[2]], [a[0], a[1] + 1.0, a[2]], C('#cbb895'));
         solid.quad(b, a, [a[0], a[1] + 1.0, a[2]], [b[0], b[1] + 1.0, b[2]], C('#cbb895'));
       }
-      stoneBridge(this, solid, L, R, sp);
+      // ¿Es un puente emblemático (js/emblems.js)? Entonces su modelo hecho a mano en vez del genérico
+      const em = EMBLEMS.find((e) => e.kind === 'bridge' && this.emblemGeo?.has(e.id) && (() => { const [ex, ez] = this.xz(e.lat, e.lon); return Math.hypot(ex - mx, ez - mz) < e.r; })());
+      if (em) {
+        const mi = L.length >> 1, yTop = (L[mi][1] + R[mi][1]) / 2 - 0.36;
+        const dx = sp.bx - sp.ax, dz = sp.bz - sp.az, len = Math.hypot(dx, dz) || 1;
+        const mesh = new THREE.Mesh(this.emblemGeo.get(em.id), this.mat.emblem ||= new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, color: new THREE.Color(1.45, 1.42, 1.38) }));
+        mesh.position.set((L[mi][0] + R[mi][0]) / 2, yTop, (L[mi][2] + R[mi][2]) / 2);
+        mesh.rotation.y = -Math.atan2(dz, dx); // X del modelo a lo largo de la ruta
+        mesh.scale.x = Math.max(0.85, Math.min(1.3, len / em.len));
+        mesh.userData.emblem = em.id;
+        group.add(mesh);
+        this._note(sp.i0, 0, 0, 'info', `Punto emblemático: ${em.name} (modelo propio)`);
+      } else stoneBridge(this, solid, L, R, sp);
     }
     // Pistas, campos y agua: polígonos nítidos encima del terreno (solo los pequeños y llanos)
     for (const a of areas) {
@@ -3151,7 +3236,7 @@ export class SceneCartoon {
     if (crowd) this.crowds.set(c.key, crowd);
 
     // --- Edificios ---
-    const wallGeos = [], roofGeos = [];
+    const wallGeos = [], roofGeos = [], relief = new Mesher();
     for (const b of sub.buildings) {
       if (special.has(b) || b.onRoute) continue;
       const o = b.rings[0];
@@ -3213,7 +3298,7 @@ export class SceneCartoon {
           // Las plantas se cuentan desde el suelo que hay junto a cada esquina de la pared (más la acera), no desde
           // el punto más bajo del edificio: en cuesta, puertas, cocheras y ventanas nunca quedan bajo el suelo
           const top = base + height, gcache = new Map();
-          for (let k = 0; k < uv.count; k++) {
+          const groundOf = (k) => {
             const x = ps.getX(k), z = ps.getZ(k), key = Math.round(x * 10) * 1e6 + Math.round(z * 10);
             let g = gcache.get(key);
             if (g === undefined) {
@@ -3223,15 +3308,32 @@ export class SceneCartoon {
               g = g - h0 + 0.25;
               gcache.set(key, g);
             }
+            return g;
+          };
+          // Regla de las fachadas en cuesta fuerte (cualquier ruta): si entre las dos esquinas de un paño de pared el
+          // suelo cambia más de un 8 % (borde de un tajo, calle muy empinada), las plantas se cuentan para todo el paño
+          // desde la esquina alta. Así las ventanas quedan horizontales y debajo se ve un zócalo liso; antes cada
+          // esquina contaba desde su suelo y las filas de ventanas salían torcidas en diagonal.
+          const gq = new Float32Array(uv.count);
+          for (let k = 0; k < uv.count; k += 6) {
+            const n6 = Math.min(6, uv.count - k);
+            let lo = Infinity, hi = -Infinity, len = 0;
+            for (let j = 0; j < n6; j++) { const g = groundOf(k + j); gq[k + j] = g; lo = Math.min(lo, g); hi = Math.max(hi, g); len = Math.max(len, Math.hypot(ps.getX(k + j) - ps.getX(k), ps.getZ(k + j) - ps.getZ(k))); }
+            if (hi - lo > 0.3 + 0.08 * len) for (let j = 0; j < n6; j++) gq[k + j] = hi;
+          }
+          for (let k = 0; k < uv.count; k++) {
+            const g = gq[k];
             const fl = Math.max(1, Math.round((top - g) / 3.0));
             const v = look.plain || height < 4 || top - g < 2.6 ? -1 : ((ps.getY(k) - g) / (top - g)) * fl;
             uv.setXY(k, uv.getX(k) / 3.2 + seed, Math.min(fl - 1e-3, v));
           }
+          if (this.relief !== false && !this.mobile) facadeRelief(this, relief, part, wall);
           wallGeos.push(part);
         }
       }
       geo.dispose();
     }
+    { const g = relief.geometry(); if (g) { const rm = new THREE.Mesh(g, this.mat.solid); rm.userData.relief = true; group.add(rm); } }
     if (wallGeos.length) { c.walls = new THREE.Mesh(mergeGeometries(wallGeos), this.mat.walls); group.add(c.walls); }
     if (roofGeos.length) group.add(new THREE.Mesh(mergeGeometries(roofGeos), this.mat.roofs));
     for (const g of [...wallGeos, ...roofGeos]) g.dispose();
@@ -3440,6 +3542,7 @@ export class SceneCartoon {
       };
       inst(this.props.lamp, lamps.slice(0, 400));
       inst(this.props.bench, benches.slice(0, 200));
+      this._lampGlow(group, lamps.slice(0, 400), h0);
     }
 
     if (this.planet) this._planetRocks(group, cX0, cZ0, cX1, cZ1);
@@ -3622,6 +3725,7 @@ export class SceneCartoon {
       this.crank = coastCrank(this.crank, anim.cadence, dt);
       this._pose();
     }
+    this._dust(dt, x, y, z, v, fi);
     this.marker.position.set(x, y + 4, z);
     this.marker.scale.setScalar(Math.max(1.5, this.camRange / 60));
     this._focus = [lon2x(pos.lon) * SUB, lat2y(pos.lat) * SUB];
@@ -3714,7 +3818,14 @@ export class SceneCartoon {
     }
     this.brand?.tick(performance.now() / 1000);
     if (this._overview) { this.sky.position.copy(this.camera.position); if (this.pSky) for (const o of [this.pSky, this.pStars, this.pEarth]) o?.position.copy(this.camera.position); }
-    this.renderer.render(this.scene, this.camera);
+    if (this.lighting) this.lighting.render(); else this.renderer.render(this.scene, this.camera);
+  }
+
+  // Luces y sombras: 'auto', 'basic' o 'high' (js/lighting.js)
+  setLighting(mode) {
+    if (!this.renderer) return;
+    try { (this.lighting ||= new Lighting(this)).setMode(mode); }
+    catch (e) { console.warn('Luces avanzadas no disponibles', e); this.lighting = null; }
   }
 
   resetScout(d) { this.scoutD = d; }
@@ -3724,6 +3835,72 @@ export class SceneCartoon {
     if (!this.renderer || !this.riderGroup || this.planet) return;
     if (!this.wx) this.wx = new ToonWeather(this);
     this.wx.update(w, dt);
+    this._wetGround = (w.wet || 0) + (w.cover || 0);
+    // con lluvia el público saca paraguas o ponchos (crowd.js); con margen para que no cambie a cada gota
+    const r = w?.cur?.rain || 0;
+    if (r > 0.2) setCrowdRain(true); else if (r < 0.08) setCrowdRain(false);
+  }
+
+  // Polvo que levantan las ruedas en caminos de tierra (y en Marte y la Luna). 96 motas como mucho, en un solo
+  // dibujo: casi nada para el móvil. Con el suelo mojado o nevado no hay polvo.
+  _dust(dt, x, y, z, v, fi) {
+    const N = 96;
+    if (!this._dustPts) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+      geo.setAttribute('aLife', new THREE.BufferAttribute(new Float32Array(N), 1));
+      this._dustV = new Float32Array(N * 3); this._dustAge = new Float32Array(N).fill(9); this._dustMax = new Float32Array(N).fill(1);
+      this._dustMat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false,
+        uniforms: { uColor: { value: new THREE.Color('#dcc8a0') }, uPx: { value: this.renderer.getPixelRatio() }, uSz: { value: 1 }, uDrop: { value: 0 } },
+        vertexShader: `attribute float aLife; varying float vL; uniform float uPx; uniform float uSz;
+          void main(){ vL = aLife; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+            gl_PointSize = (aLife >= 1.0 ? 0.0 : uSz * uPx * (0.7 + 2.6 * aLife) * 260.0 / max(1.0, -mv.z)); }`,
+        fragmentShader: `uniform vec3 uColor; uniform float uDrop; varying float vL;
+          void main(){ vec2 d = gl_PointCoord - 0.5; float r = dot(d, d) * 4.0; if (r > 1.0) discard;
+            float a = mix((1.0 - r) * (1.0 - vL) * (1.0 - vL) * 0.5, (1.0 - smoothstep(0.55, 1.0, r)) * (1.0 - vL) * 0.85, uDrop);
+            gl_FragColor = vec4(uColor, a); }`,
+      });
+      this._dustPts = new THREE.Points(geo, this._dustMat);
+      this._dustPts.frustumCulled = false;
+      this.scene.add(this._dustPts);
+      this._dustAcc = 0; this._dustI = 0;
+    }
+    const pl = this.planet, wet = !pl && (this._wetGround || 0) > 0.3;
+    // con el suelo mojado, en vez de polvo la rueda trasera echa agua hacia atrás (en cualquier firme)
+    this._dustMat.uniforms.uSz.value = wet ? 0.16 : 1; this._dustMat.uniforms.uDrop.value = wet ? 1 : 0;
+    this._dustMat.uniforms.uColor.value.set(wet ? '#d9e9f4' : pl ? (pl.id === 'moon' ? '#a9a59c' : '#d29a6c') : '#dcc8a0');
+    const dirt = pl || (this.surf?.[fi] === 2);
+    const rate = v <= 2.5 ? 0 : wet ? Math.min(90, v * 7) : dirt && (this._wetGround || 0) < 0.15 ? Math.min(48, v * 3.0) * (pl?.id === 'moon' ? 0.6 : 1) : 0;
+    const pos = this._dustPts.geometry.attributes.position, life = this._dustPts.geometry.attributes.aLife;
+    const bh = this.bikeHeading ?? 0, fx = Math.sin(bh), fz = -Math.cos(bh);
+    const g = pl?.id === 'moon' ? 0.3 : pl ? 0.7 : 1.4; // en la Luna el polvo sube y tarda en caer
+    const gw = wet ? 9.8 : 0; // el agua cae a plomo (las gotas no flotan como el polvo)
+    this._dustAcc += rate * dt;
+    while (this._dustAcc >= 1) {
+      this._dustAcc--;
+      const i = this._dustI = (this._dustI + 1) % N, r1 = Math.random() - 0.5, r2 = Math.random();
+      pos.setXYZ(i, x - fx * 0.75 + r1 * 0.3, y + 0.08, z - fz * 0.75 + r1 * 0.3);
+      // sale hacia atrás y un poco hacia arriba, más deprisa cuanto más rápido se va
+      const sp = wet ? 0.9 + 0.25 * v : 0.25 + 0.12 * v;
+      // el agua sale en abanico desde lo alto de la rueda («cola de gallo») y cae enseguida
+      if (wet) pos.setXYZ(i, x - fx * 0.9 + r1 * 0.12, y + 0.45 + 0.2 * r2, z - fz * 0.9 + r1 * 0.12);
+      this._dustV[i * 3] = -fx * sp * (0.3 + 0.4 * r2) + r1 * (wet ? 0.5 : 0.8);
+      this._dustV[i * 3 + 1] = wet ? 1.4 + 1.6 * Math.random() : 0.7 + 1.1 * Math.random();
+      this._dustV[i * 3 + 2] = -fz * sp * (0.3 + 0.4 * r2) - r1 * (wet ? 0.5 : 0.8);
+      this._dustAge[i] = 0; this._dustMax[i] = wet ? 0.45 + 0.35 * Math.random() : 1.2 + 1.3 * Math.random();
+    }
+    let any = false;
+    for (let i = 0; i < N; i++) {
+      const a = this._dustAge[i];
+      if (a >= this._dustMax[i]) { if (life.getX(i) < 1) { life.setX(i, 1); any = true; } continue; }
+      this._dustAge[i] = a + dt;
+      const k = i * 3, drag = Math.exp(-1.6 * dt);
+      this._dustV[k] *= drag; this._dustV[k + 2] *= drag; this._dustV[k + 1] = this._dustV[k + 1] * drag - (gw || g * 0.25) * dt;
+      pos.setXYZ(i, pos.getX(i) + this._dustV[k] * dt, Math.max(y + 0.05, pos.getY(i) + this._dustV[k + 1] * dt), pos.getZ(i) + this._dustV[k + 2] * dt);
+      life.setX(i, Math.min(0.999, (a + dt) / this._dustMax[i])); any = true;
+    }
+    if (any) { pos.needsUpdate = true; life.needsUpdate = true; }
   }
 
   preload(route, startDist, km, onProgress) {
@@ -3941,6 +4118,158 @@ function pavers(sc, m, lines, pts, w, color) {
       sc._corr?.push(prev[6].v, prev[0].v, row[6].v, row[0].v);
     }
     prev = row;
+  }
+}
+
+// Bordillo: un escalón de 12 cm a cada lado de las calles de pueblo, para que se note el desnivel entre la calzada
+// y la acera. Regla (cualquier ruta): nunca donde pasa el ciclista (a menos de 1,6 m de su trayectoria) ni dentro
+// de otra calle, camino o paso que se cruce.
+function kerbs(sc, m, edges, rd, roads) {
+  const col = new THREE.Color('#d8d3c9'), top = new THREE.Color('#ebe7df');
+  const others = [];
+  for (const o of roads) {
+    if (o === rd || o.cls === 'rail') continue;
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let k = 0; k < o.pts.length; k += 2) { x0 = Math.min(x0, o.pts[k]); x1 = Math.max(x1, o.pts[k]); z0 = Math.min(z0, o.pts[k + 1]); z1 = Math.max(z1, o.pts[k + 1]); }
+    const hw = (o.sub === 'pedestrian' ? 9 : o.sub ? 2.2 : (ROADS[o.cls]?.[0] || 4)) / 2 + 0.6;
+    others.push({ o, hw, x0: x0 - hw, x1: x1 + hw, z0: z0 - hw, z1: z1 + hw });
+  }
+  const blocked = (x, z) => {
+    if (sc._nearPath(x, z, 1.6)) return true;
+    for (const q of others) {
+      if (x < q.x0 || x > q.x1 || z < q.z0 || z > q.z1) continue;
+      const p = q.o.pts;
+      for (let k = 0; k + 3 < p.length; k += 2) {
+        const bx = p[k + 2] - p[k], bz = p[k + 3] - p[k + 1], L = bx * bx + bz * bz || 1;
+        const t = Math.max(0, Math.min(1, ((x - p[k]) * bx + (z - p[k + 1]) * bz) / L));
+        if (Math.hypot(x - p[k] - bx * t, z - p[k + 1] - bz * t) < q.hw) return true;
+      }
+    }
+    return false;
+  };
+  const H = 0.12, W = 0.28;
+  for (const [E, O] of [[edges.L, edges.R], [edges.R, edges.L]]) {
+    const pts = E.map((p, k) => {
+      const dx = p[0] - O[k][0], dz = p[2] - O[k][2], d = Math.hypot(dx, dz) || 1;
+      const out = [p[0] + (dx / d) * W, p[1], p[2] + (dz / d) * W];
+      return { a: p, b: out, no: blocked(p[0], p[2]) || blocked(out[0], out[2]) };
+    });
+    for (let k = 0; k + 1 < pts.length; k++) {
+      const p = pts[k], q = pts[k + 1];
+      if (p.no || q.no) continue;
+      const up = (v) => [v[0], v[1] + H, v[2]];
+      m.quad(p.a, q.a, up(q.a), up(p.a), col);          // cara que mira a la calzada
+      m.quad(up(p.a), up(q.a), up(q.b), up(p.b), top);  // tapa
+      m.quad(q.b, p.b, up(p.b), up(q.b), col);          // cara que mira a la acera
+    }
+  }
+}
+
+// Relieve de las fachadas: lo que el atlas trae pintado (toldo de la tienda, balcón, contraventanas, alféizares,
+// marco de la puerta, dintel de la cochera) sale de verdad de la pared unos centímetros, y arriba va una cornisa.
+// Vale para cualquier edificio de cualquier ruta: se lee de la propia pared (posición y uv ya calculados) y se usa
+// el mismo azar que el sombreado para saber qué módulo hay en cada hueco. Solo cerca de la ruta (28 m), nunca en
+// paredes pegadas a la trayectoria (menos de 1,6 m) y no en móvil ni tablet (son muchos triángulos).
+const RELIEF = (() => {
+  const px = (x0, x1, y0, y1, d, hex, kind) => ({ x0: x0 / 256, x1: x1 / 256, y0: 1 - y1 / 240, y1: 1 - y0 / 240, d, c: new THREE.Color(hex), kind });
+  return {
+    up: [
+      [px(75, 182, 176, 184, 0.12, '#e6dfd0'), px(43, 82, 65, 176, 0.06, '#3f7a57'), px(174, 213, 65, 176, 0.06, '#3f7a57')],
+      [px(72, 186, 228, 240, 0.5, '#e6dfd0'), px(72, 186, 150, 154, 0.5, '#2b2b30', 'rail'), px(44, 84, 52, 228, 0.06, '#7a4f38'), px(172, 214, 52, 228, 0.06, '#7a4f38')],
+      [px(74, 182, 180, 187, 0.14, '#2b2b30'), px(78, 180, 58, 62, 0.12, '#2b2b30')],
+      [px(80, 178, 172, 181, 0.12, '#e6dfd0')],
+    ],
+    ground: [
+      [px(66, 85, 35, 200, 0.08, '#d9c79a'), px(171, 190, 35, 200, 0.08, '#d9c79a'), px(66, 190, 35, 56, 0.1, '#d9c79a')],
+      [px(78, 180, 164, 170, 0.14, '#2b2b30'), px(78, 180, 48, 52, 0.12, '#2b2b30')],
+      [px(20, 236, 24, 60, 0.95, '#2f6b4a', 'awning')],
+      [px(25, 232, 44, 57, 0.14, '#f1eee8')],
+    ],
+  };
+})();
+function facadeRelief(sc, m, part, wall) {
+  const ps = part.attributes.position, uv = part.attributes.uv;
+  const cornice = new THREE.Color().copy(wall).lerp(new THREE.Color('#ffffff'), 0.25);
+  const band = new THREE.Color().copy(wall).multiplyScalar(0.9);
+  for (let i = 0; i + 5 < ps.count; i += 6) {
+    // cada trozo de pared son dos triángulos: (0,1,2) y (3,4,5)
+    const P = [], T = [];
+    for (let k = 0; k < 6; k++) { P.push([ps.getX(i + k), ps.getY(i + k), ps.getZ(i + k)]); T.push([uv.getX(i + k), uv.getY(i + k)]); }
+    let u0 = Infinity, u1 = -Infinity, v1 = -Infinity, y1 = -Infinity, mx = 0, mz = 0;
+    for (let k = 0; k < 6; k++) { u0 = Math.min(u0, T[k][0]); u1 = Math.max(u1, T[k][0]); v1 = Math.max(v1, T[k][1]); y1 = Math.max(y1, P[k][1]); mx += P[k][0] / 6; mz += P[k][2] / 6; }
+    if (u1 - u0 < 0.3) continue;
+    if (!sc._nearPath(mx, mz, 28) || sc._nearPath(mx, mz, 1.6)) continue;
+    // normal hacia fuera (la de la cara) y dirección a lo largo de la pared
+    const e1 = [P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]], e2 = [P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]];
+    let nx = e1[1] * e2[2] - e1[2] * e2[1], nz = e1[0] * e2[1] - e1[1] * e2[0];
+    const nl = Math.hypot(nx, nz); if (nl < 1e-6) continue;
+    nx /= nl; nz /= nl;
+    // punto de la pared con unas uv dadas (se busca en los dos triángulos)
+    const at = (U, V) => {
+      for (const o of [0, 3]) {
+        const [a, b, c] = [T[o], T[o + 1], T[o + 2]];
+        const det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+        if (Math.abs(det) < 1e-9) continue;
+        const s = ((U - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (V - a[1])) / det, t = ((b[0] - a[0]) * (V - a[1]) - (U - a[0]) * (b[1] - a[1])) / det;
+        if (s < -0.01 || t < -0.01 || s + t > 1.01) continue;
+        const A = P[o], B = P[o + 1], Cc = P[o + 2];
+        return [A[0] + (B[0] - A[0]) * s + (Cc[0] - A[0]) * t, A[1] + (B[1] - A[1]) * s + (Cc[1] - A[1]) * t, A[2] + (B[2] - A[2]) * s + (Cc[2] - A[2]) * t];
+      }
+      return null;
+    };
+    const out = (p, d, dy = 0) => [p[0] + nx * d, p[1] + dy, p[2] + nz * d];
+    // caja pegada a la pared entre dos esquinas de abajo (a, b) y dos de arriba (c sobre b, d sobre a), que sale d metros
+    const slab = (a, b, c, d, dep, col, dropFront = 0) => {
+      const A = out(a, dep, -dropFront), B = out(b, dep, -dropFront), Cc = out(c, dep, -dropFront), D = out(d, dep, -dropFront);
+      m.quad(A, B, Cc, D, col); m.quad(d, c, Cc, D, col); m.quad(a, b, B, A, col); m.quad(a, A, D, d, col); m.quad(b, B, Cc, c, col);
+    };
+    // cornisa arriba, a todo lo largo
+    if (v1 > 0) {
+      const xs = [P[0], P[1], P[2], P[3], P[4], P[5]].filter((p) => p[1] > y1 - 0.01);
+      let a = xs[0], b = xs[0], best = 0;
+      for (const p of xs) for (const q of xs) { const d = Math.hypot(p[0] - q[0], p[2] - q[2]); if (d > best) { best = d; a = p; b = q; } }
+      if (best > 0.5) slab([a[0], a[1] - 0.22, a[2]], [b[0], b[1] - 0.22, b[2]], b, a, 0.2, cornice);
+    }
+    if (v1 <= 0) continue; // pared lisa (caseta, muro bajo)
+    const floors = Math.round(v1 + 0.01);
+    for (let n = Math.ceil(u0 - 0.02); n + 1 <= u1 + 0.02; n++) {
+      const seed = Math.floor(n / 1000);
+      const hb = hash(seed, 7), hc = hash(n, seed);
+      for (let f = 0; f < floors; f++) {
+        const col = f === 0 ? (hc < 0.32 ? 0 : hc < 0.78 ? 1 : hc < 0.9 ? 2 : 3) : (hc < 0.7 ? Math.floor(hb * 4) : Math.floor(hc * 4));
+        for (const e of (f === 0 ? RELIEF.ground : RELIEF.up)[col]) {
+          const a = at(n + e.x0, f + e.y0), b = at(n + e.x1, f + e.y0), c = at(n + e.x1, f + Math.min(0.999, e.y1)), d = at(n + e.x0, f + Math.min(0.999, e.y1));
+          if (!a || !b || !c || !d) continue;
+          // el orden a→b sigue la u; si la pared se recorre al revés, se cambia para que las caras miren hacia fuera
+          const flip = ((b[0] - a[0]) * nz - (b[2] - a[2]) * nx) < 0;
+          const [A, B, Cc, D] = flip ? [b, a, d, c] : [a, b, c, d];
+          if (e.kind === 'awning') {
+            // toldo: lona inclinada que sale casi un metro de la pared, con faldón blanco y sus dos costados
+            const B1 = out(A, e.d), B2 = out(B, e.d), F1 = out(A, e.d, -0.18), F2 = out(B, e.d, -0.18);
+            m.quad(D, Cc, B2, B1, e.c); m.quad(B1, B2, F2, F1, new THREE.Color('#f1eee8'));
+            m.quad(D, B1, B1, A, e.c); m.quad(Cc, B2, B2, B, e.c);
+          } else if (e.kind === 'rail') {
+            // barandilla del balcón: pasamanos y barrotes al frente y a los costados
+            slab(A, B, Cc, D, e.d, e.c);
+            const base = f + RELIEF.up[1][0].y1;
+            for (let j = 0; j <= 6; j++) {
+              const U = n + e.x0 + (e.x1 - e.x0) * j / 6, p0 = at(U, base), p1 = at(U, f + e.y0);
+              if (!p0 || !p1) continue;
+              const w = 0.02, tx = -nz * w, tz = nx * w;
+              const q0 = out(p0, e.d - 0.02), q1 = out(p1, e.d - 0.02);
+              m.quad([q0[0] - tx, q0[1], q0[2] - tz], [q0[0] + tx, q0[1], q0[2] + tz], [q1[0] + tx, q1[1], q1[2] + tz], [q1[0] - tx, q1[1], q1[2] - tz], e.c);
+              if (j === 0 || j === 6) m.quad(p0, q0, q1, p1, e.c);
+            }
+          } else slab(A, B, Cc, D, e.d, e.c);
+        }
+      }
+    }
+    // imposta entre plantas (la línea pintada del atlas), que sobresale 5 cm
+    for (let f = 1; f < floors; f++) {
+      const a = at(u0 + 0.001, f), b = at(u1 - 0.001, f), c = at(u1 - 0.001, f + 0.03), d = at(u0 + 0.001, f + 0.03);
+      if (!a || !b || !c || !d) continue;
+      slab(a, b, c, d, 0.05, band);
+    }
   }
 }
 
