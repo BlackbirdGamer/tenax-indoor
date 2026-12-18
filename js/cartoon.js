@@ -18,6 +18,7 @@ import { equipped } from './shop.js?v=202';
 import { decodeMvt } from './mvt.js?v=202';
 import { catGet, catPut, catParts, catBuildings } from './catcache.js?v=202';
 import { TENAX_BRIDGE } from './connect.js?v=202';
+import { setCrowdRain } from './crowd.js?v=202';
 import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=202';
 import { Ortho, orthoCovers } from './ortho.js?v=202';
 import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=202';
@@ -3724,6 +3725,9 @@ export class SceneCartoon {
     if (!this.renderer || !this.riderGroup || this.planet) return;
     if (!this.wx) this.wx = new ToonWeather(this);
     this.wx.update(w, dt);
+    // con lluvia el público saca paraguas o ponchos (crowd.js); con margen para que no cambie a cada gota
+    const r = w?.cur?.rain || 0;
+    if (r > 0.2) setCrowdRain(true); else if (r < 0.08) setCrowdRain(false);
   }
 
   preload(route, startDist, km, onProgress) {

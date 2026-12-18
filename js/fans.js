@@ -17,7 +17,7 @@
 // Las personas tienen el cuerpo del ciclista (MPFB) y movimientos de Mesh2Motion (CC0): ver crowd.js. Un InstancedMesh por
 // cuerpo y tramo; la animación la hace la tarjeta gráfica. En el móvil hay la mitad de gente (se salta uno de cada dos).
 import * as THREE from 'three';
-import { Crowd, loadCrowd } from './crowd.js?v=202';
+import { Crowd, loadCrowd, photoCamera } from './crowd.js?v=202';
 
 const BLOCK = 50;
 const SHIRTS = ['#d93a32', '#ffffff', '#2f6fd0', '#f2c230', '#2fa35a', '#ff6a13', '#1d1d1d', '#9b4fd1', '#4b5320', '#e85d9a', '#7fc3e8'];
@@ -32,8 +32,9 @@ const WALK_V = 1.1; // m/s
 function makeBatch(list, soldier) {
   for (const p of list) {
     p.soldier = soldier;
-    p.do = p.walk ? 'walk' : ACT[p.act] || 'idle';
+    p.do = p.photo ? 'photo' : p.walk ? 'walk' : ACT[p.act] || 'idle';
     if (p.walk) p.move = walkMove;
+    if (p.photo) { const c = photoCamera(); p.hold = c.cam; p.flash = c.flash; p.flashEvery = 2.5 + (p.seed % 1) * 3; }
   }
   return new Crowd(list);
 }
@@ -115,6 +116,11 @@ export class RoadFans {
       out.push({ s0, s1: s0 + len, side, rows: size > 8 ? 2 : 1, gap, soldier });
     };
     const sold = (n) => this.mil && r(n) < 0.2;
+    // Fotógrafos (pedido del CEO: en todas las carreras hay): uno cada 3 km más o menos, uno a la salida de cada puente
+    // de más de 25 m (el que fotografía a los ciclistas cruzándolo, como en el Puente Nuevo de Ronda) y dos en la meta.
+    for (const x of this._photoSpots()) if (x >= d0 && x < d0 + BLOCK) out.push({ s0: x - d0, s1: x - d0, side: r(40 + Math.round(x)) < 0.5 ? 1 : -1, rows: 1, gap: 1, photo: true });
+    if (r(41) < BLOCK / 3000 && d0 > 300 && d0 < T - 300) out.push({ s0: 5 + r(42) * 40, s1: 0, side: r(43) < 0.5 ? 1 : -1, rows: 1, gap: 1, photo: true });
+    if (d0 <= T - 20 && d0 + BLOCK > T - 20) for (const side of [1, -1]) out.push({ s0: T - 20 - d0, s1: T - 20 - d0, side, rows: 1, gap: 1, photo: true, far: 1.5 });
     if (d0 + BLOCK > T - 250 || d0 < 120) { // salida y meta: gente a los dos lados
       for (const side of [1, -1]) out.push({ s0: 0, s1: BLOCK, side, rows: d0 + BLOCK > T - 120 ? 2 : 1, gap: 1.1, soldier: false });
       return out;
@@ -138,6 +144,20 @@ export class RoadFans {
       out.push({ s0, s1: s0 + (n - 1) * 1.1, side, rows: 1, gap: 1.1, soldier: false, walk: r(5) < 0.5, field: true });
     }
     return out;
+  }
+
+  // salidas de los puentes de la ruta (m), donde se pone un fotógrafo
+  _photoSpots() {
+    if (this.spots) return this.spots;
+    const sc = this.sc, f = sc.flag, step = sc.route.step, out = [];
+    if (!f) return [];
+    for (let i = 0; i < f.length;) {
+      if (f[i] !== 1) { i++; continue; }
+      let j = i; while (j + 1 < f.length && f[j + 1] === 1) j++;
+      if ((j - i + 1) * step > 25) out.push((j + 1) * step + 12);
+      i = j + 1;
+    }
+    return (this.spots = out);
   }
 
   // Tramo k: personas colocadas según las normas. null = reintentar luego (suelo sin construir)
@@ -171,15 +191,15 @@ export class RoadFans {
     let pending = false;
     for (const g of plan) {
       for (let row = 0; row < g.rows; row++) {
-        for (let s = g.s0 + (row ? g.gap / 2 : 0); s <= g.s1 + 1e-6; s += g.gap) {
+        for (let s = g.s0 + (row ? g.gap / 2 : 0); s <= Math.max(g.s0, g.s1) + 1e-6; s += g.gap) {
           const d = d0 + s, fi = d / step, i = Math.round(fi);
-          if (this.thin && !g.field && hash(k * 131 + Math.round(s * 10), row + 3) < 0.5) continue;
+          if (this.thin && !g.field && !g.photo && hash(k * 131 + Math.round(s * 10), row + 3) < 0.5) continue;
           if (d < 0 || d > this.T || sc.flag?.[i] || busy.some(([bd, r]) => Math.abs(bd - d) < r)) continue;
           const F = br._frame(fi), seed = k * 977 + s * 13 + row * 5 + g.side;
           const j = (hash(seed | 0, 1) - 0.5) * 0.35;
           // en calles estrechas se arriman a la fachada, pero siempre en la acera (fuera de la calzada)
           let x, z, y, ok = false;
-          for (let off = F.half + 1.0 + row * 0.75 + Math.abs(j) + (g.field ? 1.5 : 0); off >= F.hw + 0.6 + row * 0.75; off -= 0.4) {
+          for (let off = g.photo ? F.hw + 0.75 + (g.far || 0) : F.half + 1.0 + row * 0.75 + Math.abs(j) + (g.field ? 1.5 : 0); off >= F.hw + 0.6 + row * 0.75; off -= 0.4) {
             x = F.x + F.px * g.side * off + F.dx * j; z = F.z + F.pz * g.side * off + F.dz * j;
             if (inHouse(x, z)) continue;
             y = br._ground(F, x, z);
@@ -196,6 +216,12 @@ export class RoadFans {
             skin: SKIN[Math.floor(h(6) * SKIN.length)], hair: HAIR[Math.floor(h(7) * HAIR.length)],
           };
           if (h(8) < 0.15) p.hair = p.shirt; // gorra del color de la camiseta
+          if (g.photo) { // mira hacia los ciclistas que llegan, no de frente a la carretera
+            p.photo = true;
+            const fx = -F.px * g.side * 0.55 - F.dx, fz = -F.pz * g.side * 0.55 - F.dz;
+            p.yaw = Math.atan2(-fx, -fz);
+            p.shirt = h(9) < 0.5 ? '#ff6a13' : '#f2c230'; p.pants = '#1d1d1d'; // peto de prensa, bien visible, delante del público
+          }
           if (g.walk) { // anda por el arcén: tramo de hasta 24 m, comprobado entero
             const half = 12, ys = [];
             let ok = true;
