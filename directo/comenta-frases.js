@@ -52,6 +52,15 @@ export const FRASES = {
     'Muy buenas a todos. Hoy toca {ev} y aquí estamos para seguir a {n} kilómetro a kilómetro.',
     'Arrancamos el directo de {ev}. Ponemos el foco en {n} y en los {tot} km del recorrido.',
   ],
+  // Salida con track pero sin dorsal ni hora: es una ruta, no una carrera
+  entrada_ruta: [
+    'Muy buenas. Hoy seguimos a {n} por {ruta}: {tot} km con el recorrido ya marcado.',
+    'Bienvenidos al directo. {n} sale con track: {ruta}, {tot} km y {desn} m de desnivel.',
+    'Conectamos con la salida de {n} por {ruta}. Por delante, {tot} km.',
+    'Abrimos micrófono. Ruta del día para {n}: {ruta}, {tot} km.',
+    'Saludos a quienes se van sumando. {n} recorre hoy {ruta}, {tot} km.',
+    'Muy buenas a todos. Salida con recorrido marcado para {n}: {tot} km de {ruta}.',
+  ],
   entrada_mid: [
     'Nos incorporamos al directo con {n} en el km {km}. Le quedan {rem} hasta meta.',
     'Muy buenas. Llegamos con la retransmisión empezada: {n} va por el km {km} de {tot}.',

@@ -58,7 +58,7 @@ function run(title, o) {
   const R = o.route, A = analyze(R.pts), every = o.every || 1;
   const c = new Comentarista({ seed: title, hitos: [HITOS, EMBLEMS] });
   const T0 = 1.8e9, now0 = T0 * 1000; let t = 0, d = o.joinD || 0, el = o.joinD ? o.joinD / 6 : 0;
-  const race = o.mode === 'race' ? { event: 'Marcha de prueba', start: o.startIn != null ? now0 + o.startIn * 1000 : 0 } : null;
+  const race = o.mode === 'race' ? (o.tour ? { event: 'Novelda-Sagraja', bib: '', start: 0 } : { event: 'Marcha de prueba', bib: '01', start: o.startIn != null ? now0 + o.startIn * 1000 : 0 }) : null;
   c.start({ mode: o.mode, name: o.name ?? 'Sergio Chamorro', routeName: o.mode === 'out' ? 'Salida en exterior' : 'La Legión', total: o.mode === 'out' ? 0 : R.total, pts: o.mode === 'out' ? [] : R.pts, race, planet: o.planet || null }, T0);
   if (o.lugares) { c.setLugares(o.lugares.slice(0, 3), false, T0); c.setLugares(o.lugares, true, T0); } // el estudio llega por partes
   const log = []; const stops = (o.stops || []).map((s) => ({ ...s })); let stop = null, lastSend = -1e9, townI = 0, ended = false;
@@ -120,6 +120,9 @@ none(r, /Campo abierto|en Cerca de/, 'calle o población sin nombre de verdad');
 has(r, 'lugar', 4); has(r, 'estudio');
 none(r, /Muerto|Caída|Bar Paco|Mirador de Setenil/, 'nombra un lugar que debía descartar');
 none(r, /rodillo|vatios| W\b/, 'habla de rodillo o vatios en la calle');
+r = run('Salida con track sin dorsal ni hora (como la del CEO el 19-dic), Traccar 10 s', { tour: true, lugares, route: LEG, mode: 'race', every: 10, power: pw, vcap: 13, towns, stops: [{ d: 20000, dur: 200 }], endD: 40000 });
+none(r, /carrera|dorsal/i, 'habla de carrera en una salida con track');
+has(r, 'entrada'); has(r, 'salida');
 r = run('Carrera La Legión, Traccar ahorro 100 s', { lugares, route: LEG, mode: 'race', every: 100, power: pw, vcap: 13, towns });
 for (const k of ['subida', 'hito', 'dist', 'meta']) has(r, k);
 r = run('Carrera a pie (marcha), 30 s', { route: LEG, mode: 'race', every: 30, foot: 2.6, endD: 30000, towns });

@@ -14,7 +14,7 @@
 //  · Habla poco y a tiempo: un comentario cada minuto o dos, y siempre en los momentos importantes.
 //
 // Sin DOM: recibe datos y devuelve frases. Así se prueba entero en Node (tools/comenta-test.mjs).
-import { FRASES, SITIOS, PROHIBIDAS } from './comenta-frases.js?v=6';
+import { FRASES, SITIOS, PROHIBIDAS } from './comenta-frases.js?v=7';
 
 const nf1 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const nf0 = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 });
@@ -150,10 +150,12 @@ export class Comentarista {
     this.bags = new Map(); this.on = false; this.queue = []; this.lastEmit = -1e9; this.lastPoll = null; this.lastKey = '';
   }
 
-  // info: { mode: 'in' | 'race' | 'out', name, routeName, total, pts, race: { event, start }, planet: 'moon' | 'mars' | null }
+  // info: { mode: 'in' | 'race' | 'out', name, routeName, total, pts, race: { event, bib, start }, planet: 'moon' | 'mars' | null }
   start(info, t) {
     const m = info.mode;
     this.on = true; this.mode = m; this.info = info; this.n = shortName(info.name);
+    // Salida con track sin dorsal ni hora (Directos la muestra como «SALIDA CON TRACK»): no es una carrera, no se dice «carrera».
+    this.tour = m === 'race' && !info.race?.bib && !info.race?.start;
     this.known = m !== 'out' && info.pts?.length > 1 && info.total > 0;
     this.R = this.known ? analyze(info.pts) : null;
     this.hitos = this.known && !info.planet ? routeHitos(info.pts, this.hitoLists) : [];
@@ -196,7 +198,7 @@ export class Comentarista {
     if (!list) return null;
     const v = this.vars(extra);
     let bag = this.bags.get(key);
-    const ok = (i) => { const f = list[i]; if (f.startsWith('@b ') && this.sport !== 'bike') return false; return [...f.matchAll(/\{(\w+)\}/g)].every((m) => v[m[1]] != null && v[m[1]] !== ''); };
+    const ok = (i) => { const f = list[i]; if (f.startsWith('@b ') && this.sport !== 'bike') return false; if (this.tour && /carrera|dorsal/i.test(f)) return false; return [...f.matchAll(/\{(\w+)\}/g)].every((m) => v[m[1]] != null && v[m[1]] !== ''); };
     for (let pass = 0; pass < 2; pass++) {
       if (!bag || !bag.length) { bag = list.map((_, i) => i); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } this.bags.set(key, bag); }
       const k = bag.findIndex(ok);
@@ -302,7 +304,7 @@ export class Comentarista {
     if (before) return; // calentando antes de la salida oficial: todavía no hay carrera que contar
 
     // --- salida ---
-    if (!before && cur.v > 1 && d < 600 && this.once('salida')) this.push('salida', 3, this.say(this.mode === 'race' ? 'salida_race' : 'salida'));
+    if (!before && cur.v > 1 && d < 600 && this.once('salida')) this.push('salida', 3, this.say(this.mode === 'race' && !this.tour ? 'salida_race' : 'salida'));
 
     if (this.known && R) this.route(prev, cur, x, t);
     else this.free(prev, cur, x, t);
@@ -358,7 +360,7 @@ export class Comentarista {
     if (this.known) {
       if (mid) for (const th of this.remMarks()) if (this.total - d <= th * 1000) this.seen.add('q' + th); // lo ya pasado no se anuncia
       if (d > this.total / 2) this.seen.add('mitad');
-      this.push('entrada', 3, mid && this.total - d > 60 ? this.say('entrada_mid') : this.say(this.mode === 'race' ? 'entrada_race' : 'entrada_in') || this.say('entrada_mid'));
+      this.push('entrada', 3, mid && this.total - d > 60 ? this.say('entrada_mid') : this.say(this.tour ? 'entrada_ruta' : this.mode === 'race' ? 'entrada_race' : 'entrada_in') || this.say('entrada_mid'));
     } else this.push('entrada', 3, mid ? this.say('entrada_mid_out') : this.say('entrada_out'));
   }
   remMarks() { return [50, 30, 20, 10, 5, 3, 1].filter((k) => k * 1000 < this.total * 0.85 || k === 1); }
@@ -583,7 +585,7 @@ export class Comentarista {
         else {
           const lugar = this.lugar(t);
           const cima = this.R?.climbs.some((c) => s.d >= c.e - 80 && s.d < c.e + 350 && c.gain >= 80);
-          tx = cima ? this.say('p1_cima') : lugar && !this.prev?.hid ? this.say('p1_sitio', { lugar }) : this.say(this.mode === 'race' ? 'p1_race' : 'p1_out');
+          tx = cima ? this.say('p1_cima') : lugar && !this.prev?.hid ? this.say('p1_sitio', { lugar }) : this.say(this.mode === 'race' && !this.tour ? 'p1_race' : 'p1_out');
         }
       } else if (stage === 2) tx = this.say(inn ? 'p2_in' : 'p2', { min });
       else if (stage === 3) tx = this.say(inn ? 'p3_in' : 'p3', { min });
