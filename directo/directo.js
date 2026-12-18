@@ -8,7 +8,7 @@ import { initChat } from './chat.js?v=2';
 import { flagImg } from '../js/flags.js?v=204';
 import { PLANETS, PLANET_ROUTES, loadPlanetWindow, planetMap } from '../js/planets.js?v=190';
 
-const LIVE_VERSION = 'v1.9'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
+const LIVE_VERSION = 'v2.0'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 const ownBridge = (() => { try { return JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}').workerUrl || ''; } catch { return ''; } })();
@@ -272,7 +272,7 @@ function liveState(s) {
   $('t-v').textContent = fmt1(s.v * 3.6);
   $('t-cad').textContent = s.cad ? Math.round(s.cad) : '–';
   $('t-g').textContent = fmt1(s.g || 0);
-  $('t-el').textContent = fmtT(s.el || 0);
+  $('t-el').textContent = fmtT(raceEl(s.el || 0));
   if (street) {
     $('t-alt').textContent = s.alt != null ? Math.round(s.alt).toLocaleString('es-ES') : '–';
     $('t-bat').textContent = s.bat != null ? Math.round(s.bat) : '–';
@@ -542,6 +542,12 @@ function gradeAt(d) {
   if (b - a < 20) return 0;
   return Math.round(((cur.rs.e[idxAt(b)] - cur.rs.e[idxAt(a)]) / (b - a)) * 1000) / 10;
 }
+// En carrera, pasada la hora oficial de salida, el tiempo no cuenta lo anterior a esa hora
+// (el GPS suele encenderse un rato antes: calentamiento, o incluso la víspera).
+function raceEl(el) {
+  const st = cur?.race?.start;
+  return st && Date.now() > st ? Math.min(el, (Date.now() - st) / 1000) : el;
+}
 function raceUpdate() {
   if (!cur?.rs || !last) return;
   const tot = cur.total, d = Math.max(0, Math.min(tot, shown)), rem = Math.max(0, tot - d), rs = cur.rs;
@@ -553,7 +559,7 @@ function raceUpdate() {
   $('t-up').textContent = Math.round(rs.cg[idxAt(d)]).toLocaleString('es-ES'); // desnivel ya subido (acumulado)
   // Media y llegada: con el tiempo en marcha desde la salida y lo recorrido del track
   // (si el dato no cuadra, p. ej. empezó a emitir a mitad de carrera, se usa el tiempo desde la salida oficial)
-  let el = last.el || 0, dd = d;
+  let el = raceEl(last.el || 0), dd = d;
   const st0 = cur.race.start;
   if (!cur._b) cur._b = { d, el }; // primera vez que lo vemos: base por si empezó a emitir a mitad de ruta
   if (el > 0 && d / el > 15) { // más de 54 km/h de media no es real: no salió del km 0 del track
