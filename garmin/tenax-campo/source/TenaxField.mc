@@ -208,7 +208,14 @@ class TenaxField extends WatchUi.DataField {
         _cq = _cq.slice(1, null);
         _cheerK = g[0] as Number; _cheerCount = g[1] as Number; _cheerName = g[2] as String;
         _cheerUntil = now + 6;
-        if (now - _lastVibe >= 60 && Attention has :vibrate) { _lastVibe = now; Attention.vibrate([new Attention.VibeProfile(60, 300)]); }
+        // Aviso suave, como mucho uno por minuto: vibración en relojes; pitido corto en los Edge (no tienen vibración).
+        // Respeta los ajustes del aparato (si el usuario tiene apagados tonos o vibración, no suena ni vibra).
+        if (now - _lastVibe >= 60) {
+            _lastVibe = now;
+            var ds = System.getDeviceSettings();
+            if (Attention has :vibrate && ds.vibrateOn) { Attention.vibrate([new Attention.VibeProfile(60, 300)]); }
+            else if (Attention has :playTone && ds.tonesOn) { Attention.playTone(Attention.TONE_MSG); }
+        }
     }
     private function cheerText() as String {
         return CHEERS[_cheerK] + (_cheerCount > 1 ? " ×" + _cheerCount.toString() : "");
