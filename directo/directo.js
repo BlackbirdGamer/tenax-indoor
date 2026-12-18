@@ -450,7 +450,7 @@ function updatePlace(d, hidden, now) {
   const txt = pr.street + '|' + pr.town;
   if (txt === shownPlace) return;
   shownPlace = txt;
-  if (pr.town) cmt.place(pr.town);
+  cmt.place(pr.town, pr.street);
   $('pl-street').textContent = pr.street || pr.town || '';
   $('pl-town').textContent = pr.street ? pr.town : '';
   tag.hidden = !(pr.street || pr.town);

@@ -98,7 +98,7 @@ export function initComenta({ $ }) {
       eng.start({ mode: o.mode, name: o.name, routeName: o.routeName, total: o.total, pts: o.pts, race: o.race, planet: o.planet }, now());
     }),
     sample: safe((s) => { eng?.sample(s, now(), Date.now()); }),
-    place: safe((town) => { eng?.place(town, now()); }),
+    place: safe((town, street) => { eng?.place(town, street, now()); }),
     cheer: safe(() => { eng?.cheer(now()); }),
     conn: safe((ok) => { eng?.conn(ok, now()); }),
     end: safe(() => { eng?.end(now()); tick(); }),

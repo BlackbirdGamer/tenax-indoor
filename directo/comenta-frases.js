@@ -506,6 +506,28 @@ export const FRASES = {
     '¡Menudo paso por {town}! {v} km/h marca {n}.',
   ],
 
+  // ---------- calles (nombre del mapa; {calle} ya lleva su artículo: «la Calle Mayor», «el Camino de Parchite») ----------
+  calle_town: [
+    '{n} avanza ahora por {calle}, en {town}.',
+    'Estamos en {town}. {n} pasa por {calle}.',
+    'El recorrido cruza {town} por {calle}.',
+    'Por {calle} va {n} en este momento, en pleno {town}.',
+    'Seguimos en {town}. Ahora, por {calle}.',
+    '{n} recorre {calle}, en {town}, a {v} km/h.',
+    'Paso por {calle}. Estamos en {town}.',
+    'En {town}, el recorrido sigue por {calle}.',
+  ],
+  calle: [
+    '{n} avanza ahora por {calle}.',
+    'El recorrido sigue por {calle}.',
+    'Por {calle} va {n} en este momento.',
+    '{n} toma {calle}, a {v} km/h.',
+    'Ahora, por {calle}. Km {km}.',
+    'Seguimos por {calle}.',
+    'Paso de {n} por {calle}.',
+    'El mapa lo dice: {n} va por {calle}.',
+  ],
+
   // ---------- distancia y tiempo ----------
   km: [
     'Kilómetro {km}. {n} lleva {t} en marcha.',
@@ -1264,6 +1286,7 @@ export const SITIOS = {
   'Cuesta del Cachondeo (inicio)': { a: 'la cuesta del Cachondeo', ini: true },
   'Cuesta del Cachondeo: la foto con el Puente Nuevo': { a: 'el punto de la foto, en plena cuesta del Cachondeo', dato: 'Aquí se hacen la foto con el Puente Nuevo a la espalda.' },
   'Puente Nuevo (Ronda)': { a: 'el Puente Nuevo de Ronda', dato: 'Un puente de 98 m de altura sobre el Tajo.' },
+  'Castillo de la Mola y santuario de Santa María Magdalena (Novelda)': { a: 'el Castillo de la Mola, junto al santuario de Santa María Magdalena' },
   'Curva 21 (la primera)': { a: 'la curva 21', dato: 'Es la primera de las 21 curvas numeradas de la subida.' },
   'La Garde': { a: 'La Garde' },
   'Curva 7, la de los holandeses (Saint-Ferréol)': { a: 'la curva 7', dato: 'La famosa curva de los holandeses.' },

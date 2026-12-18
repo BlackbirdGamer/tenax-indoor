@@ -33,6 +33,10 @@ export const HITOS = [
   // Puente Nuevo a la espalda (allí van el fotógrafo y el grupo posando).
   { id: 'fotografo-cachondeo', name: 'Cuesta del Cachondeo: la foto con el Puente Nuevo', lat: 36.740724, lon: -5.170457, r: 60, pass: -1 },
 
+  // --- Novelda (Alicante). Posición: OpenStreetMap (way «Castell de la Mola», 38.40843, -0.79284); el santuario está
+  //     pegado al castillo. Apuntado por Comentarista (18-dic-2026) para la salida Novelda-Sagraja del CEO.
+  { name: 'Castillo de la Mola y santuario de Santa María Magdalena (Novelda)', lat: 38.40862, lon: -0.793, r: 220 },
+
   // --- Alpe d'Huez (D211 desde Le Bourg-d'Oisans). Fuentes: oficina de turismo (alpedhuez.com, bike-oisans.com).
   //     Posiciones sacadas de nuestro GPX con la cota oficial de cada sitio (curva 21 a 806 m, La Garde a
   //     unos 980 m, curva 7 a 1.390 m, curva 1 a 1.713 m).

@@ -297,7 +297,7 @@ export class Comentarista {
     if (before) return; // calentando antes de la salida oficial: todavía no hay carrera que contar
 
     // --- salida ---
-    if (!before && this.moved && d < 600 && this.once('salida')) this.push('salida', 3, this.say(this.mode === 'race' ? 'salida_race' : 'salida'));
+    if (!before && cur.v > 1 && d < 600 && this.once('salida')) this.push('salida', 3, this.say(this.mode === 'race' ? 'salida_race' : 'salida'));
 
     if (this.known && R) this.route(prev, cur, x, t);
     else this.free(prev, cur, x, t);
@@ -437,7 +437,8 @@ export class Comentarista {
   }
 
   // Población (la da el mapa: js/places.js). No se dice en zona privada ni si acaba de nombrarse el mismo sitio.
-  place(town, t) {
+  place(town, street, t) {
+    try { this.calle(town, street, t); } catch { /* la calle es un extra */ }
     if (/^(Cerca|Afueras) de /i.test(town || '')) town = ''; // «cerca de X» no es estar en X
     if (!this.on || this.ended || town === this.town) return;
     if (!town) { this.town = ''; return; }
@@ -450,6 +451,23 @@ export class Comentarista {
     if (!this.once('town:' + low)) return;
     const l = this.level(), g = this.prev.g;
     this.push('pueblo', 2, this.say('pueblo' + (Math.abs(g) >= 5 ? 0 : l), { town }), 40);
+  }
+
+  // Calle, camino o carretera por donde va. Solo con nombre de verdad y poniéndole su artículo; como mucho una cada 4 min.
+  calle(town, street, t) {
+    if (!this.on || this.ended || !street || street === this.street) return;
+    this.street = street;
+    if (!this.prev || this.stop || this.prev.hid || this.finished || t - this.t0 < 90 || t - (this.calleAt ?? -1e9) < 240) return;
+    if (this.now < (this.info.race?.start || 0)) return;
+    const w = street.split(' ')[0].toLowerCase();
+    const art = /^(calle|avenida|avinguda|plaza|plaça|carretera|travesía|ronda|rambla|cuesta|vía|senda|vereda|cañada|glorieta|alameda|costanilla|bajada|subida|pista|autovía|urbanización|partida)$/.test(w) ? 'la '
+      : /^(camino|camí|paseo|passeig|puente|carril|callejón|pasaje|sendero|barranco|carrer|polígono|parque|barrio)$/.test(w) ? 'el '
+        : /^[A-Z]{1,3}-?\d{1,4}[a-z]?$/.test(street) ? 'la ' : null;
+    if (!art || street.length > 48) return;
+    if (!this.once('calle:' + street.toLowerCase())) return;
+    const tw = town && !/^(Cerca|Afueras) de /i.test(town) ? town : null;
+    this.calleAt = t;
+    this.push('calle', 1, tw && this.rand() < 0.6 ? this.say('calle_town', { calle: art + street, town: tw }) : this.say('calle', { calle: art + street }), 30);
   }
 
   // ---------- exterior sin recorrido: solo se sabe lo que ya ha pasado ----------
@@ -502,7 +520,7 @@ export class Comentarista {
       const left = (st - now) / 1000;
       for (const m of [30, 10, 5]) if (left <= m * 60 && left > m * 60 - 30 && this.once('cd' + m)) this.push('prev', 2, this.say('cuenta', { min: String(m) }));
       if (left <= 60 && left > 30 && this.once('cd1')) this.push('prev', 3, this.say('cuenta1'));
-      if (left <= 0 && left > -20 && (this.prev?.d || 0) < 600 && this.once('salida')) this.push('salida', 3, this.say('salida_race'));
+      if (left <= 0 && left > -20 && (this.prev?.d || 0) < 600 && !this.stop && (this.prev?.v || 0) > 1 && this.once('salida')) this.push('salida', 3, this.say('salida_race'));
     }
     if (this.connLost && !this.connLost.said && t - this.connLost.t > 8) { this.connLost.said = true; this.push('conn', 3, this.say('conn_lost')); }
     const s = this.stop;
