@@ -218,5 +218,7 @@ export class ToonWeather {
       m[k].emissive.setScalar(0.5 * cv * (0.3 + 0.7 * day));
     }
     if (m.roofs?.emissive) m.roofs.emissive.setScalar(0.35 * cv * (0.3 + 0.7 * day));
+    // ventanas encendidas: empiezan con el ocaso y están todas a pleno de noche cerrada
+    if (m.walls?.userData.uWinLit) m.walls.userData.uWinLit.value = Math.min(1, Math.max(0, (0.6 - day) / 0.45));
   }
 }

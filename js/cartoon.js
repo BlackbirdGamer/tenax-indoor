@@ -150,8 +150,13 @@ function facadeMaterial(grad) {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   const m = new THREE.MeshToonMaterial({ vertexColors: true, map: tex, gradientMap: grad });
+  // Ventanas encendidas al anochecer: uWinLit (0 de día, 1 de noche) lo pone el clima (weather-toon.js).
+  // Solo se encienden los cristales del atlas (azul pizarra oscuro) y cada ventana decide con su propio azar.
+  m.userData.uWinLit = { value: 0 };
   m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
+    sh.uniforms.uWinLit = m.userData.uWinLit;
+    sh.fragmentShader = 'uniform float uWinLit;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+      float tnxLit = 0.0;
       #ifdef USE_MAP
         vec2 fu = vMapUv;
         if (fu.y >= 0.0) {
@@ -166,8 +171,17 @@ function facadeMaterial(grad) {
           vec2 auv = vec2((col + f.x) / 4.0, ((fl < 0.5 ? 0.0 : 1.0) + f.y) / 2.0);
           vec4 sampledDiffuseColor = textureGrad(map, auv, dFdx(fu) / vec2(4.0, 2.0), dFdy(fu) / vec2(4.0, 2.0));
           diffuseColor *= sampledDiffuseColor;
+          if (uWinLit > 0.001) {
+            vec3 sc = sampledDiffuseColor.rgb;
+            float glass = step(sc.r + 0.03, sc.b) * step(dot(sc, vec3(0.3, 0.5, 0.2)), 0.33) * step(sc.g, sc.b + 0.02);
+            float hw = fract(sin(dot(vec3(bay, fl, seed), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+            // al anochecer se van encendiendo: primero un cuarto de las ventanas, de noche cerrada casi la mitad
+            tnxLit = glass * step(hw, 0.12 + 0.36 * uWinLit) * uWinLit * (0.75 + 0.5 * fract(hw * 7.13));
+          }
         }
       #endif
+    `).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += tnxLit * vec3(1.0, 0.74, 0.42);
     `);
   };
   return m;
@@ -181,8 +195,13 @@ function roofMaterial(grad) {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 8;
   const m = new THREE.MeshToonMaterial({ vertexColors: true, map: tex, gradientMap: grad });
+  // Ventanas encendidas al anochecer: uWinLit (0 de día, 1 de noche) lo pone el clima (weather-toon.js).
+  // Solo se encienden los cristales del atlas (azul pizarra oscuro) y cada ventana decide con su propio azar.
+  m.userData.uWinLit = { value: 0 };
   m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
+    sh.uniforms.uWinLit = m.userData.uWinLit;
+    sh.fragmentShader = 'uniform float uWinLit;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+      float tnxLit = 0.0;
       #ifdef USE_MAP
         if (vMapUv.y > -500.0) diffuseColor *= mix(vec4(1.0), texture2D(map, vMapUv), 0.85);
       #endif
