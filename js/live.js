@@ -2,7 +2,7 @@
 // No se emite vídeo: solo datos ligeros (distancia en la ruta, vatios, pulso, cadencia, velocidad, pendiente)
 // una vez por segundo, más la ruta y los colores del maillot al empezar. La web espectadora reconstruye la vista.
 // Va por el puente de TENAX (Cloudflare Worker + Durable Object, worker/). Desactivado por defecto: el usuario lo autoriza.
-import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=204';
+import { ITEM, DEFAULT_COLORS } from './shop-data.js?v=205';
 
 const ID_KEY = 'rodillo3d.live';
 const PRIVATE_M = 400; // con «zona privada», los primeros y últimos 400 m no se ven en el mapa
@@ -45,6 +45,7 @@ export class LiveCast {
     this.ws = null; this.on = false; this.hello = null; this.lastSend = 0; this.retry = 0; this.timer = null;
     this.viewers = 0;
     this.onstatus = () => {};
+    this.onchat = () => {};  // mensaje del chat del directo ({name, text | st})
     this.oncheer = () => {}; // mensaje rápido de un espectador ({k, name})
   }
 
@@ -74,8 +75,12 @@ export class LiveCast {
   // Colores del maillot, culote, casco y bici para que el espectador pinte al ciclista
   kitOf(equip, bikeKind) {
     const col = (slot) => ({ ...DEFAULT_COLORS[slot], ...(ITEM[equip?.[slot]]?.colors || {}) });
-    const mai = col('maillot'), bike = col(bikeKind === 'montana' ? 'bici_montana' : 'bici_carretera');
-    return { m: mai.m, s: mai.s, a: mai.a, b: col('culote').b, h: col('casco').shell, bike: bike.frame };
+    // Para el directo se puede elegir otro maillot (gratis, cualquiera de la app) y la bandera del país
+    let st = {}; try { st = JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}'); } catch { /* nada */ }
+    const pick = ITEM[st.liveJersey]?.slot === 'maillot' ? { ...DEFAULT_COLORS.maillot, ...(ITEM[st.liveJersey].colors || {}) } : null;
+    const mai = pick || col('maillot'), bike = col(bikeKind === 'montana' ? 'bici_montana' : 'bici_carretera');
+    const cc = st.liveCountry === '-' ? '' : /^[A-Z]{2}$/.test(st.liveCountry || '') ? st.liveCountry : 'ES';
+    return { m: mai.m, s: mai.s, a: mai.a, b: col('culote').b, h: col('casco').shell, bike: bike.frame, cc };
   }
 
   connect() {
@@ -88,7 +93,7 @@ export class LiveCast {
     this.onstatus('connecting');
     ws.onopen = () => { this.retry = 0; ws.send(JSON.stringify(this.hello)); this.onstatus('live'); };
     ws.onmessage = (e) => {
-      try { const m = JSON.parse(e.data); if (m.t === 'viewers') { this.viewers = m.n; this.onstatus('live'); } else if (m.t === 'cheer') this.oncheer(m); } catch { /* ignorar */ }
+      try { const m = JSON.parse(e.data); if (m.t === 'viewers') { this.viewers = m.n; this.onstatus('live'); } else if (m.t === 'cheer') this.oncheer(m); else if (m.t === 'chat') this.onchat(m); } catch { /* ignorar */ }
     };
     ws.onclose = (e) => { if (this.ws === ws) { this.ws = null; if (e.code === 4000) return; this.onstatus('connecting'); this.later(); } };
     ws.onerror = () => { /* onclose reintenta */ };

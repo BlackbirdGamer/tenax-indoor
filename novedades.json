@@ -1,11 +1,17 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
-    { "version": "v0.9.129", "fecha": "2026-12-18", "novedades": [
+    { "version": "v0.9.130", "fecha": "2026-12-18", "novedades": [
       "Modo online: activa «Rodar online» en «Entrenar en ruta» y verás a quien esté pedaleando en tu misma ruta en ese momento, con su nombre, su bandera y su equipación. Sin crear ni buscar salas",
       "Junto a cada ruta aparece cuánta gente hay online en ella, y arriba la lista de rutas con gente ahora mismo",
       "Salidas en grupo: queda a una hora en una ruta; quienes entren esperan juntos en la línea y arrancan todos a la vez",
       "El aviso «EN DIRECTO» ya solo se ve cuando de verdad estás emitiendo con TENAX Live"
+    ] },
+    { "version": "v0.9.129", "fecha": "2026-12-18", "novedades": [
+      "TENAX Live: chat en el directo. Quien te ve puede escribirte y mandar stickers (80, con algunos de TENAX) sin registrarse, y todos los espectadores lo ven al momento",
+      "Live › Mensajes de tus directos: al terminar lees todo lo que te escribieron, por salida y con su hora. Puedes borrar mensajes o apagar el chat",
+      "Elige en Live tu bandera y el maillot que sale junto a tu nombre en el directo (gratis, cualquiera de la app)",
+      "Directo en el móvil más limpio: el mapa 3D manda y los datos se abren cuando los quieres. En exterior se ven solo los datos reales del GPS y de la ruta, y la batería del móvil"
     ] },
     { "version": "v0.9.128", "fecha": "2026-12-18", "novedades": [
       "Live › Carrera o evento: nuevo botón «Guardar carrera», que te confirma que ha quedado guardada en tu aparato y en el servidor del directo",

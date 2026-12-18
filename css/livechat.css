@@ -1,0 +1,19 @@
+/* TENAX › Live · mensajes de tus directos y vista previa del nombre con bandera y maillot */
+#setup .live-prev { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; }
+#setup .live-prev b { font-size: 17px; }
+#setup .live-prev .flag { border-radius: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,.2); width: 24px; height: 16px; }
+#setup .lc-list { display: grid; gap: 12px; margin-top: 6px; }
+#setup .lc-ses { border: 1px solid var(--g-line, #d9dccb); border-radius: 12px; overflow: hidden; background: #fff; }
+#setup .lc-ses header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 9px 12px; background: #eef0e2; }
+#setup .lc-ses header b { font-size: 14.5px; color: #2f3a14; }
+#setup .lc-ses header span { font-size: 12.5px; color: #6b705c; flex: 1; }
+#setup .lc-del { border: 0; background: none; color: #a33; font-size: 12.5px; text-decoration: underline; cursor: pointer; padding: 2px 0; }
+#setup .lc-ses ul { list-style: none; margin: 0; padding: 4px 0; max-height: 420px; overflow-y: auto; }
+#setup .lc-ses li { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 8px; padding: 6px 12px; font-size: 14.5px; border-top: 1px solid #f0f1e8; color: #1b1f0b; }
+#setup .lc-ses li:first-child { border-top: 0; }
+#setup .lc-ses time { font-size: 12px; color: #6b705c; font-variant-numeric: tabular-nums; }
+#setup .lc-ses li b { color: #b44100; white-space: nowrap; }
+#setup .lc-ses li span { overflow-wrap: anywhere; }
+#setup .lc-ses li img { width: 48px; height: 48px; }
+#setup .lc-x { border: 0; background: none; color: #9a9d8c; font-size: 13px; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
+#setup .lc-x:hover { background: #f3e3e0; color: #a33; }

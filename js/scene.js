@@ -1,8 +1,8 @@
 // Vista 3D con CesiumJS: Google Photorealistic 3D Tiles (si hay clave) o relieve + satélite.
 /* global Cesium */
-import { Rider } from './rider.js?v=204';
-import { sampleAt } from './gpx.js?v=204';
-import { RealWeather } from './weather-real.js?v=204';
+import { Rider } from './rider.js?v=205';
+import { sampleAt } from './gpx.js?v=205';
+import { RealWeather } from './weather-real.js?v=205';
 
 const TOUCH = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
 

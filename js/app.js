@@ -1,40 +1,42 @@
 // Rodillo 3D: bucle principal, pantalla de inicio y controles.
-import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=204';
-import { BikePhysics } from './physics.js?v=204';
-import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=204';
-import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=204';
-import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=204';
-import { readActivityFiles, summarize } from './activity.js?v=204';
-import { Scene3D } from './scene.js?v=204';
-import { Hud, toast } from './hud.js?v=204';
-import { download, buildTcx } from './tcx.js?v=204';
-import { buildFit } from './fit.js?v=204';
-import { Bridge } from './connect.js?v=204';
-import { PlaceNamer } from './places.js?v=204';
-import { ViewerSim } from './viewsim.js?v=204';
-import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=204';
-import { initCreator } from './creator.js?v=204';
-import { planetOf, toVirtual, PLANET_ROUTES, PLANETS, loadPlanetWindow, planetWindowAt, planetMap, toReal } from './planets.js?v=204';
-import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=204';
-import { TrainerDiag } from './diag.js?v=204';
+import { parseGpx, fillMissingElevation, buildRoute, sampleAt } from './gpx.js?v=205';
+import { BikePhysics } from './physics.js?v=205';
+import { Trainer, HeartRate, bleSupported, bleLog, log, logText, errText } from './ble.js?v=205';
+import { SessionStats, fmtTime, POWER_ZONES, powerZone } from './metrics.js?v=205';
+import { myRoutes, sessionFiles, history, records, saveSession, importSessions, estimateFtp, ftpInsight, exportAll, importAll, persist, WINDOWS } from './store.js?v=205';
+import { readActivityFiles, summarize } from './activity.js?v=205';
+import { Scene3D } from './scene.js?v=205';
+import { Hud, toast } from './hud.js?v=205';
+import { download, buildTcx } from './tcx.js?v=205';
+import { buildFit } from './fit.js?v=205';
+import { Bridge } from './connect.js?v=205';
+import { PlaceNamer } from './places.js?v=205';
+import { ViewerSim } from './viewsim.js?v=205';
+import { LIBRARY, parseWorkoutFile, totalTime, estimateTss, drawWorkout, WorkoutPlayer, libraryIndex, libraryCategory, libraryAll, difficulty, blockStars } from './workouts.js?v=205';
+import { initCreator } from './creator.js?v=205';
+import { planetOf, toVirtual, PLANET_ROUTES, PLANETS, loadPlanetWindow, planetWindowAt, planetMap, toReal } from './planets.js?v=205';
+import { CONTINENTS, countryRoutes, cachedCountry, searchWorld, routeTrack } from './worldroutes.js?v=205';
+import { TrainerDiag } from './diag.js?v=205';
 const vsim = new ViewerSim();
-import { MiniEarth } from './minimap3d.js?v=204';
-import { Weather, PRESETS } from './weather.js?v=204';
-import { initShop, renderShop, stopShopPreview, releaseShopPreview, points, pointsFor, shopState, setShopState, equipped, homeBikeKind } from './shop.js?v=204';
-import { initAchv, renderAchv, achvCheck, achvOverview, achvSummaryText } from './achievements.js?v=204';
-import { showHome3D, releaseHome3D } from './home3d.js?v=204';
-import { initBoxDrag } from './boxdrag.js?v=204';
-import { ringsHtml, statsHtml, saveGoals } from './homestats.js?v=204';
-import { LiveCast, liveIdentity, liveLink } from './live.js?v=204';
-import { OutdoorRide } from './outdoor.js?v=204';
-import { activeRace, loadRace, initRaceUI } from './race.js?v=204';
-import { Race, fmtHMS, country3 } from './compe.js?v=204';
-import { initCompeUI } from './compe-ui.js?v=204';
-import { flagImg } from './flags.js?v=204';
-import { OnlineLobby, OnlineSession, loadOnline, roomOf, onlineBoard } from './online.js?v=204';
-import { initOnlineUI } from './online-ui.js?v=204';
-import { loadCfg as compeCfg } from './compe.js?v=204';
-import { rescue, routeGpx } from './rescue.js?v=204';
+import { MiniEarth } from './minimap3d.js?v=205';
+import { Weather, PRESETS } from './weather.js?v=205';
+import { initShop, renderShop, stopShopPreview, releaseShopPreview, points, pointsFor, shopState, setShopState, equipped, homeBikeKind } from './shop.js?v=205';
+import { initAchv, renderAchv, achvCheck, achvOverview, achvSummaryText } from './achievements.js?v=205';
+import { showHome3D, releaseHome3D } from './home3d.js?v=205';
+import { initBoxDrag } from './boxdrag.js?v=205';
+import { ringsHtml, statsHtml, saveGoals } from './homestats.js?v=205';
+import { LiveCast, liveIdentity, liveLink } from './live.js?v=205';
+import { initLiveChat } from './livechat.js?v=205';
+import { ITEMS, ITEM } from './shop-data.js?v=205';
+import { OutdoorRide } from './outdoor.js?v=205';
+import { activeRace, loadRace, initRaceUI } from './race.js?v=205';
+import { Race, fmtHMS, country3 } from './compe.js?v=205';
+import { initCompeUI } from './compe-ui.js?v=205';
+import { flagImg } from './flags.js?v=205';
+import { OnlineLobby, OnlineSession, loadOnline, roomOf, onlineBoard } from './online.js?v=205';
+import { initOnlineUI } from './online-ui.js?v=205';
+import { loadCfg as compeCfg } from './compe.js?v=205';
+import { rescue, routeGpx } from './rescue.js?v=205';
 const mini = new MiniEarth('minimap3d');
 mini.onFail = () => { $('minimap3d').hidden = true; $('minimap').hidden = false; };
 // Minimapa aéreo (cartoon con token de ion propio); si no, el minimapa dibujado de siempre
@@ -56,7 +58,7 @@ function miniTick(now) {
 const namer = new PlaceNamer();
 
 // Al subir la versión, añade arriba en novedades.json lo que trae (se enseña antes de actualizar).
-const APP_VERSION = 'v0.9.129';
+const APP_VERSION = 'v0.9.130';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = [
   { file: 'samples/la-legion-ronda-2025.gpx', catastro: true, label: '101 La Legión, Ronda 2025', meta: '101 km · Serranía de Ronda (Málaga) · montaña' },
@@ -67,7 +69,7 @@ const DEFAULTS = {
   riderKg: 75, bikeKg: 9, ftp: 220, difficulty: 100, googleKey: '', ionToken: '', mlyToken: '', bikeType: 'auto',
   name: '', heightCm: '', birthYear: '', hrMax: '', hrRest: '', vo2max: '', autoFtp: true, graphics: 'toon',
   workerUrl: '', workerKey: '', descent: 'real', autoStrava: false, weather: 'real', weatherHour: 'real', wxResist: 'on',
-  liveOn: false, liveName: '', livePrivate: true, raceType: 'civil', sex: 'hombre',
+  liveOn: false, liveName: '', livePrivate: true, raceType: 'civil', sex: 'hombre', liveCountry: 'ES', liveJersey: '',
 };
 const settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}') };
 const SETTING_FIELDS = Object.keys(DEFAULTS);
@@ -442,8 +444,8 @@ async function pickRoute(key) {
     const r = PLANET_ROUTES.find((o) => 'p' + o.id === key);
     $('rd-name').textContent = r.name;
     setRouteStatus('Cargando ruta…');
-    try { await loadPlanetWindow(`samples/planet-${r.id}.dem.json?v=204`); } catch (e) { console.warn('Relieve recortado no disponible', e); }
-    const t = await (await fetch(`samples/planet-${r.id}.gpx?v=204`)).text();
+    try { await loadPlanetWindow(`samples/planet-${r.id}.dem.json?v=205`); } catch (e) { console.warn('Relieve recortado no disponible', e); }
+    const t = await (await fetch(`samples/planet-${r.id}.gpx?v=205`)).text();
     if (selectedKey === key) { await loadText(t, r.name, r.name); if (route) route.pid = r.id; }
     return;
   }
@@ -451,12 +453,12 @@ async function pickRoute(key) {
     const x = SAMPLES[Number(key.slice(1))];
     $('rd-name').textContent = x.label;
     setRouteStatus('Cargando ruta…');
-    const r = await fetch(x.file + '?v=204');
+    const r = await fetch(x.file + '?v=205');
     await loadText(await r.text(), x.label, x.label);
     // Detalles exactos del mapa ya descargados para las rutas de la app (gradas, gasolineras, estatuas…)
-    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=204';
+    if (route) route.osmUrl = x.file.replace(/\.gpx$/, '.osm.json') + '?v=205';
     // y los edificios del Catastro, si están preparados (tools/catastro_wfs.py); si no, se piden al pulsar Visor o Pedalear
-    if (route && x.catastro) route.catUrl = x.file.replace(/\.gpx$/, '.catastro.json') + '?v=204';
+    if (route && x.catastro) route.catUrl = x.file.replace(/\.gpx$/, '.catastro.json') + '?v=205';
   } else {
     const rec = await myRoutes.get(key.slice(1));
     $('rd-name').textContent = rec.name;
@@ -1106,7 +1108,7 @@ async function startSession(m, resume = null) {
   $('toon').hidden = !toon;
   if (toon) {
     if (!toonScene) {
-      const { SceneCartoon } = await import('./cartoon.js?v=204');
+      const { SceneCartoon } = await import('./cartoon.js?v=205');
       toonScene = new SceneCartoon('toon');
     }
     scene = toonScene;
@@ -1894,7 +1896,23 @@ liveCast.oncheer = (m) => {
   const c = cheerBox;
   toast(`💪 ${CHEERS[c.k] || CHEERS[0]}${c.name ? ' · ' + c.name : ''}${c.n > 1 ? ` (+${c.n - 1} más)` : ''}`, 4500);
 };
+// Bandera y maillot que se ven junto a tu nombre en el directo (gratis: cualquiera de los maillots de la app)
+const LIVE_COUNTRIES = { ES: 'España', PT: 'Portugal', FR: 'Francia', IT: 'Italia', DE: 'Alemania', GB: 'Reino Unido', IE: 'Irlanda', NL: 'Países Bajos', BE: 'Bélgica', CH: 'Suiza', AT: 'Austria', DK: 'Dinamarca', NO: 'Noruega', SE: 'Suecia', PL: 'Polonia', CZ: 'Chequia', SI: 'Eslovenia', US: 'Estados Unidos', CA: 'Canadá', MX: 'México', CO: 'Colombia', EC: 'Ecuador', VE: 'Venezuela', AR: 'Argentina', CL: 'Chile', AU: 'Australia', JP: 'Japón' };
+$('set-liveCountry').innerHTML = Object.entries(LIVE_COUNTRIES).map(([c, n]) => `<option value="${c}">${n}</option>`).join('') + '<option value="-">Sin bandera</option>';
+$('set-liveCountry').value = settings.liveCountry || 'ES';
+$('set-liveJersey').innerHTML = '<option value="">El que llevo puesto en la app</option>' + ITEMS.filter((i) => i.slot === 'maillot').sort((a, b) => a.name.localeCompare(b.name, 'es')).map((i) => `<option value="${i.id}">${i.name}</option>`).join('');
+$('set-liveJersey').value = ITEM[settings.liveJersey] ? settings.liveJersey : '';
+function renderLivePrev() {
+  const k = liveCast.kitOf(equipped(), settings.bikeType === 'montana' ? 'montana' : 'carretera');
+  const jersey = `<svg viewBox="0 0 40 40" width="30" height="30" aria-hidden="true"><path d="M13 5l-9 6 4 9 4-2v18h16V18l4 2 4-9-9-6c-1 3-4 5-7 5s-6-2-7-5z" fill="${k.m}" stroke="rgba(0,0,0,.35)" stroke-width="1.2"/><path d="M12 22h16v4H12z" fill="${k.a}"/></svg>`;
+  $('live-prev').innerHTML = `<span class="mut small">Así te verán:</span> ${jersey} <b></b> ${k.cc ? flagImg(k.cc) : ''}`;
+  $('live-prev').querySelector('b').textContent = settings.liveName || settings.name || 'Ciclista TENAX';
+}
+for (const k of ['liveCountry', 'liveJersey', 'liveName']) $('set-' + k).addEventListener('change', () => { renderLivePrev(); if (k !== 'liveName' && localStorage.getItem('rodillo3d.liveDev') && settings.liveOn) registerDevices(false); });
+// Mensaje del chat mientras pedaleas en el rodillo: pasa un momento por pantalla (los stickers, como aviso corto)
+liveCast.onchat = (m) => toast(`💬 ${m.name || 'Anónimo'}: ${m.text != null ? m.text : 'te manda un sticker'}`, 5000);
 function renderLive() {
+  renderLivePrev();
   const url = liveLink(liveIdentity().id);
   $('live-link').href = url; $('live-link').textContent = url.replace(/^https?:\/\//, '');
   $('live-open').href = liveLink();
@@ -2077,6 +2095,8 @@ const raceUI = initRaceUI({
     return r?.ok && r.race === null ? { ok: false, error: 'el servidor no la ha guardado' } : r;
   },
 });
+// Mensajes del chat de tus directos (livechat.js)
+initLiveChat({ $, toast, url: () => { if (!bridge.configured) return ''; const me = liveIdentity(); return `${bridge.base}/live/chat/${me.id}/${me.key}`; } });
 // Al entrar en Live se vuelve a leer la carrera guardada (por si cambió desde otro aparato o al sincronizar la cuenta)
 new MutationObserver(() => { if (!$('pg-live').hidden) raceUI?.refresh(); }).observe($('pg-live'), { attributes: true, attributeFilter: ['hidden'] });
 $('gps-make').onclick = () => registerDevices(true);
