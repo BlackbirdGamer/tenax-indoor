@@ -11,7 +11,7 @@ Campo de datos de Connect IQ con el estilo de TENAX. Enseña:
 
 No enseña puesto ni rivales: no tenemos la clasificación oficial ni los dorsales de los demás.
 7. **Perfil de los próximos 10 km** (o el dibujo de tu recorrido).
-8. **Mensajes de quien te sigue** («¡Ánimo!», «¡Suerte!», «¡Qué animal!»…): se agrupan (×3), salen de uno en uno 6 s, avisa como mucho una vez por minuto (vibración en relojes, pitido corto en los Edge, que no vibran; respeta si tienes tonos o vibración apagados) y, si vas en zona 5 o más o estás subiendo, esperan.
+8. **Mensajes de quien te sigue** («¡Ánimo!», «¡Suerte!», «¡Qué animal!»…): se agrupan (×3), salen de uno en uno 6 s, avisa como mucho una vez por minuto (vibración en relojes, pitido corto en los Edge, que no vibran; respeta si tienes tonos o vibración apagados). Salen siempre al llegar, también subiendo o a tope.
 
 Según el hueco de pantalla se ve la versión pequeña (zona + vatios), mediana o completa.
 

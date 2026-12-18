@@ -45,6 +45,7 @@ class TenaxField extends WatchUi.DataField {
     private var _timer as Number = 0;
     // Ruta cargada en el reloj
     private var _toDest as Float = -1.0;
+    private var _etaS as Float = -1.0;                // segundos que faltan, suavizados (la llegada no salta en cada repecho)
     private var _speed as Float = 0.0;
     private var _avgSpeed as Float = 0.0;
     // Directo
@@ -148,6 +149,12 @@ class TenaxField extends WatchUi.DataField {
         _lapPow = _lapCnt > 0 ? _lapSum / _lapCnt : 0;
         _lapSec = (_timer - _lapT0) / 1000;
         nextCheer();
+        // Llegada: con la media de la salida y suavizada (~1 min) para que no salte con cada cambio de ritmo
+        var lft = _toDest > 0.0 ? _toDest : liveRem().toFloat();
+        if (lft > 0.0 && _avgSpeed > 1.0) {
+            var raw = lft / _avgSpeed;
+            _etaS = _etaS < 0.0 ? raw : _etaS * 0.98 + (raw - 1.0) * 0.02;
+        } else if (lft <= 0.0) { _etaS = -1.0; }
 
         // Lo que llegó del segundo plano
         var st = Application.Storage.getValue("live");
@@ -158,7 +165,7 @@ class TenaxField extends WatchUi.DataField {
         if (loc != null) { addPoint(loc as Position.Location); }
         // Posición para TENAX Live: se guarda cada 20 s (el segundo plano la manda cada 5 min)
         var now = Time.now().value();
-        if (loc != null && now - _posSaved >= 20) {
+        if (loc != null && now - _posSaved >= (TenaxApp.fastLink() ? 15 : 20)) {
             _posSaved = now;
             var body = makeBody(info, loc as Position.Location);
             Application.Storage.setValue("pos", body);
@@ -244,7 +251,7 @@ class TenaxField extends WatchUi.DataField {
     // ---------- Mensajes del directo, sin agobiar ----------
     // Llegan juntos (cada 15 s, o cada 5 min en los relojes antiguos). Se agrupan por tipo («¡ÁNIMO! ×5»),
     // se enseñan de uno en uno 6 s cada uno, la cola no pasa de 4 grupos y el reloj vibra como mucho una vez por minuto.
-    // Si vas muy fuerte (zona 5 o más) o estás subiendo, esperan: solo se ve el contador en la franja.
+    // Salen siempre al llegar, aunque vayas a tope o subiendo (decisión del CEO, 18-dic).
     private function queueCheers(ch as Dictionary, fresh as Number) as Void {
         var q = ch["q"];
         var groups = {} as Dictionary<Number, Array>;
@@ -277,11 +284,6 @@ class TenaxField extends WatchUi.DataField {
             if (_cq.size() >= 4) { _cq[3][1] = (_cq[3][1] as Number) + (g[1] as Number); } else { _cq.add(g); }
         }
     }
-    private function hardNow() as Boolean {
-        if (_pow > 0 && zone(_pow) >= 4) { return true; }
-        var cl = liveOn() ? sub("cl") : null;
-        return cl != null && num(cl, "i") < 100 && num(cl, "l") > 0;
-    }
     private function pendingCheers() as Number {
         var n = 0;
         for (var i = 0; i < _cq.size(); i++) { n += _cq[i][1] as Number; }
@@ -289,7 +291,7 @@ class TenaxField extends WatchUi.DataField {
     }
     private function nextCheer() as Void {
         var now = Time.now().value();
-        if (now < _cheerUntil || _cq.size() == 0 || hardNow()) { return; }
+        if (now < _cheerUntil || _cq.size() == 0) { return; } // salen siempre al llegar, también subiendo (pedido del CEO)
         var g = _cq[0];
         _cq = _cq.slice(1, null);
         _cheerK = g[0] as Number; _cheerCount = g[1] as Number; _cheerName = g[2] as String;
@@ -306,9 +308,12 @@ class TenaxField extends WatchUi.DataField {
     private function cheerText() as String {
         return CHEERS[_cheerK] + (_cheerCount > 1 ? " ×" + _cheerCount.toString() : "");
     }
-    private function cheerWho() as String {
-        if (_cheerName.length() == 0) { return _cheerCount > 1 ? _cheerCount.toString() + " PERSONAS" : ""; }
-        return _cheerName + (_cheerCount > 1 ? " Y " + (_cheerCount - 1).toString() + " MÁS" : "");
+    // Lo que se lee: primero el nombre corto que eligió quien te anima en TENAX Live (pedido del CEO), luego el mensaje.
+    // «LAURA: ¡ÁNIMO!», agrupados «LAURA +2: ¡ÁNIMO!»; sin nombre, «¡ÁNIMO! ×3».
+    private function cheerLine() as String {
+        var nm = _cheerName.length() > 12 ? _cheerName.substring(0, 12) : _cheerName;
+        if (nm.length() == 0) { return cheerText(); }
+        return nm + (_cheerCount > 1 ? " +" + (_cheerCount - 1).toString() : "") + ": " + CHEERS[_cheerK];
     }
 
     // ---------- Vueltas y bloques del entreno ----------
@@ -377,7 +382,7 @@ class TenaxField extends WatchUi.DataField {
     }
     private function km(m as Number or Float) as String {
         var k = m.toFloat() / 1000.0;
-        if (k >= 10.0) { return k.format("%.0f"); }
+        if (k >= 100.0) { return k.format("%.0f"); }
         var t = (k * 10.0 + 0.5).toNumber();
         return (t / 10).toString() + "," + (t % 10).toString();
     }
@@ -493,14 +498,10 @@ class TenaxField extends WatchUi.DataField {
         var nLines = full ? (h >= 280 ? 3 : 2) : 1; // Edge de pantalla alta: una línea más
         if (cheer) {
             dc.setColor(ORANGE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w / 2, y, Graphics.FONT_SMALL, cheerText(), Graphics.TEXT_JUSTIFY_CENTER);
-            y += dc.getFontHeight(Graphics.FONT_SMALL);
+            var cf = dc.getTextWidthInPixels(cheerLine(), Graphics.FONT_SMALL) <= w - 8 ? Graphics.FONT_SMALL : xf;
+            dc.drawText(w / 2, y, cf, cheerLine(), Graphics.TEXT_JUSTIFY_CENTER);
+            y += dc.getFontHeight(cf);
             nLines -= 1;
-            if (cheerWho().length() > 0 && nLines > 0) {
-                dc.drawText(w / 2, y, xf, cheerWho(), Graphics.TEXT_JUSTIFY_CENTER);
-                y += xh;
-                nLines -= 1;
-            }
         }
         if (ls.size() > 0) {
             var start = (_rot / 6) % ls.size();
@@ -717,19 +718,29 @@ class TenaxField extends WatchUi.DataField {
         for (var i = a / _ps + 1; i < pa.size(); i++) { if (pa[i] > prev) { up += pa[i] - prev; } prev = pa[i].toFloat(); }
         return up.toNumber();
     }
+    // Pendiente de ahora ×10: la del track en los próximos 100 m (misma que los colores del perfil y que la web);
+    // sin track, la que mide el propio aparato con su altímetro
+    private function gradeNow10() as Number {
+        var pn = liveOn() && _live != null ? (_live as Dictionary)["pn"] : null;
+        if (pn instanceof Array) {
+            var arr = pn as Array, i0 = ((_dist - _liveDist) / 100.0).toNumber();
+            if (i0 >= 0 && i0 + 1 < arr.size()) { return ((arr[i0 + 1] as Number) - (arr[i0] as Number)) * 10; }
+        }
+        return (_grade * 10.0).toNumber();
+    }
     // Franja de pendiente bajo el perfil (color de la pendiente, como en ClimbPro)
     private function drawGradeStrip(dc as Graphics.Dc, x as Number, y as Number, w as Number, h as Number) as Void {
         var cl = liveOn() ? sub("cl") : null;
         var txt, g10;
         if (cl != null && num(cl, "l") > 0) {
             // pendiente de ahora (la mide el propio aparato) y, de la subida, lo que queda y su media
-            g10 = num(cl, "i") < 100 ? (_grade * 10.0).toNumber() : num(cl, "g");
+            g10 = num(cl, "i") < 100 ? gradeNow10() : num(cl, "g");
             var m10 = num(cl, "g"), ag0 = g10 < 0 ? -g10 : g10;
             var ms = (m10 / 10).toString() + "," + (m10 % 10).toString() + " %";
             txt = num(cl, "i") < 100 ? (g10 < 0 ? "-" : "") + (ag0 / 10).toString() + "," + (ag0 % 10).toString() + " % · CIMA EN " + km(num(cl, "l")) + " KM (MEDIA " + ms + ")"
                                     : "SUBIDA EN " + km(num(cl, "i")) + " KM · " + km(num(cl, "l")) + " KM AL " + ms;
         } else {
-            g10 = (_grade * 10.0).toNumber();
+            g10 = gradeNow10();
             var ag = g10 < 0 ? -g10 : g10;
             var al = ascentLeft();
             txt = "PENDIENTE " + (g10 < 0 ? "-" : "") + (ag / 10).toString() + "," + (ag % 10).toString() + " % · " + (al >= 0 ? "QUEDAN +" + al.toString() : "+" + _ascent.toString()) + " M";
@@ -759,9 +770,10 @@ class TenaxField extends WatchUi.DataField {
     private function drawTag(dc as Graphics.Dc, cx as Number, y as Number, cheer as Boolean, col as Number) as Void {
         var f = Graphics.FONT_XTINY;
         if (cheer) { // unos segundos, la franja TENAX se cambia por el mensaje (no tapa ningún dato)
-            var who = cheerWho();
+            var ln = cheerLine();
+            if (dc.getTextWidthInPixels(ln, f) > cx * 2 - 8) { ln = CHEERS[_cheerK]; } // reloj estrecho: solo el mensaje
             dc.setColor(col == Graphics.COLOR_WHITE ? col : ORANGE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, y, f, cheerText() + (who.length() > 0 ? " · " + who : ""), Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(cx, y, f, ln, Graphics.TEXT_JUSTIFY_CENTER);
             return;
         }
         var lt = liveText();
@@ -796,9 +808,9 @@ class TenaxField extends WatchUi.DataField {
             var rem = liveRem();
             var left = _toDest > 0.0 ? _toDest : rem.toFloat();
             if (k == 1) { return [left > 0 ? km(left) : "--", "KM QUEDAN"]; }
-            if (left <= 0 || _avgSpeed <= 1.0) { return ["--", "LLEGADA"]; }
+            if (left <= 0 || _etaS < 0.0) { return ["--", "LLEGADA"]; }
             var t = System.getClockTime();
-            var mins = t.hour * 60 + t.min + (left / _avgSpeed / 60.0).toNumber();
+            var mins = t.hour * 60 + t.min + (_etaS / 60.0).toNumber();
             return [((mins / 60) % 24).toString() + ":" + (mins % 60).format("%02d"), "LLEGADA"];
         }
         if (k == 3) { return [km(_dist), "KM HECHOS"]; }
@@ -899,8 +911,13 @@ class TenaxField extends WatchUi.DataField {
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
         var tot = done ? _dist.toNumber() : (mode == 2 ? _aheadStep * (n - 1) : (pd > 0 ? pd * (n - 1) : 0));
         var lab = (done ? "HECHO" : "LO QUE VIENE") + (tot > 0 ? " " + km(tot) + " KM" : "");
+        var bgc = fg == Graphics.COLOR_WHITE ? Graphics.COLOR_BLACK : Graphics.COLOR_WHITE, lh = dc.getFontHeight(Graphics.FONT_XTINY);
+        var rt = (hi - lo).toString() + " M", lw = dc.getTextWidthInPixels(lab, Graphics.FONT_XTINY), rw = dc.getTextWidthInPixels(rt, Graphics.FONT_XTINY);
+        dc.setColor(bgc, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(x + 1, y + 1, lw + 4, lh); dc.fillRectangle(x + w - rw - 5, y + 1, rw + 4, lh);
+        dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x + 3, y + 1, Graphics.FONT_XTINY, lab, Graphics.TEXT_JUSTIFY_LEFT);
-        dc.drawText(x + w - 3, y + 1, Graphics.FONT_XTINY, (hi - lo).toString() + " M", Graphics.TEXT_JUSTIFY_RIGHT);
+        dc.drawText(x + w - 3, y + 1, Graphics.FONT_XTINY, rt, Graphics.TEXT_JUSTIFY_RIGHT);
     }
 
     // Dibujo del recorrido hecho (norte arriba), línea naranja y punto verde TENAX

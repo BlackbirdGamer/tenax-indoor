@@ -6,7 +6,7 @@ import { TENAX_BRIDGE } from '../js/connect.js?v=145';
 import { PlaceNamer } from '../js/places.js?v=126';
 import { PLANETS, PLANET_ROUTES, loadPlanetWindow, planetMap } from '../js/planets.js?v=190';
 
-const LIVE_VERSION = 'v1.6'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
+const LIVE_VERSION = 'v1.7'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 const ownBridge = (() => { try { return JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}').workerUrl || ''; } catch { return ''; } })();
@@ -484,10 +484,14 @@ function raceUpdate() {
   $('r-up').textContent = Math.max(0, Math.round(rs.cg[rs.cg.length - 1] - rs.cg[idxAt(d)])).toLocaleString('es-ES');
   // Media y llegada: con el tiempo en marcha desde la salida y lo recorrido del track
   // (si el dato no cuadra, p. ej. empezó a emitir a mitad de carrera, se usa el tiempo desde la salida oficial)
-  let el = last.el || 0;
+  let el = last.el || 0, dd = d;
   const st0 = cur.race.start;
-  if (el > 0 && d / el > 15 && st0 && Date.now() > st0) el = Math.max(el, (Date.now() - st0) / 1000);
-  const avg = el > 60 && d > 300 ? d / el : 0;
+  if (!cur._b) cur._b = { d, el }; // primera vez que lo vemos: base por si empezó a emitir a mitad de ruta
+  if (el > 0 && d / el > 15) { // más de 54 km/h de media no es real: no salió del km 0 del track
+    if (st0 && Date.now() > st0) el = Math.max(el, (Date.now() - st0) / 1000);
+    if (d / el > 15) { dd = d - cur._b.d; el = el - cur._b.el; }
+  }
+  const avg = el > 60 && dd > 300 ? dd / el : 0;
   $('r-avg').textContent = avg ? fmt1(avg * 3.6) : '–';
   const done = rem < 60;
   if (done) { $('r-eta').textContent = '🏁'; $('r-eta2').textContent = 'en meta'; }
