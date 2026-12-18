@@ -11,6 +11,9 @@
 //
 // kind: 'bridge' = sustituye al puente de piedra genérico del tramo de la ruta que cruza a menos de r metros
 //       (el modelo va con su firme a la altura de la calzada y alineado con la ruta).
+// kind: 'photo' = fotógrafo fijo en ese punto del recorrido (a menos de r metros de la ruta), mirando a los ciclistas
+//       que llegan y haciéndoles fotos (js/fans.js). Para los sitios donde en la carrera real siempre hay uno.
+//       Con selfieBack: [lat, lon], además, gente parada haciéndose fotos con ese sitio a la espalda.
 
 export const EMBLEMS = [
   {
@@ -18,5 +21,15 @@ export const EMBLEMS = [
     lat: 36.74085, lon: -5.16585, r: 70, len: 66,
     model: 'models/emblemas/puente-nuevo-ronda.glb',
     // La Legión 101 lo cruza en el km 2,3. 98 m sobre el Tajo, 1751-1793.
+  },
+  {
+    // El fotógrafo más conocido de La Legión 101 (CEO, 18-dic-2026): en la cuesta del Cachondeo, la subida final a
+    // Ronda, a la misma altura que el Puente Nuevo (km 100,3 del recorrido de 2025), de cara a los que suben.
+    id: 'fotografo-cachondeo', name: 'Fotógrafo de la cuesta del Cachondeo (Ronda)', kind: 'photo',
+    lat: 36.740724, lon: -5.170457, r: 40,
+    // Lo más típico de la carrera (CEO): la gente se baja de la bici aquí y se hace la foto con el puente a la
+    // espalda. selfieBack = hacia dónde queda el fondo de la foto; fans.js pone de 6 a 10 personas, solas, en pareja
+    // o en grupo, distintas cada vez que se abre la ruta y siempre fuera de la calzada.
+    selfieBack: [36.74085, -5.16585],
   },
 ];

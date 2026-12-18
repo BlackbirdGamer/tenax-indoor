@@ -18,6 +18,7 @@
 // cuerpo y tramo; la animación la hace la tarjeta gráfica. En el móvil hay la mitad de gente (se salta uno de cada dos).
 import * as THREE from 'three';
 import { Crowd, loadCrowd, photoCamera } from './crowd.js?v=207';
+import { EMBLEMS } from './emblems.js?v=207';
 
 const BLOCK = 50;
 const SHIRTS = ['#d93a32', '#ffffff', '#2f6fd0', '#f2c230', '#2fa35a', '#ff6a13', '#1d1d1d', '#9b4fd1', '#4b5320', '#e85d9a', '#7fc3e8'];
@@ -157,7 +158,38 @@ export class RoadFans {
       if ((j - i + 1) * step > 25) out.push((j + 1) * step + 12);
       i = j + 1;
     }
+    // fotógrafos emblemáticos (js/emblems.js): donde la ruta pasa junto al punto apuntado; solo una vez por punto
+    for (const e of EMBLEMS) {
+      if (e.kind !== 'photo') continue;
+      const [ex, ez] = sc.xz(e.lat, e.lon), q = sc.nearestRoute(ex, ez, e.r || 30);
+      if (q) out.push(q.i * step);
+    }
     return (this.spots = out);
+  }
+
+  // Sitios donde la gente se para a hacerse fotos (EMBLEMS con selfieBack) y sus grupos de esta sesión
+  _selfieSpots() {
+    if (this.selfies) return this.selfies;
+    const sc = this.sc, step = sc.route.step, out = [];
+    const S = (this.sess ??= Math.floor(Math.random() * 1e6)); // distinto cada vez que se abre la ruta
+    for (const [n, e] of EMBLEMS.entries()) {
+      if (!e.selfieBack) continue;
+      const [ex, ez] = sc.xz(e.lat, e.lon), q = sc.nearestRoute(ex, ez, e.r || 30);
+      if (!q) continue;
+      const [bx, bz] = sc.xz(e.selfieBack[0], e.selfieBack[1]);
+      const total = 6 + Math.floor(hash(S, n) * 5), clusters = []; // de 6 a 10 personas
+      let left = total, off = -26 + hash(S, n + 5) * 6;
+      for (let c = 0; left > 0 && c < 9; c++) {
+        const r = hash(S + c * 31, n + 9);
+        const size = Math.min(left, r < 0.35 ? 1 : r < 0.75 ? 2 : 3);
+        if (Math.abs(off) < 4) off = 4.5; // hueco para el fotógrafo de la carrera, que está en el punto exacto
+        clusters.push({ off, n: size, selfie: size === 1 && hash(S + c, n + 11) < 0.6, seed: S + c * 101 + n });
+        left -= size;
+        off += size * 0.8 + 3.5 + hash(S + c, n + 13) * 5;
+      }
+      out.push({ d: q.i * step, bx, bz, clusters });
+    }
+    return (this.selfies = out);
   }
 
   // Tramo k: personas colocadas según las normas. null = reintentar luego (suelo sin construir)
@@ -167,7 +199,8 @@ export class RoadFans {
     if (Number.isNaN(br._ground(Fm, Fm.x, Fm.z))) return null;
     const level = this._level(Fm), plan = this._plan(k, level);
     const out = { x: Fm.x, z: Fm.z, group: null, batches: null };
-    if (!plan.length) return out;
+    const selfieHere = this._selfieSpots().some((sp) => sp.clusters.some((cl) => sp.d + cl.off >= d0 && sp.d + cl.off < d0 + BLOCK));
+    if (!plan.length && !selfieHere) return out;
     // zonas reservadas: puestos, arcos y carteles
     const busy = br.items.map((it) => [it.placedAt ?? it.d, it.kind === 'feed' ? 25 : 8]);
     // casas cerca del tramo (para no mirar todas en cada persona)
@@ -233,6 +266,50 @@ export class RoadFans {
           }
           (g.soldier ? sol : civ).push(p);
         }
+      }
+    }
+    // Gente que se para a hacerse la foto con un sitio emblemático a la espalda (js/emblems.js, selfieBack). Es
+    // procedural: cuántos son, cómo se agrupan y qué hacen cambia cada vez que se abre la ruta. Van todos en el
+    // lado de la carretera contrario al fondo: el que posa, a un metro de la calzada y de espaldas al fondo; el que
+    // hace la foto, 2,5 m más afuera, de cara a él. Si no hay sitio llano para el que hace la foto, es un selfi.
+    for (const sp of this._selfieSpots()) {
+      for (const cl of sp.clusters) {
+        const d = sp.d + cl.off;
+        if (d < d0 || d >= d0 + BLOCK || d < 0 || d > this.T) continue;
+        const fi = d / step, i = Math.round(fi);
+        if (sc.flag?.[i] || busy.some(([bd, r]) => Math.abs(bd - d) < r)) continue;
+        const F = br._frame(fi);
+        const side = (F.px * (sp.bx - F.x) + F.pz * (sp.bz - F.z)) > 0 ? -1 : 1; // lado contrario al fondo
+        const spot = (off, along) => {
+          const x = F.x + F.px * side * off + F.dx * along, z = F.z + F.pz * side * off + F.dz * along;
+          if (inHouse(x, z)) return null;
+          const y = br._ground(F, x, z);
+          if (Number.isNaN(y)) { pending = true; return null; }
+          if (y - F.fb > 2.5 || F.fb - y > 1.5 || !this._clearOfRoute(x, z)) return null;
+          return { x, z, y };
+        };
+        const look = (p, tx, tz) => Math.atan2(-(tx - p.x), -(tz - p.z)); // mismo convenio que los fotógrafos
+        const person = (q, m) => ({
+          x: q.x, z: q.z, y: q.y, seed: ((cl.seed + m * 17) % 97) * 0.37, act: Math.floor(hash(cl.seed, 20 + m) * 4),
+          shirt: SHIRTS[Math.floor(hash(cl.seed, 30 + m) * SHIRTS.length)], pants: '#1d1d1d',
+          skin: SKIN[Math.floor(hash(cl.seed, 40 + m) * SKIN.length)], hair: HAIR[Math.floor(hash(cl.seed, 50 + m) * HAIR.length)],
+          cyclist: true, // ciclista parado: Diseño lo viste con casco y maillot (crowd.js)
+        });
+        const posers = [];
+        for (let m = 0; m < cl.n; m++) {
+          const q = spot(F.hw + 1.0 + (m % 2) * 0.15, (m - (cl.n - 1) / 2) * 0.75);
+          if (!q) continue;
+          const p = person(q, m);
+          p.yaw = look(p, 2 * p.x - sp.bx, 2 * p.z - sp.bz) + (hash(cl.seed, 60 + m) - 0.5) * 0.25; // de espaldas al fondo
+          p.act = [1, 3, 0, 3][Math.floor(hash(cl.seed, 70 + m) * 4)]; // saluda, quieto, celebra
+          posers.push(p);
+        }
+        if (!posers.length) continue;
+        const cx = posers.reduce((a, p) => a + p.x, 0) / posers.length, cz = posers.reduce((a, p) => a + p.z, 0) / posers.length;
+        const q = cl.selfie ? null : spot(F.hw + 3.6, 0);
+        if (q) { const ph = person(q, 9); ph.photo = true; ph.yaw = look(ph, cx, cz); civ.push(ph); }
+        else { posers[0].photo = true; } // selfi: sostiene él la cámara
+        civ.push(...posers);
       }
     }
     if (pending && !civ.length && !sol.length) return null;
