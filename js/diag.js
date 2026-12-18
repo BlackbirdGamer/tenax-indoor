@@ -1,5 +1,5 @@
 // Pantalla «Comprobar el rodillo»: datos en directo, órdenes enviadas con su confirmación y pruebas automáticas.
-import { log, logText, prevLogText } from './ble.js?v=202';
+import { log, logText, prevLogText } from './ble.js?v=203';
 
 const REPORT_KEY = 'rodillo3d.trainerreport';
 

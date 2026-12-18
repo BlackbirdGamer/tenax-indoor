@@ -166,6 +166,9 @@ async function doSync({ quiet = false } = {}) {
           continue;
         }
         if (localChanged && (sync.t[it.k] || 0) > it.t) continue; // lo de aquí es más nuevo: se subirá
+        // Un borrado que viene de la cuenta nunca se lleva algo hecho aquí y aún sin subir de lo que no se sabe la hora
+        // (p. ej. una carrera preparada antes de entrar en la cuenta): se conserva lo de aquí y se sube.
+        if (it.del && mine && localChanged && !sync.t[it.k]) { sync.t[it.k] = Date.now(); continue; }
         if (v == null ? !mine : mine && fnv(v) === mine.hash) { sync.h[it.k] = v == null ? undefined : mine.hash; delete sync.t[it.k]; continue; }
         await applyItem(it.k, v);
         applied++;
@@ -182,7 +185,7 @@ async function doSync({ quiet = false } = {}) {
     // 2) Subir lo que ha cambiado aquí (y los borrados)
     const up = [];
     for (const [k, x] of local) if (x.hash !== sync.h[k]) up.push({ k, hash: x.hash, get: x.get, t: sync.t[k] || Date.now() });
-    for (const k of Object.keys(sync.h)) if (!local.has(k) && sync.h[k] !== undefined) up.push({ k, del: 1, t: sync.t[k] || Date.now() });
+    for (const k of Object.keys(sync.h)) if (!local.has(k) && sync.h[k] !== undefined) up.push({ k, del: 1, t: sync.t[k] || sync.last || Date.now() }); // borrado sin hora conocida: no se le da la de ahora, para que no pise algo más nuevo de otro aparato
     let refused = 0;
     for (let i = 0; i < up.length;) { // tandas de ~4 MB
       const batch = []; let size = 0;
@@ -216,8 +219,8 @@ function offerReload() {
 // Avisa cuando cambian datos que viajan con la cuenta (cualquier parte de la app escribe con localStorage)
 let timer = null;
 function dirty(k) {
+  if (k) { sync.t[k] = Date.now(); saveSync(); } // la hora del cambio se apunta ya (también sin cuenta, y aunque se recargue antes de sincronizar)
   if (!account.signedIn) return;
-  if (k) sync.t[k] = Date.now();
   clearTimeout(timer);
   timer = setTimeout(() => { saveSync(); syncNow({ quiet: true }); }, riding() ? 60000 : 5000);
 }
@@ -247,7 +250,7 @@ async function onSignedIn(r) {
   const prevUid = sync.uid;
   writeJ(ACC_KEY, { token: r.token, uid: r.uid, user: r.user || '', email: r.email || '', name: r.name || '', pic: r.pic || '', hasPw: !!r.hasPw });
   if (prevUid && prevUid !== r.uid) await wipeLocal(); // este aparato tenía datos de otra cuenta: no se mezclan
-  if (prevUid !== r.uid) { sync = { h: {}, t: {}, since: 0, uid: r.uid }; saveSync(); }
+  if (prevUid !== r.uid) { sync = { h: {}, t: prevUid ? {} : (sync.t || {}), since: 0, uid: r.uid }; saveSync(); } // sin cuenta anterior: se conservan las horas de lo hecho aquí
   if (r.name && !readJ('rodillo3d.settings', {}).name) { // el nombre de Google como nombre en la app, si no había
     const s = readJ('rodillo3d.settings', {}); s.name = r.name.split(' ')[0]; rawSet.call(localStorage, 'rodillo3d.settings', JSON.stringify(s));
   }

@@ -13,15 +13,15 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=202" rel="stylesheet" />
-  <link href="css/mobile.css?v=202" rel="stylesheet" />
-  <link href="css/update.css?v=202" rel="stylesheet" />
-  <link href="css/achv.css?v=202" rel="stylesheet" />
-  <link href="css/shell.css?v=202" rel="stylesheet" />
-  <link href="css/account.css?v=202" rel="stylesheet" />
-  <link href="css/rings.css?v=202" rel="stylesheet" />
-  <script src="js/mobile.js?v=202"></script>
-  <link href="css/compe.css?v=202" rel="stylesheet" />
+  <link href="css/style.css?v=203" rel="stylesheet" />
+  <link href="css/mobile.css?v=203" rel="stylesheet" />
+  <link href="css/update.css?v=203" rel="stylesheet" />
+  <link href="css/achv.css?v=203" rel="stylesheet" />
+  <link href="css/shell.css?v=203" rel="stylesheet" />
+  <link href="css/account.css?v=203" rel="stylesheet" />
+  <link href="css/rings.css?v=203" rel="stylesheet" />
+  <script src="js/mobile.js?v=203"></script>
+  <link href="css/compe.css?v=203" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -525,7 +525,7 @@
             <label class="fld">Dorsal<input id="race-bib" type="text" maxlength="8" inputmode="numeric" placeholder="Ej.: 127" autocomplete="off" /></label>
             <label class="fld">Salida (día y hora)<input id="race-start" type="datetime-local" /></label>
           </div>
-          <div class="rbtns"><label class="ghost filebtn"><span id="race-file-tx">Cargar el track (GPX, FIT o TCX)</span><input id="race-file" type="file" accept=".gpx,.fit,.tcx,application/gpx+xml" hidden /></label><button id="race-clear" class="ghost" type="button" hidden>Quitar carrera</button></div>
+          <div class="rbtns"><label class="ghost filebtn"><span id="race-file-tx">Cargar el track (GPX, FIT o TCX)</span><input id="race-file" type="file" accept=".gpx,.fit,.tcx,application/gpx+xml" hidden /></label><button id="race-save" class="go" type="button">Guardar carrera</button><button id="race-clear" class="ghost" type="button" hidden>Quitar carrera</button></div>
           <div id="race-card" class="race-card" hidden></div>
           <p id="race-state" class="mut small"></p>
         </div>
@@ -549,15 +549,15 @@
               <li class="trc-step"><span class="trc-n">2</span><div>
                 <b class="trc-h">Conecta Traccar con TENAX</b>
                 <p id="trc-pre" class="small">Pulsa el botón y TENAX te prepara tu configuración.</p>
+                <div class="trc-modes" role="radiogroup" aria-label="Precisión y batería">
+                  <p class="small"><b>Hay 3 códigos QR. Elige el tuyo según lo larga que sea la salida:</b></p>
+                  <button type="button" class="trc-mode" data-m="alta" role="radio"><b>Alta precisión</b><span>Posición cada 20 m. Gasta más: salidas de hasta 5-6 h.</span></button>
+                  <button type="button" class="trc-mode" data-m="media" role="radio"><b>Precisión media</b><span>Cada 50 m y en pausa cuando paras. Para unas 10 h.</span></button>
+                  <button type="button" class="trc-mode" data-m="ahorro" role="radio"><b>Precisión aceptable (máximo ahorro)</b><span>Cada 150 m: precisión aceptable y la batería que más dura. Para más de 10 h o a pie.</span></button>
+                  <p class="small trc-note">Cálculo aproximado, depende del móvil y de la cobertura. En carreras largas lleva una batería externa.</p>
+                </div>
                 <button id="gps-make" class="trc-main" type="button">Preparar Traccar</button>
                 <div id="trc-link" hidden>
-                  <div class="trc-modes" role="radiogroup" aria-label="Precisión y batería">
-                    <p class="small"><b>Elige según lo larga que sea tu salida</b> (cambia el QR):</p>
-                    <button type="button" class="trc-mode" data-m="alta" role="radio"><b>Alta precisión</b><span>Posición cada 20 m. Gasta más: salidas de hasta 5-6 h.</span></button>
-                    <button type="button" class="trc-mode" data-m="media" role="radio"><b>Precisión media</b><span>Cada 50 m y en pausa cuando paras. Para unas 10 h.</span></button>
-                    <button type="button" class="trc-mode" data-m="ahorro" role="radio"><b>Máximo ahorro</b><span>Cada 150 m: precisión decente y la batería que más dura. Para más de 10 h o a pie.</span></button>
-                    <p class="small trc-note">Cálculo aproximado, depende del móvil y de la cobertura. En carreras largas lleva una batería externa.</p>
-                  </div>
                   <div id="trc-phone" class="trc-way" hidden>
                     <a id="trc-open" class="trc-main" href="#">Configurar Traccar en este móvil</a>
                     <p class="small">Se abre Traccar y te pregunta si quieres aplicar la configuración: pulsa <b>OK</b>. Listo.</p>
@@ -586,7 +586,7 @@
             </ol>
             <p class="small trc-end">Al acabar la salida, desactiva <b>Seguimiento continuo</b> para ahorrar batería. Si paras más de 5 minutos, el directo termina solo.</p>
           </div>
-          <div class="trc-card gar-card">
+          <div class="trc-card gar-card" hidden>
             <div class="trc-top"><span class="trc-tag">Garmin</span><b>Mensajes y datos en tu Edge o reloj Garmin</b></div>
             <p class="small">Móvil en el maillot con Traccar (tu posición) y el campo <b>TENAX</b> en tu Garmin: ves <b>«EN DIRECTO (N)»</b> con cuánta gente te sigue y sus ánimos con su nombre, y el directo recibe tu pulso, potencia y cadencia.</p>
             <div class="gar-code"><span>Tu código</span><b id="gar-code">········</b><button id="gar-copy" type="button" class="go">Copiar</button></div>
@@ -937,9 +937,9 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/account.js?v=202"></script>
-  <script type="module" src="js/app.js?v=202"></script>
-  <script src="js/update.js?v=202" defer></script>
-  <script src="js/shell.js?v=202" defer></script>
+  <script type="module" src="js/account.js?v=203"></script>
+  <script type="module" src="js/app.js?v=203"></script>
+  <script src="js/update.js?v=203" defer></script>
+  <script src="js/shell.js?v=203" defer></script>
 </body>
 </html>

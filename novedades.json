@@ -1,6 +1,12 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.128", "fecha": "2026-12-18", "novedades": [
+      "Live › Carrera o evento: nuevo botón «Guardar carrera», que te confirma que ha quedado guardada en tu aparato y en el servidor del directo",
+      "Arreglado: una carrera ya preparada podía desaparecer al sincronizar tu cuenta; ahora se conserva y la ves al volver a entrar en Live",
+      "Los 3 códigos QR de Traccar (alta precisión, precisión media y precisión aceptable con máximo ahorro) se eligen a la vista, antes de pulsar «Preparar Traccar»",
+      "Quitado el apartado de Garmin de la pantalla Live"
+    ] },
     { "version": "v0.9.127", "fecha": "2026-12-18", "novedades": [
       "Los edificios del Catastro se comparten entre todos: si alguien ya ha hecho una ruta, los recibes al momento en vez de esperar al Catastro."
     ] },
