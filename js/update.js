@@ -74,10 +74,11 @@
     btn.disabled = true;
     status.textContent = 'Actualizando…';
     try {
-      // 1) Service workers y cachés de la app (si algún día los hay). No son datos del usuario.
+      // 1) Service worker y cachés de la app. No son datos del usuario. El service worker (sw.js, solo avisos de
+      //    TENAX Live) se actualiza pero NO se quita: quitarlo anularía los avisos que el usuario activó.
       if ('serviceWorker' in navigator) {
         const regs = await navigator.serviceWorker.getRegistrations().catch(() => []);
-        await Promise.all(regs.map((r) => r.unregister().catch(() => {})));
+        await Promise.all(regs.map((r) => r.update().catch(() => {})));
       }
       if (window.caches) {
         const keys = await caches.keys().catch(() => []);
