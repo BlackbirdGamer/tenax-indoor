@@ -51,7 +51,12 @@ class TenaxField extends WatchUi.DataField {
     private var _live as Dictionary or Null = null;   // última respuesta de TENAX Live
     private var _liveAt as Number = 0;                // Time.now().value() de esa respuesta
     private var _liveCode as Number = 0;
-    private var _liveDist as Float = 0.0;             // km del aparato cuando llegó esa respuesta (para avanzar entre envíos)
+    private var _liveDist as Float = 0.0;
+    // Perfil COMPLETO de la ruta (de TENAX, una sola vez): altitudes cada _ps metros, _pt = longitud total.
+    // Garmin no deja a un campo leer la ruta cargada en el Edge; nos situamos en él con distanceToDestination.
+    private var _pa as Array<Number> or Null = null;
+    private var _ps as Number = 250;
+    private var _pt as Number = 0;             // km del aparato cuando llegó esa respuesta (para avanzar entre envíos)
     private var _cheerSeen as Number = -1;
     private var _cheerUntil as Number = 0;
     private var _cheerName as String = "";
@@ -84,6 +89,8 @@ class TenaxField extends WatchUi.DataField {
     function initialize() {
         DataField.initialize();
         loadSettings();
+        var pr = Application.Storage.getValue("prof");
+        if (pr instanceof Dictionary) { setProf(pr as Dictionary); }
     }
     function loadSettings() as Void {
         var u = Application.Properties.getValue("pushUrl");
@@ -130,6 +137,10 @@ class TenaxField extends WatchUi.DataField {
             }
         }
         _toDest = info.distanceToDestination != null ? (info.distanceToDestination as Float) : -1.0;
+        if (_pa != null && _toDest >= 0.0 && _dist > 1000.0) {
+            var diff = (_dist + _toDest) - _pt; if (diff < 0) { diff = -diff; }
+            if (diff > _pt * 0.2) { _pa = null; Application.Storage.deleteValue("prof"); }
+        }
         _timer = info.timerTime != null ? info.timerTime as Number : 0;
         var running = info.timerState == Activity.TIMER_STATE_ON;
         if (running && p != null) { _lapSum += p as Number; _lapCnt += 1; }
@@ -150,6 +161,7 @@ class TenaxField extends WatchUi.DataField {
             _posSaved = now;
             var body = makeBody(info, loc as Position.Location);
             Application.Storage.setValue("pos", body);
+            if (_pa == null) { Application.Storage.setValue("needpa", true); }
             sendNow(body);
         }
     }
@@ -174,7 +186,7 @@ class TenaxField extends WatchUi.DataField {
         var ms = System.getTimer();
         if (_lastSend != 0 && ms - _lastSend < 15000) { return; }
         _lastSend = ms; _busy = true;
-        Communications.makeWebRequest(_url + "?speedunit=ms&w=1&every=15", body, {
+        Communications.makeWebRequest(_url + "?speedunit=ms&w=1&every=15" + (_pa == null ? "&pa=1" : ""), body, {
             :method => Communications.HTTP_REQUEST_METHOD_POST,
             :headers => { "Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON },
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
@@ -188,6 +200,19 @@ class TenaxField extends WatchUi.DataField {
         WatchUi.requestUpdate();
     }
 
+    private function setProf(d as Dictionary) as Boolean {
+        var a = d["pa"], st = d["ps"], t = d["pt"];
+        if (!(a instanceof Array) || (a as Array).size() < 3 || !(st instanceof Number) || !(t instanceof Number)) { return false; }
+        _pa = a as Array<Number>; _ps = st as Number; _pt = t as Number;
+        return true;
+    }
+    // Dónde estás en la ruta (m desde la salida): con la ruta cargada en el Edge, al segundo; si no, con lo que dice TENAX Live
+    private function along() as Number {
+        if (_pa == null) { return -1; }
+        if (_toDest >= 0.0) { return _pt - _toDest.toNumber(); }
+        var r = liveRem();
+        return r >= 0 ? _pt - r : -1;
+    }
     private function takeLive(st as Dictionary) as Void {
         var t = st["t"];
         if (!(t instanceof Number) || (t as Number) == _liveAt) { return; }
@@ -197,6 +222,10 @@ class TenaxField extends WatchUi.DataField {
         var d = st["d"];
         if (d instanceof Dictionary) {
             _live = d as Dictionary;
+            if (_pa == null && setProf(d as Dictionary)) {
+                Application.Storage.setValue("prof", { "pa" => _pa, "ps" => _ps, "pt" => _pt });
+                Application.Storage.setValue("needpa", false);
+            }
             var ch = (d as Dictionary)["ch"];
             if (ch instanceof Dictionary) {
                 var n = (ch as Dictionary)["n"];
@@ -359,7 +388,7 @@ class TenaxField extends WatchUi.DataField {
     private function lines() as Array<String> {
         var out = [] as Array<String>;
         var rem = liveRem();
-        var left = rem >= 0 ? rem.toFloat() : _toDest;
+        var left = _toDest >= 0.0 ? _toDest : rem.toFloat();
         if (left > 0) {
             var eta = "";
             if (_avgSpeed > 1.0) {
@@ -483,7 +512,7 @@ class TenaxField extends WatchUi.DataField {
         var gy = y + 4, gh = h - gy - h / 10, gx = w / 5, gw = w * 3 / 5;
         if (gh < 24) { return; }
         var pfArr = liveOn() && _live != null ? (_live as Dictionary)["pf"] : null;
-        if (pfArr instanceof Array && (pfArr as Array).size() > 2) { drawProfile(dc, pfArr as Array, gx, gy, gw, gh, fg, false); }
+        if (pfArr instanceof Array && (pfArr as Array).size() > 2) { drawProfile(dc, pfArr as Array, gx, gy, gw, gh, fg, 0); }
         else if (_lat.size() > 1) { drawTrack(dc, gx, gy, gw, gh); }
     }
 
@@ -633,13 +662,35 @@ class TenaxField extends WatchUi.DataField {
         var gx = round ? w / 4 : 6, gw = round ? w / 2 : w - 12, gh = h - y - (round ? h / 12 : 3) - (xh + 4);
         if (gh < 24) { return; }
         var pfArr = liveOn() && _live != null ? (_live as Dictionary)["pf"] : null;
-        if (pfArr instanceof Array && (pfArr as Array).size() > 2) { drawProfile(dc, pfArr as Array, gx, y + 2, gw, gh - 2, fg, false); }
-        else if (_alts.size() > 2) { drawProfile(dc, _alts, gx, y + 2, gw, gh - 2, fg, true); }
+        var ahead = aheadArr();
+        if (ahead != null) { drawProfile(dc, ahead, gx, y + 2, gw, gh - 2, fg, 2); }
+        else if (pfArr instanceof Array && (pfArr as Array).size() > 2) { drawProfile(dc, pfArr as Array, gx, y + 2, gw, gh - 2, fg, 0); }
+        else if (_alts.size() > 2) { drawProfile(dc, _alts, gx, y + 2, gw, gh - 2, fg, 1); }
         else {
             dc.setColor(fg == Graphics.COLOR_WHITE ? Graphics.COLOR_LT_GRAY : Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
             dc.drawText(w / 2, y + gh / 2 - xh / 2, Graphics.FONT_XTINY, "PERFIL AL RODAR 300 M", Graphics.TEXT_JUSTIFY_CENTER);
         }
         drawGradeStrip(dc, gx, y + gh + 2, gw, xh + 2);
+    }
+    private function paAt(d as Float) as Float {
+        var pa = _pa as Array<Number>;
+        var f = d / _ps; if (f < 0.0) { f = 0.0; }
+        var i = f.toNumber(); if (i >= pa.size() - 1) { return pa[pa.size() - 1].toFloat(); }
+        return pa[i] + (pa[i + 1] - pa[i]) * (f - i);
+    }
+    private function aheadArr() as Array<Number> or Null {
+        var a = along();
+        if (a < 0 || a >= _pt - _ps) { return null; }
+        var out = [] as Array<Number>;
+        for (var d = a.toFloat(); d <= _pt && d <= a + 10000.0 && out.size() < 41; d += _ps) { out.add(paAt(d).toNumber()); }
+        return out.size() > 2 ? out : null;
+    }
+    // Lo que queda por subir en toda la ruta (suma de las subidas del perfil desde donde estás)
+    private function ascentLeft() as Number {
+        var a = along(); if (a < 0) { return -1; }
+        var pa = _pa as Array<Number>, up = 0.0, prev = paAt(a.toFloat());
+        for (var i = a / _ps + 1; i < pa.size(); i++) { if (pa[i] > prev) { up += pa[i] - prev; } prev = pa[i].toFloat(); }
+        return up.toNumber();
     }
     // Franja de pendiente bajo el perfil (color de la pendiente, como en ClimbPro)
     private function drawGradeStrip(dc as Graphics.Dc, x as Number, y as Number, w as Number, h as Number) as Void {
@@ -653,7 +704,8 @@ class TenaxField extends WatchUi.DataField {
         } else {
             g10 = (_grade * 10.0).toNumber();
             var ag = g10 < 0 ? -g10 : g10;
-            txt = "PENDIENTE " + (g10 < 0 ? "-" : "") + (ag / 10).toString() + "," + (ag % 10).toString() + " % · +" + _ascent.toString() + " M";
+            var al = ascentLeft();
+            txt = "PENDIENTE " + (g10 < 0 ? "-" : "") + (ag / 10).toString() + "," + (ag % 10).toString() + " % · " + (al >= 0 ? "QUEDAN +" + al.toString() : "+" + _ascent.toString()) + " M";
         }
         if (dc.getTextWidthInPixels(txt, Graphics.FONT_XTINY) > w - 4) { // pantalla estrecha (reloj redondo): versión corta
             var ag2 = g10 < 0 ? -g10 : g10;
@@ -715,7 +767,7 @@ class TenaxField extends WatchUi.DataField {
     private function cell(k as Number) as Array {
         if (k == 1 || k == 2) {
             var rem = liveRem();
-            var left = rem >= 0 ? rem.toFloat() : _toDest;
+            var left = _toDest >= 0.0 ? _toDest : rem.toFloat();
             if (k == 1) { return [left > 0 ? km(left) : "--", "KM QUEDAN"]; }
             if (left <= 0 || _avgSpeed <= 1.0) { return ["--", "LLEGADA"]; }
             var t = System.getClockTime();
@@ -777,7 +829,8 @@ class TenaxField extends WatchUi.DataField {
     // Perfil de los próximos km (llega de TENAX Live en carrera): relleno verde, el punto naranja = tú
     // done = false: lo que viene (perfil del directo, punto al principio); true: lo que llevas (punto al final).
     // Cada tramo se pinta con el color de su pendiente real (altura entre puntos / distancia entre puntos).
-    private function drawProfile(dc as Graphics.Dc, pf as Array, x as Number, y as Number, w as Number, h as Number, fg as Number, done as Boolean) as Void {
+    private function drawProfile(dc as Graphics.Dc, pf as Array, x as Number, y as Number, w as Number, h as Number, fg as Number, mode as Number) as Void {
+        var done = mode == 1;
         var n = pf.size();
         var lo = 99999, hi = -99999;
         for (var i = 0; i < n; i++) {
@@ -786,7 +839,7 @@ class TenaxField extends WatchUi.DataField {
         }
         var span = hi - lo; if (span < 40) { span = 40; }
         var pd = num(_live, "pd");
-        var step = done ? _altStep : (pd > 0 ? pd.toFloat() : 400.0);
+        var step = done ? _altStep : (mode == 2 ? _ps.toFloat() : (pd > 0 ? pd.toFloat() : 400.0));
         var light = fg == Graphics.COLOR_WHITE ? Graphics.COLOR_DK_GRAY : Graphics.COLOR_LT_GRAY;
         // Cuadrícula fina
         dc.setColor(light, Graphics.COLOR_TRANSPARENT);
@@ -808,7 +861,7 @@ class TenaxField extends WatchUi.DataField {
         var cx = done ? x + w : x, cy = 0;
         if (done) { cy = y + h - 1 - ((pf[n - 1] as Number) - lo) * (h - 4) / span; }
         else { // lo que viene: el punto avanza con lo rodado desde que llegó el perfil (no espera al siguiente envío)
-            var f = (_dist - _liveDist) / step; if (f < 0.0) { f = 0.0; } if (f > (n - 1).toFloat()) { f = (n - 1).toFloat(); }
+            var f = mode == 2 ? 0.0 : (_dist - _liveDist) / step; if (f < 0.0) { f = 0.0; } if (f > (n - 1).toFloat()) { f = (n - 1).toFloat(); }
             var i0 = f.toNumber(); var i1 = i0 + 1 < n ? i0 + 1 : i0; var t = f - i0;
             var ev = (pf[i0] as Number) + ((pf[i1] as Number) - (pf[i0] as Number)) * t;
             cx = x + (w * f / (n - 1)).toNumber(); cy = (y + h - 1 - (ev - lo) * (h - 4) / span).toNumber();
@@ -817,7 +870,7 @@ class TenaxField extends WatchUi.DataField {
         dc.setColor(ORANGE, Graphics.COLOR_TRANSPARENT); dc.fillCircle(cx, cy, 4);
         // Etiquetas dentro del recuadro: qué es y cuánto sube
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
-        var tot = done ? _dist.toNumber() : (pd > 0 ? pd * (n - 1) : 0);
+        var tot = done ? _dist.toNumber() : (mode == 2 ? _ps * (n - 1) : (pd > 0 ? pd * (n - 1) : 0));
         var lab = (done ? "HECHO" : "LO QUE VIENE") + (tot > 0 ? " " + km(tot) + " KM" : "");
         dc.drawText(x + 3, y + 1, Graphics.FONT_XTINY, lab, Graphics.TEXT_JUSTIFY_LEFT);
         dc.drawText(x + w - 3, y + 1, Graphics.FONT_XTINY, (hi - lo).toString() + " M", Graphics.TEXT_JUSTIFY_RIGHT);

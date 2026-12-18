@@ -24,7 +24,8 @@ class TenaxBackground extends System.ServiceDelegate {
             Background.exit(null);
             return;
         }
-        Communications.makeWebRequest((url as String) + "?speedunit=ms&w=1&every=300", pos as Dictionary<Object, Object>, {
+        var np = Application.Storage.getValue("needpa"); // el campo aún no tiene el perfil completo de la ruta
+        Communications.makeWebRequest((url as String) + "?speedunit=ms&w=1&every=300" + (np == true ? "&pa=1" : ""), pos as Dictionary<Object, Object>, {
             :method => Communications.HTTP_REQUEST_METHOD_POST,
             :headers => { "Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON },
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
