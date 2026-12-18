@@ -156,15 +156,17 @@ function facadeMaterial(grad) {
   m.userData.uWinLit = { value: 0 };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uWinLit = m.userData.uWinLit;
-    sh.fragmentShader = 'uniform float uWinLit;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+    sh.fragmentShader = 'uniform float uWinLit;\nfloat tnxHash(float a, float b) { uint h = (uint(int(a)) * 374761393u) ^ (uint(int(b)) * 668265263u); h = (h ^ (h >> 13)) * 1274126177u; return min(0.99999, float(h ^ (h >> 16)) / 4294967296.0); }\n' + sh.fragmentShader.replace('#include <map_fragment>', `
       float tnxLit = 0.0;
       #ifdef USE_MAP
         vec2 fu = vMapUv;
         if (fu.y >= 0.0) {
           float seed = floor(fu.x / 1000.0);
           float bay = floor(fu.x), fl = floor(fu.y);
-          float hb = fract(sin(seed * 12.9898 + 4.1) * 43758.5453);
-          float hc = fract(sin(dot(vec2(bay, seed), vec2(12.9898, 78.233))) * 43758.5453);
+          // azar con enteros (idéntico a hash() en JS): el relieve de las fachadas (facadeRelief) calcula el mismo
+          // módulo para poner el toldo, el balcón o el alféizar justo donde están pintados
+          float hb = tnxHash(seed, 7.0);
+          float hc = tnxHash(bay, seed);
           float col;
           if (fl < 0.5) col = hc < 0.32 ? 0.0 : hc < 0.78 ? 1.0 : hc < 0.9 ? 2.0 : 3.0;   // puerta, reja, tienda, cochera
           else col = hc < 0.7 ? floor(hb * 4.0) : floor(hc * 4.0);                          // mismo modelo en casi todo el edificio
@@ -201,7 +203,7 @@ function roofMaterial(grad) {
   m.userData.uWinLit = { value: 0 };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uWinLit = m.userData.uWinLit;
-    sh.fragmentShader = 'uniform float uWinLit;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+    sh.fragmentShader = 'uniform float uWinLit;\nfloat tnxHash(float a, float b) { uint h = (uint(int(a)) * 374761393u) ^ (uint(int(b)) * 668265263u); h = (h ^ (h >> 13)) * 1274126177u; return min(0.99999, float(h ^ (h >> 16)) / 4294967296.0); }\n' + sh.fragmentShader.replace('#include <map_fragment>', `
       float tnxLit = 0.0;
       #ifdef USE_MAP
         if (vMapUv.y > -500.0) diffuseColor *= mix(vec4(1.0), texture2D(map, vMapUv), 0.85);
@@ -2914,7 +2916,8 @@ export class SceneCartoon {
         ribbon(walk, rd.pts, w + 3.4, 0.16, C('#e4e0d8'), undefined, true); // acera, más clara que el suelo
       }
       if (isWalk) { pavers(this, walk, lines, rd.pts, w, color); continue; }
-      ribbon(roads, rd.pts, w, 0.22, color);
+      const edges = ribbon(roads, rd.pts, w, 0.22, color);
+      if (urban && ['minor', 'tertiary', 'secondary', 'primary'].includes(rd.cls) && !rd.sub && !rd.tunnel) kerbs(this, solid, edges, rd, sub.roads);
       roadMarks(this, rd, w, urban, sub.roads, lines, area);
     }
     for (const wv of sub.water) ribbon(area, wv.pts, wv.w, 0.12, GROUND.water, (k, n, x, z) => this.waterAt(x, z));
@@ -3229,7 +3232,7 @@ export class SceneCartoon {
     if (crowd) this.crowds.set(c.key, crowd);
 
     // --- Edificios ---
-    const wallGeos = [], roofGeos = [];
+    const wallGeos = [], roofGeos = [], relief = new Mesher();
     for (const b of sub.buildings) {
       if (special.has(b) || b.onRoute) continue;
       const o = b.rings[0];
@@ -3305,11 +3308,13 @@ export class SceneCartoon {
             const v = look.plain || height < 4 || top - g < 2.6 ? -1 : ((ps.getY(k) - g) / (top - g)) * fl;
             uv.setXY(k, uv.getX(k) / 3.2 + seed, Math.min(fl - 1e-3, v));
           }
+          if (this.relief !== false) facadeRelief(this, relief, part, wall);
           wallGeos.push(part);
         }
       }
       geo.dispose();
     }
+    { const g = relief.geometry(); if (g) group.add(new THREE.Mesh(g, this.mat.solid)); }
     if (wallGeos.length) { c.walls = new THREE.Mesh(mergeGeometries(wallGeos), this.mat.walls); group.add(c.walls); }
     if (roofGeos.length) group.add(new THREE.Mesh(mergeGeometries(roofGeos), this.mat.roofs));
     for (const g of [...wallGeos, ...roofGeos]) g.dispose();
@@ -4084,6 +4089,158 @@ function pavers(sc, m, lines, pts, w, color) {
       sc._corr?.push(prev[6].v, prev[0].v, row[6].v, row[0].v);
     }
     prev = row;
+  }
+}
+
+// Bordillo: un escalón de 12 cm a cada lado de las calles de pueblo, para que se note el desnivel entre la calzada
+// y la acera. Regla (cualquier ruta): nunca donde pasa el ciclista (a menos de 1,6 m de su trayectoria) ni dentro
+// de otra calle, camino o paso que se cruce.
+function kerbs(sc, m, edges, rd, roads) {
+  const col = new THREE.Color('#d8d3c9'), top = new THREE.Color('#ebe7df');
+  const others = [];
+  for (const o of roads) {
+    if (o === rd || o.cls === 'rail') continue;
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let k = 0; k < o.pts.length; k += 2) { x0 = Math.min(x0, o.pts[k]); x1 = Math.max(x1, o.pts[k]); z0 = Math.min(z0, o.pts[k + 1]); z1 = Math.max(z1, o.pts[k + 1]); }
+    const hw = (o.sub === 'pedestrian' ? 9 : o.sub ? 2.2 : (ROADS[o.cls]?.[0] || 4)) / 2 + 0.6;
+    others.push({ o, hw, x0: x0 - hw, x1: x1 + hw, z0: z0 - hw, z1: z1 + hw });
+  }
+  const blocked = (x, z) => {
+    if (sc._nearPath(x, z, 1.6)) return true;
+    for (const q of others) {
+      if (x < q.x0 || x > q.x1 || z < q.z0 || z > q.z1) continue;
+      const p = q.o.pts;
+      for (let k = 0; k + 3 < p.length; k += 2) {
+        const bx = p[k + 2] - p[k], bz = p[k + 3] - p[k + 1], L = bx * bx + bz * bz || 1;
+        const t = Math.max(0, Math.min(1, ((x - p[k]) * bx + (z - p[k + 1]) * bz) / L));
+        if (Math.hypot(x - p[k] - bx * t, z - p[k + 1] - bz * t) < q.hw) return true;
+      }
+    }
+    return false;
+  };
+  const H = 0.12, W = 0.28;
+  for (const [E, O] of [[edges.L, edges.R], [edges.R, edges.L]]) {
+    const pts = E.map((p, k) => {
+      const dx = p[0] - O[k][0], dz = p[2] - O[k][2], d = Math.hypot(dx, dz) || 1;
+      const out = [p[0] + (dx / d) * W, p[1], p[2] + (dz / d) * W];
+      return { a: p, b: out, no: blocked(p[0], p[2]) || blocked(out[0], out[2]) };
+    });
+    for (let k = 0; k + 1 < pts.length; k++) {
+      const p = pts[k], q = pts[k + 1];
+      if (p.no || q.no) continue;
+      const up = (v) => [v[0], v[1] + H, v[2]];
+      m.quad(p.a, q.a, up(q.a), up(p.a), col);          // cara que mira a la calzada
+      m.quad(up(p.a), up(q.a), up(q.b), up(p.b), top);  // tapa
+      m.quad(q.b, p.b, up(p.b), up(q.b), col);          // cara que mira a la acera
+    }
+  }
+}
+
+// Relieve de las fachadas: lo que el atlas trae pintado (toldo de la tienda, balcón, contraventanas, alféizares,
+// marco de la puerta, dintel de la cochera) sale de verdad de la pared unos centímetros, y arriba va una cornisa.
+// Vale para cualquier edificio de cualquier ruta: se lee de la propia pared (posición y uv ya calculados) y se usa
+// el mismo azar que el sombreado para saber qué módulo hay en cada hueco. Solo cerca de la ruta (45 m) y nunca en
+// paredes pegadas a la trayectoria (menos de 1,6 m).
+const RELIEF = (() => {
+  const px = (x0, x1, y0, y1, d, hex, kind) => ({ x0: x0 / 256, x1: x1 / 256, y0: 1 - y1 / 240, y1: 1 - y0 / 240, d, c: new THREE.Color(hex), kind });
+  return {
+    up: [
+      [px(75, 182, 176, 184, 0.12, '#e6dfd0'), px(43, 82, 65, 176, 0.06, '#3f7a57'), px(174, 213, 65, 176, 0.06, '#3f7a57')],
+      [px(72, 186, 228, 240, 0.5, '#e6dfd0'), px(72, 186, 150, 154, 0.5, '#2b2b30', 'rail'), px(44, 84, 52, 228, 0.06, '#7a4f38'), px(172, 214, 52, 228, 0.06, '#7a4f38')],
+      [px(74, 182, 180, 187, 0.14, '#2b2b30'), px(78, 180, 58, 62, 0.12, '#2b2b30')],
+      [px(80, 178, 172, 181, 0.12, '#e6dfd0')],
+    ],
+    ground: [
+      [px(66, 85, 35, 200, 0.08, '#d9c79a'), px(171, 190, 35, 200, 0.08, '#d9c79a'), px(66, 190, 35, 56, 0.1, '#d9c79a')],
+      [px(78, 180, 164, 170, 0.14, '#2b2b30'), px(78, 180, 48, 52, 0.12, '#2b2b30')],
+      [px(20, 236, 24, 60, 0.95, '#2f6b4a', 'awning')],
+      [px(25, 232, 44, 57, 0.14, '#f1eee8')],
+    ],
+  };
+})();
+function facadeRelief(sc, m, part, wall) {
+  const ps = part.attributes.position, uv = part.attributes.uv;
+  const cornice = new THREE.Color().copy(wall).lerp(new THREE.Color('#ffffff'), 0.25);
+  const band = new THREE.Color().copy(wall).multiplyScalar(0.9);
+  for (let i = 0; i + 5 < ps.count; i += 6) {
+    // cada trozo de pared son dos triángulos: (0,1,2) y (3,4,5)
+    const P = [], T = [];
+    for (let k = 0; k < 6; k++) { P.push([ps.getX(i + k), ps.getY(i + k), ps.getZ(i + k)]); T.push([uv.getX(i + k), uv.getY(i + k)]); }
+    let u0 = Infinity, u1 = -Infinity, v1 = -Infinity, y1 = -Infinity, mx = 0, mz = 0;
+    for (let k = 0; k < 6; k++) { u0 = Math.min(u0, T[k][0]); u1 = Math.max(u1, T[k][0]); v1 = Math.max(v1, T[k][1]); y1 = Math.max(y1, P[k][1]); mx += P[k][0] / 6; mz += P[k][2] / 6; }
+    if (u1 - u0 < 0.3) continue;
+    if (!sc._nearPath(mx, mz, 45) || sc._nearPath(mx, mz, 1.6)) continue;
+    // normal hacia fuera (la de la cara) y dirección a lo largo de la pared
+    const e1 = [P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]], e2 = [P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]];
+    let nx = e1[1] * e2[2] - e1[2] * e2[1], nz = e1[0] * e2[1] - e1[1] * e2[0];
+    const nl = Math.hypot(nx, nz); if (nl < 1e-6) continue;
+    nx /= nl; nz /= nl;
+    // punto de la pared con unas uv dadas (se busca en los dos triángulos)
+    const at = (U, V) => {
+      for (const o of [0, 3]) {
+        const [a, b, c] = [T[o], T[o + 1], T[o + 2]];
+        const det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+        if (Math.abs(det) < 1e-9) continue;
+        const s = ((U - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (V - a[1])) / det, t = ((b[0] - a[0]) * (V - a[1]) - (U - a[0]) * (b[1] - a[1])) / det;
+        if (s < -0.01 || t < -0.01 || s + t > 1.01) continue;
+        const A = P[o], B = P[o + 1], Cc = P[o + 2];
+        return [A[0] + (B[0] - A[0]) * s + (Cc[0] - A[0]) * t, A[1] + (B[1] - A[1]) * s + (Cc[1] - A[1]) * t, A[2] + (B[2] - A[2]) * s + (Cc[2] - A[2]) * t];
+      }
+      return null;
+    };
+    const out = (p, d, dy = 0) => [p[0] + nx * d, p[1] + dy, p[2] + nz * d];
+    // caja pegada a la pared entre dos esquinas de abajo (a, b) y dos de arriba (c sobre b, d sobre a), que sale d metros
+    const slab = (a, b, c, d, dep, col, dropFront = 0) => {
+      const A = out(a, dep, -dropFront), B = out(b, dep, -dropFront), Cc = out(c, dep, -dropFront), D = out(d, dep, -dropFront);
+      m.quad(A, B, Cc, D, col); m.quad(d, c, Cc, D, col); m.quad(a, b, B, A, col); m.quad(a, A, D, d, col); m.quad(b, B, Cc, c, col);
+    };
+    // cornisa arriba, a todo lo largo
+    if (v1 > 0) {
+      const xs = [P[0], P[1], P[2], P[3], P[4], P[5]].filter((p) => p[1] > y1 - 0.01);
+      let a = xs[0], b = xs[0], best = 0;
+      for (const p of xs) for (const q of xs) { const d = Math.hypot(p[0] - q[0], p[2] - q[2]); if (d > best) { best = d; a = p; b = q; } }
+      if (best > 0.5) slab([a[0], a[1] - 0.22, a[2]], [b[0], b[1] - 0.22, b[2]], b, a, 0.2, cornice);
+    }
+    if (v1 <= 0) continue; // pared lisa (caseta, muro bajo)
+    const floors = Math.round(v1 + 0.01);
+    for (let n = Math.ceil(u0 - 0.02); n + 1 <= u1 + 0.02; n++) {
+      const seed = Math.floor(n / 1000);
+      const hb = hash(seed, 7), hc = hash(n, seed);
+      for (let f = 0; f < floors; f++) {
+        const col = f === 0 ? (hc < 0.32 ? 0 : hc < 0.78 ? 1 : hc < 0.9 ? 2 : 3) : (hc < 0.7 ? Math.floor(hb * 4) : Math.floor(hc * 4));
+        for (const e of (f === 0 ? RELIEF.ground : RELIEF.up)[col]) {
+          const a = at(n + e.x0, f + e.y0), b = at(n + e.x1, f + e.y0), c = at(n + e.x1, f + Math.min(0.999, e.y1)), d = at(n + e.x0, f + Math.min(0.999, e.y1));
+          if (!a || !b || !c || !d) continue;
+          // el orden a→b sigue la u; si la pared se recorre al revés, se cambia para que las caras miren hacia fuera
+          const flip = ((b[0] - a[0]) * nz - (b[2] - a[2]) * nx) < 0;
+          const [A, B, Cc, D] = flip ? [b, a, d, c] : [a, b, c, d];
+          if (e.kind === 'awning') {
+            // toldo: lona inclinada que sale casi un metro de la pared, con faldón blanco y sus dos costados
+            const B1 = out(A, e.d), B2 = out(B, e.d), F1 = out(A, e.d, -0.18), F2 = out(B, e.d, -0.18);
+            m.quad(D, Cc, B2, B1, e.c); m.quad(B1, B2, F2, F1, new THREE.Color('#f1eee8'));
+            m.quad(D, B1, B1, A, e.c); m.quad(Cc, B2, B2, B, e.c);
+          } else if (e.kind === 'rail') {
+            // barandilla del balcón: pasamanos y barrotes al frente y a los costados
+            slab(A, B, Cc, D, e.d, e.c);
+            const base = f + RELIEF.up[1][0].y1;
+            for (let j = 0; j <= 6; j++) {
+              const U = n + e.x0 + (e.x1 - e.x0) * j / 6, p0 = at(U, base), p1 = at(U, f + e.y0);
+              if (!p0 || !p1) continue;
+              const w = 0.02, tx = -nz * w, tz = nx * w;
+              const q0 = out(p0, e.d - 0.02), q1 = out(p1, e.d - 0.02);
+              m.quad([q0[0] - tx, q0[1], q0[2] - tz], [q0[0] + tx, q0[1], q0[2] + tz], [q1[0] + tx, q1[1], q1[2] + tz], [q1[0] - tx, q1[1], q1[2] - tz], e.c);
+              if (j === 0 || j === 6) m.quad(p0, q0, q1, p1, e.c);
+            }
+          } else slab(A, B, Cc, D, e.d, e.c);
+        }
+      }
+    }
+    // imposta entre plantas (la línea pintada del atlas), que sobresale 5 cm
+    for (let f = 1; f < floors; f++) {
+      const a = at(u0 + 0.001, f), b = at(u1 - 0.001, f), c = at(u1 - 0.001, f + 0.03), d = at(u0 + 0.001, f + 0.03);
+      if (!a || !b || !c || !d) continue;
+      slab(a, b, c, d, 0.05, band);
+    }
   }
 }
 
