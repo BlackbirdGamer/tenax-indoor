@@ -1,6 +1,10 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.135", "fecha": "2026-12-18", "novedades": [
+      "Visor: nueva lista «Ir a un sitio» que te lleva directamente a las zonas más famosas de la carrera (en La Legión: Plaza de Toros, Puente Nuevo, Arriate, Setenil, el Cuartel, la cuesta de la Ermita, la cuesta del Cachondeo y más) y a sus subidas más grandes",
+      "Visor: modo rotar. Con el recorrido parado, arrastra sobre la imagen (ratón o dedo) para girar alrededor del ciclista y ver el paisaje, o pulsa «Rotar» para que dé la vuelta solo. Al seguir el recorrido la vista vuelve detrás del ciclista"
+    ] },
     { "version": "v0.9.134", "fecha": "2026-12-18", "novedades": [
       "Modo online: activa «Rodar online» en «Entrenar en ruta» y verás a quien esté pedaleando en tu misma ruta en ese momento, con su nombre, su bandera y su equipación. Sin crear ni buscar salas",
       "Junto a cada ruta aparece cuánta gente hay online en ella, y arriba la lista de rutas con gente ahora mismo",
