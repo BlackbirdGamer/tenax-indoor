@@ -4,9 +4,9 @@
 // delante, lo que le falta por subir y su llegada estimada. Vale con el botón de exterior (GPS del móvil) y con
 // los GPS y relojes (el puente guarda la carrera junto al enlace del dispositivo).
 // Se aplica desde 12 h antes de la salida hasta 24 h después; sin fecha, hasta que se quite.
-import { parseGpx, fillMissingElevation, buildRoute } from './gpx.js?v=202';
-import { parseFit, parseTcxActivity } from './activity.js?v=202';
-import { routePoints } from './live.js?v=202';
+import { parseGpx, fillMissingElevation, buildRoute } from './gpx.js?v=205';
+import { parseFit, parseTcxActivity } from './activity.js?v=205';
+import { routePoints } from './live.js?v=205';
 
 const KEY = 'rodillo3d.liveRace';
 const BEFORE = 12 * 3600e3, AFTER = 24 * 3600e3;
@@ -54,7 +54,7 @@ const toLocalInput = (ms) => { if (!ms) return ''; const d = new Date(ms - new D
 
 // Enlaza el apartado «Carrera o evento» del apartado Live.
 // onChange(race) se llama al guardar o quitar (la app vuelve a registrar el enlace de los GPS y relojes).
-export function initRaceUI({ $, toast = () => {}, defaultName = () => '', onChange = () => {} }) {
+export function initRaceUI({ $, toast = () => {}, defaultName = () => '', onChange = () => {}, onSave = async () => ({ ok: false }) }) {
   if (!$('race-event')) return;
   const fill = () => {
     const r = loadRace() || {};
@@ -68,6 +68,7 @@ export function initRaceUI({ $, toast = () => {}, defaultName = () => '', onChan
   const render = () => {
     const r = loadRace(), act = activeRace();
     $('race-clear').hidden = !r;
+    $('race-save').textContent = r?.pts?.length ? 'Guardar carrera' : 'Guardar carrera (falta el track)';
     $('race-file-tx').textContent = r?.pts?.length ? 'Cambiar el track' : 'Cargar el track (GPX, FIT o TCX)';
     const card = $('race-card');
     if (!r?.pts?.length) {
@@ -90,6 +91,26 @@ export function initRaceUI({ $, toast = () => {}, defaultName = () => '', onChan
     render();
     onChange(activeRace());
   };
+  // Botón «Guardar carrera»: recoge lo escrito (aunque no se haya salido de la casilla), lo guarda en este aparato
+  // y lo manda al servidor del directo; el aviso dice claramente dónde ha quedado guardada.
+  const fields = () => {
+    const t = $('race-start').value ? new Date($('race-start').value).getTime() : 0;
+    return { name: $('race-name').value.trim().slice(0, 40), event: $('race-event').value.trim().slice(0, 60), bib: $('race-bib').value.trim().slice(0, 8), start: Number.isFinite(t) ? t : 0 };
+  };
+  $('race-save').onclick = async () => {
+    const r = { ...(loadRace() || {}), ...fields() };
+    if (!r.pts?.length) { $('race-state').textContent = '⚠️ Falta el track: pulsa «Cargar el track» y vuelve a guardar.'; return; }
+    saveRace(r);
+    render();
+    const base = $('race-state').textContent;
+    $('race-state').textContent = 'Guardando…';
+    let res; try { res = await onSave(r); } catch (e) { res = { error: e.message }; }
+    const warn = !r.start ? ' Ojo: no has puesto día y hora de salida.' : '';
+    $('race-state').textContent = res?.ok ? '✅ Carrera guardada en este aparato y en el servidor del directo: ya vale para Traccar y relojes. ' + base + warn
+      : res?.off ? '✅ Guardada en este aparato. Para que valga con Traccar, marca arriba «Autorizo emitir mis entrenamientos en directo» y pulsa Guardar otra vez.'
+        : '⚠️ Guardada en este aparato, pero no se pudo enviar al servidor del directo' + (res?.error ? ' (' + res.error + ')' : '') + '. Comprueba la conexión y pulsa Guardar otra vez.';
+    toast(res?.ok ? 'Carrera guardada' : 'Guardada solo en este aparato', 2500);
+  };
   $('race-name').addEventListener('change', (e) => save({ name: e.target.value.trim().slice(0, 40) }));
   $('race-event').addEventListener('change', (e) => save({ event: e.target.value.trim().slice(0, 60) }));
   $('race-bib').addEventListener('change', (e) => save({ bib: e.target.value.trim().slice(0, 8) }));
@@ -109,5 +130,6 @@ export function initRaceUI({ $, toast = () => {}, defaultName = () => '', onChan
   });
   $('race-clear').onclick = () => { saveRace(null); fill(); onChange(null); toast('Carrera quitada', 1800); };
   fill();
+  return { refresh: fill };
 }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
