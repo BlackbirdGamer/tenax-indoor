@@ -9,6 +9,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=203';
 import { EMBLEMS } from './emblems.js?v=203';
+import { Lighting } from './lighting.js?v=203';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RIDER_PARAMS, riderSet, coastCrank } from './rider-params.js?v=203';
@@ -325,6 +326,7 @@ export class SceneCartoon {
     this.renderer = r;
     this.ctxRebuilt = (this.ctxRebuilt || 0) + 1;
     if (this.controls?.disconnect) { this.controls.disconnect(); this.controls.domElement = r.domElement; this.controls.connect(r.domElement); }
+    if (this.lighting) { this.lighting.composer = null; this.lighting.setMode(this.lighting.mode); } // con el lienzo rehecho, 'auto' pasa a básicas
     console.warn('Vista 3D: lienzo nuevo creado');
   }
 
@@ -425,6 +427,7 @@ export class SceneCartoon {
       this.renderer.setSize(window.innerWidth, window.innerHeight);
       this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();
+      this.lighting?.resize();
     });
 
     // Dirección de las teselas vectoriales (cambia con cada actualización semanal del mapa)
@@ -3799,7 +3802,14 @@ export class SceneCartoon {
     }
     this.brand?.tick(performance.now() / 1000);
     if (this._overview) { this.sky.position.copy(this.camera.position); if (this.pSky) for (const o of [this.pSky, this.pStars, this.pEarth]) o?.position.copy(this.camera.position); }
-    this.renderer.render(this.scene, this.camera);
+    if (this.lighting) this.lighting.render(); else this.renderer.render(this.scene, this.camera);
+  }
+
+  // Luces y sombras: 'auto', 'basic' o 'high' (js/lighting.js)
+  setLighting(mode) {
+    if (!this.renderer) return;
+    try { (this.lighting ||= new Lighting(this)).setMode(mode); }
+    catch (e) { console.warn('Luces avanzadas no disponibles', e); this.lighting = null; }
   }
 
   resetScout(d) { this.scoutD = d; }

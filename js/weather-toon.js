@@ -177,6 +177,7 @@ export class ToonWeather {
     // Luces
     const direct = Math.max(0, Math.min(1, e / 12)) * (1 - cloud * 0.8) * (1 - cur.fog * 0.6);
     sc.sunLight.position.copy(sun);
+    sc._sunDir = sun; sc._day = day; sc._direct = direct; // para las luces avanzadas (lighting.js)
     sc.sunLight.color.copy(T.a.set('#fff6e6').lerp(T.b.set('#ffad6a'), Math.max(0, 1 - e / 15)));
     sc.sunLight.intensity = 1.7 * direct + w.flash * 1.5;
     const amb = 0.5 + (1.35 - 0.5) * day * (1 - 0.18 * heavy);
@@ -184,6 +185,7 @@ export class ToonWeather {
     sc.hemi.color.copy(T.a.set('#f4f9ff').lerp(T.b.set('#6f86c4'), 1 - day));
     sc.hemi.groundColor.copy(T.a.set('#cfc6b0').lerp(T.b.set('#3a3a48'), 1 - day));
     if (sc.shadow) sc.shadow.material.opacity = 0.08 + 0.16 * direct;
+    sc._hemiI = sc.hemi.intensity; sc._sunI = sc.sunLight.intensity; // valores base (lighting.js los reparte de otra forma con sombras)
     this.lamp.intensity = day < 0.55 ? (0.55 - day) * 2 * 18 : 0;
 
     // Lluvia y nieve

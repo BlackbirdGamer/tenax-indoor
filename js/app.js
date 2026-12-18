@@ -63,7 +63,7 @@ const SAMPLES = [
 const DEFAULTS = {
   riderKg: 75, bikeKg: 9, ftp: 220, difficulty: 100, googleKey: '', ionToken: '', mlyToken: '', bikeType: 'auto',
   name: '', heightCm: '', birthYear: '', hrMax: '', hrRest: '', vo2max: '', autoFtp: true, graphics: 'toon',
-  workerUrl: '', workerKey: '', descent: 'real', autoStrava: false, weather: 'real', weatherHour: 'real', wxResist: 'on',
+  workerUrl: '', workerKey: '', descent: 'real', autoStrava: false, weather: 'real', weatherHour: 'real', wxResist: 'on', lighting: 'auto',
   liveOn: false, liveName: '', livePrivate: true, raceType: 'civil', sex: 'hombre',
 };
 const settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}') };
@@ -1126,6 +1126,7 @@ async function startSession(m, resume = null) {
   weather.configure(route.planet ? { mode: 'clear', hour: 'noon' } : { mode: settings.weather, hour: settings.weatherHour }, route.lat[0], route.lon[0], true);
   $('wx-box').hidden = !!route.planet;
   weather.tick(0, route.lat[0], route.lon[0]);
+  scene.setLighting?.(settings.lighting);
   scene.applyWeather?.(weather, 0);
   wxHud(true);
   if (mode === 'viewer') vsim.reset(route, { world: route.world, ftp: settings.ftp, riderKg: settings.riderKg, bikeKg: settings.bikeKg });
