@@ -20,6 +20,7 @@ import { equipped } from './shop.js?v=203';
 import { decodeMvt } from './mvt.js?v=203';
 import { catGet, catPut, catParts, catBuildings } from './catcache.js?v=203';
 import { TENAX_BRIDGE } from './connect.js?v=203';
+import { setCrowdRain } from './crowd.js?v=203';
 import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=203';
 import { Ortho, orthoCovers } from './ortho.js?v=203';
 import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=203';
@@ -3820,6 +3821,9 @@ export class SceneCartoon {
     if (!this.wx) this.wx = new ToonWeather(this);
     this.wx.update(w, dt);
     this._wetGround = (w.wet || 0) + (w.cover || 0);
+    // con lluvia el público saca paraguas o ponchos (crowd.js); con margen para que no cambie a cada gota
+    const r = w?.cur?.rain || 0;
+    if (r > 0.2) setCrowdRain(true); else if (r < 0.08) setCrowdRain(false);
   }
 
   // Polvo que levantan las ruedas en caminos de tierra (y en Marte y la Luna). 96 motas como mucho, en un solo

@@ -19,6 +19,7 @@ CLIPS = {
   'idle2':  ('rigs/human/idles/animation-human-idle-subtle.blend', 'keyframe'),
   'arms':   ('rigs/human/idles/animation-human-idle-foldarms.blend', 'keyframe'),
   'walk':   ('rigs/human/locomotion/animation-human-walk-relaxed.blend', 'keyframe'),
+  'crouch': ('rigs/human/idles/animation-human-crouch-idle.blend', 'keyframe'),
 }
 data = {}
 for name, (rel, kind) in CLIPS.items():
