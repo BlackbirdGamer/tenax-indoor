@@ -1,7 +1,7 @@
 // Instalaciones deportivas del modo cartoon: pista de atletismo con calles, campo de fútbol con
 // líneas y porterías, y gradas con público animando cuando el campo está dentro de un estadio.
 import * as THREE from 'three';
-import { Crowd, crowdTick } from './crowd.js?v=211';
+import { Crowd, crowdTick } from './crowd.js?v=210';
 
 const WHITE = new THREE.Color('#f6f4ee');
 
