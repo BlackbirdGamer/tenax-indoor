@@ -1,6 +1,10 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.128", "fecha": "2026-12-18", "novedades": [
+      "Al anochecer los pueblos cobran vida: las ventanas se van encendiendo una a una y de noche brillan casi la mitad.",
+      "Las farolas se encienden de noche y dejan su círculo de luz en la acera."
+    ] },
     { "version": "v0.9.127", "fecha": "2026-12-18", "novedades": [
       "Los edificios del Catastro se comparten entre todos: si alguien ya ha hecho una ruta, los recibes al momento en vez de esperar al Catastro."
     ] },
