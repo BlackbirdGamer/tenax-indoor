@@ -1807,6 +1807,41 @@ export class SceneCartoon {
     while (this._catActive < 2) { this._catActive++; run().finally(() => this._catActive--); }
   }
 
+  // Farolas de noche: bombilla encendida y charco de luz en el suelo. Un solo dibujo por trozo para cada cosa
+  // (instancias) y sin luces reales, que en el móvil cuestan mucho. El clima pone su brillo (lampsLit).
+  _lampGlow(group, lamps, h0) {
+    if (!lamps.length || !this.props.lamp) return;
+    if (!this._lampHead) { // la cabeza de la farola: los vértices más altos del modelo
+      const ps = this.props.lamp.attributes.position;
+      let top = -Infinity; for (let k = 0; k < ps.count; k++) top = Math.max(top, ps.getY(k));
+      let x = 0, z = 0, n = 0, lo = Infinity;
+      for (let k = 0; k < ps.count; k++) if (ps.getY(k) > top - 0.35) { x += ps.getX(k); z += ps.getZ(k); n++; lo = Math.min(lo, ps.getY(k)); }
+      this._lampHead = { x: x / n, z: z / n, y: lo - 0.12 };
+      this._bulbGeo = new THREE.SphereGeometry(0.22, 8, 6);
+      const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+      const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,214,150,0.9)'); gr.addColorStop(0.45, 'rgba(255,196,120,0.35)'); gr.addColorStop(1, 'rgba(255,190,110,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+      this._poolGeo = new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2);
+      this.mat.lampBulb = new THREE.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, opacity: 0, depthWrite: false });
+      this.mat.lampPool = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, opacity: 0, depthWrite: false,
+        blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    }
+    const H = this._lampHead, m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+    const bulb = new THREE.InstancedMesh(this._bulbGeo, this.mat.lampBulb, lamps.length);
+    const pool = new THREE.InstancedMesh(this._poolGeo, this.mat.lampPool, lamps.length);
+    lamps.forEach(([x, z], k) => {
+      const y = this.surfaceAt(x, z) - h0 + 0.15;
+      bulb.setMatrixAt(k, m.compose(p.set(x + H.x, y + H.y, z + H.z), q, one));
+      pool.setMatrixAt(k, m.compose(p.set(x + H.x, this.surfaceAt(x + H.x, z + H.z) - h0 + 0.06, z + H.z), q, one));
+    });
+    bulb.computeBoundingSphere(); pool.computeBoundingSphere();
+    bulb.visible = pool.visible = (this.mat.lampBulb.opacity > 0.01);
+    bulb.userData.nightOnly = pool.userData.nightOnly = true;
+    pool.renderOrder = 2;
+    group.add(bulb, pool);
+  }
+
   // un trozo entero; si el servidor tarda (el centro de un pueblo), en cuatro cuartos
   // primero el puente de TENAX (caché compartida en Cloudflare: cada zona se pide al Catastro una sola vez para
   // todos los usuarios, ver worker/catastro.js); si el puente no está o falla, directamente al Catastro
@@ -2589,7 +2624,7 @@ export class SceneCartoon {
     this.crowds?.delete(c.key);
     if (!c.group) return;
     this.scene.remove(c.group);
-    const shared = new Set([this.treeGeo.trunk, this.treeGeo.crown, this._rockGeo, ...Object.values(this.props || {})]);
+    const shared = new Set([this.treeGeo.trunk, this.treeGeo.crown, this._rockGeo, this._bulbGeo, this._poolGeo, ...Object.values(this.props || {})]);
     c.group.traverse((o) => { if (o.userData.crowd) return; if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); o.dispose?.(); });
     c.group = null;
   }
@@ -3459,6 +3494,7 @@ export class SceneCartoon {
       };
       inst(this.props.lamp, lamps.slice(0, 400));
       inst(this.props.bench, benches.slice(0, 200));
+      this._lampGlow(group, lamps.slice(0, 400), h0);
     }
 
     if (this.planet) this._planetRocks(group, cX0, cZ0, cX1, cZ1);

@@ -219,6 +219,13 @@ export class ToonWeather {
     }
     if (m.roofs?.emissive) m.roofs.emissive.setScalar(0.35 * cv * (0.3 + 0.7 * day));
     // ventanas encendidas: empiezan con el ocaso y están todas a pleno de noche cerrada
-    if (m.walls?.userData.uWinLit) m.walls.userData.uWinLit.value = Math.min(1, Math.max(0, (0.6 - day) / 0.45));
+    const lit = Math.min(1, Math.max(0, (0.6 - day) / 0.45));
+    if (m.walls?.userData.uWinLit) m.walls.userData.uWinLit.value = lit;
+    // farolas: se encienden un poco después que las ventanas, de golpe como las de verdad
+    const lamps = day < 0.35 ? 1 : 0;
+    if (m.lampBulb && m.lampBulb.opacity !== lamps) {
+      m.lampBulb.opacity = lamps; m.lampPool.opacity = lamps * 0.6;
+      sc.scene.traverse((o) => { if (o.userData.nightOnly) o.visible = lamps > 0; });
+    }
   }
 }
