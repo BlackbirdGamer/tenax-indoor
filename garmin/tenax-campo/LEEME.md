@@ -20,6 +20,10 @@ Según el hueco de pantalla se ve la versión pequeña (zona + vatios), mediana 
 - **Anteriores** (Edge 530/830/1030, Fenix 6, Forerunner 245/745/945/255/955): cada 5 minutos, en segundo plano. Es lo que Garmin permite a un campo de datos en esos aparatos. Siempre a través de la app Garmin Connect del móvil (Bluetooth).
 
 ## Compilar y probar (en el PC)
+**Atajo (Windows):** con el SDK Manager instalado y Edge 530 + Fenix 6 Pro descargados, abre PowerShell y pega:
+`irm https://raw.githubusercontent.com/BlackbirdGamer/tenax-indoor/main/garmin/tenax-campo/compilar.ps1 | iex`
+Baja el código, instala Java si falta, crea la clave en Documentos\TENAX-clave-garmin (¡haz copia!), compila y abre el simulador. Para la tienda: `$env:TENAX_TIENDA='1'` antes del comando. Texto e icono de la tienda en `tienda/`.
+
 1. Instala el SDK de Connect IQ (SDK Manager) y, desde él, los dispositivos: Edge 530, Fenix 6 Pro y los que quieras.
 2. Clave de desarrollador (una vez): en VS Code con la extensión Monkey C, «Monkey C: Generate a Developer Key».
 3. Probar en el simulador:
