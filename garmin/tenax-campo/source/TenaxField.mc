@@ -137,7 +137,7 @@ class TenaxField extends WatchUi.DataField {
             }
         }
         _toDest = info.distanceToDestination != null ? (info.distanceToDestination as Float) : -1.0;
-        if (_pa != null && _toDest >= 0.0 && _dist > 1000.0) {
+        if (_pa != null && _toDest > 0.0 && _dist > 1000.0) {
             var diff = (_dist + _toDest) - _pt; if (diff < 0) { diff = -diff; }
             if (diff > _pt * 0.2) { _pa = null; Application.Storage.deleteValue("prof"); }
         }
@@ -210,7 +210,7 @@ class TenaxField extends WatchUi.DataField {
     // Dónde estás en la ruta (m desde la salida): con la ruta cargada en el Edge, al segundo; si no, con lo que dice TENAX Live
     private function along() as Number {
         if (_pa == null) { return -1; }
-        if (_toDest >= 0.0) { return _pt - _toDest.toNumber(); }
+        if (_toDest > 0.0) { return _pt - _toDest.toNumber(); }
         var r = liveRem();
         return r >= 0 ? _pt - r : -1;
     }
@@ -376,7 +376,9 @@ class TenaxField extends WatchUi.DataField {
     }
     private function km(m as Number or Float) as String {
         var k = m.toFloat() / 1000.0;
-        return k < 10.0 ? k.format("%.1f") : k.format("%.0f");
+        if (k >= 10.0) { return k.format("%.0f"); }
+        var t = (k * 10.0 + 0.5).toNumber();
+        return (t / 10).toString() + "," + (t % 10).toString();
     }
     private function clock(s as Number) as String {
         if (s < 0) { s = -s; }
@@ -389,7 +391,7 @@ class TenaxField extends WatchUi.DataField {
     private function lines() as Array<String> {
         var out = [] as Array<String>;
         var rem = liveRem();
-        var left = _toDest >= 0.0 ? _toDest : rem.toFloat();
+        var left = _toDest > 0.0 ? _toDest : rem.toFloat();
         if (left > 0) {
             var eta = "";
             if (_avgSpeed > 1.0) {
@@ -702,10 +704,12 @@ class TenaxField extends WatchUi.DataField {
         var cl = liveOn() ? sub("cl") : null;
         var txt, g10;
         if (cl != null && num(cl, "l") > 0) {
-            g10 = num(cl, "g");
-            var gs = (g10 / 10).toString() + "," + (g10 % 10).toString() + " %";
-            txt = num(cl, "i") < 100 ? "SUBIENDO · QUEDAN " + km(num(cl, "l")) + " KM · " + gs
-                                    : "SUBIDA EN " + km(num(cl, "i")) + " KM · " + km(num(cl, "l")) + " KM AL " + gs;
+            // pendiente de ahora (la mide el propio aparato) y, de la subida, lo que queda y su media
+            g10 = num(cl, "i") < 100 ? (_grade * 10.0).toNumber() : num(cl, "g");
+            var m10 = num(cl, "g"), ag0 = g10 < 0 ? -g10 : g10;
+            var ms = (m10 / 10).toString() + "," + (m10 % 10).toString() + " %";
+            txt = num(cl, "i") < 100 ? (g10 < 0 ? "-" : "") + (ag0 / 10).toString() + "," + (ag0 % 10).toString() + " % · CIMA EN " + km(num(cl, "l")) + " KM (MEDIA " + ms + ")"
+                                    : "SUBIDA EN " + km(num(cl, "i")) + " KM · " + km(num(cl, "l")) + " KM AL " + ms;
         } else {
             g10 = (_grade * 10.0).toNumber();
             var ag = g10 < 0 ? -g10 : g10;
@@ -772,7 +776,7 @@ class TenaxField extends WatchUi.DataField {
     private function cell(k as Number) as Array {
         if (k == 1 || k == 2) {
             var rem = liveRem();
-            var left = _toDest >= 0.0 ? _toDest : rem.toFloat();
+            var left = _toDest > 0.0 ? _toDest : rem.toFloat();
             if (k == 1) { return [left > 0 ? km(left) : "--", "KM QUEDAN"]; }
             if (left <= 0 || _avgSpeed <= 1.0) { return ["--", "LLEGADA"]; }
             var t = System.getClockTime();

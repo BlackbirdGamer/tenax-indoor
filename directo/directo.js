@@ -6,7 +6,7 @@ import { TENAX_BRIDGE } from '../js/connect.js?v=145';
 import { PlaceNamer } from '../js/places.js?v=126';
 import { PLANETS, PLANET_ROUTES, loadPlanetWindow, planetMap } from '../js/planets.js?v=190';
 
-const LIVE_VERSION = 'v1.5'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
+const LIVE_VERSION = 'v1.6'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 const ownBridge = (() => { try { return JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}').workerUrl || ''; } catch { return ''; } })();
@@ -17,7 +17,7 @@ const fmtT = (s) => { s = Math.max(0, Math.round(+s || 0)); const h = Math.floor
 const SRC = { garmin: 'Garmin', traccar: 'Traccar', osmand: 'OsmAnd', gpslogger: 'GPSLogger', locus: 'Locus', gps: 'GPS' };
 const srcName = (s) => (s ? SRC[s] || s.charAt(0).toUpperCase() + s.slice(1) : '');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const jerseySvg = (k = {}) => `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M13 5l-9 6 4 9 4-2v18h16V18l4 2 4-9-9-6c-1 3-4 5-7 5s-6-2-7-5z" fill="${esc(k.m || '#4b5320')}" stroke="rgba(0,0,0,.35)" stroke-width="1.2"/><path d="M12 22h16v4H12z" fill="${esc(k.a || '#ff6a13')}"/></svg>`;
+const jerseySvg = (k) => { k = k || {}; return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M13 5l-9 6 4 9 4-2v18h16V18l4 2 4-9-9-6c-1 3-4 5-7 5s-6-2-7-5z" fill="${esc(k.m || '#4b5320')}" stroke="rgba(0,0,0,.35)" stroke-width="1.2"/><path d="M12 22h16v4H12z" fill="${esc(k.a || '#ff6a13')}"/></svg>`; }; // sin maillot (reloj/GPS sin app) no debe romper la página
 
 // ---------- conexión (reintenta sola) ----------
 let sock = null, sockWatch = undefined, retry = 0, retryTimer = null;
