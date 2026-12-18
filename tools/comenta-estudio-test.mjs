@@ -3,8 +3,8 @@
 // Enseña todo lo que se apuntaría y lo que acabarían diciendo los comentaristas.
 import { readFileSync } from 'node:fs';
 import { estudiar } from '../directo/comenta-estudio.js';
-import { Comentarista } from '../directo/comenta.js?v=8';
-import { PROHIBIDAS } from '../directo/comenta-frases.js?v=8';
+import { Comentarista } from '../directo/comenta.js?v=9';
+import { PROHIBIDAS } from '../directo/comenta-frases.js?v=9';
 import { HITOS } from '../js/hitos.js';
 import { EMBLEMS } from '../js/emblems.js';
 

@@ -787,6 +787,10 @@ export const FRASES = {
     '¡META, META, META! ¡Bravo, {n}!',
     '¡Meta para {n}! {tot} km en las piernas.',
     '¡Ya está en meta {n}! Jornada completada.',
+    '¡Recorrido completado! {n} termina los {tot} km.',
+    '¡Y hasta aquí el entrenamiento! {tot} km hechos.',
+    '¡Final del recorrido para {n}! Trabajo hecho.',
+    '¡Último metro del track! {n} lo completa de principio a fin.',
   ],
   meta_resumen: [
     'Los números del día: {tot} km en {t}, a {avg} km/h de media.',

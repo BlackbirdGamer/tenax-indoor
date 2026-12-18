@@ -14,7 +14,7 @@
 //  · Habla poco y a tiempo: un comentario cada minuto o dos, y siempre en los momentos importantes.
 //
 // Sin DOM: recibe datos y devuelve frases. Así se prueba entero en Node (tools/comenta-test.mjs).
-import { FRASES, SITIOS, PROHIBIDAS } from './comenta-frases.js?v=8';
+import { FRASES, SITIOS, PROHIBIDAS } from './comenta-frases.js?v=9';
 
 const nf1 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const nf0 = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 });
@@ -143,6 +143,9 @@ const shortName = (name) => {
 const LUG_PRI = { hist: 6, cima: 5, collado: 5, rio: 4, mirador: 4, santuario: 3, monu: 2, templo: 2, agua: 1 };
 const LUG_NO = /muert|difunt|ahorcad|accident|cementeri|matad|calvari|infierno|diablo|demoni/i;
 
+// En un entrenamiento (track sin dorsal ni hora) no hay carrera, ni meta, ni clasificación: esas frases no se usan.
+const TOUR_NO = /carrera|dorsal|\bmeta\b|clasificaci|pelot|rival/i;
+
 export class Comentarista {
   // rate: velocidad del reloj (1 = tiempo real). hitos: listas de sitios [{name, lat, lon, r, pass}].
   constructor({ seed = '', hitos = [], rate = 1 } = {}) {
@@ -198,7 +201,7 @@ export class Comentarista {
     if (!list) return null;
     const v = this.vars(extra);
     let bag = this.bags.get(key);
-    const ok = (i) => { const f = list[i]; if (f.startsWith('@b ') && this.sport !== 'bike') return false; if (this.tour && /carrera|dorsal/i.test(f)) return false; return [...f.matchAll(/\{(\w+)\}/g)].every((m) => v[m[1]] != null && v[m[1]] !== ''); };
+    const ok = (i) => { const f = list[i]; if (f.startsWith('@b ') && this.sport !== 'bike') return false; if (this.tour && TOUR_NO.test(f)) return false; if (this.mode === 'race' && !this.tour && /entrenamiento/i.test(f)) return false; return [...f.matchAll(/\{(\w+)\}/g)].every((m) => v[m[1]] != null && v[m[1]] !== ''); };
     for (let pass = 0; pass < 2; pass++) {
       if (!bag || !bag.length) { bag = list.map((_, i) => i); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } this.bags.set(key, bag); }
       const k = bag.findIndex(ok);
