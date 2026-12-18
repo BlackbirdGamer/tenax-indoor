@@ -7,30 +7,30 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=212';
-import { EMBLEMS } from './emblems.js?v=212';
-import { Lighting } from './lighting.js?v=212';
+import { fromCatalog, fromName, fromWikidata, autoLandmark } from './landmarks.js?v=213';
+import { EMBLEMS } from './emblems.js?v=213';
+import { Lighting } from './lighting.js?v=213';
 const KIND_ES = { chapel: 'ermita', lady: 'estatua de mujer', heart: 'corazón con cruz', monolith: 'piedra con placa', cross: 'cruz', tower: 'torre', windmill: 'molino', statue: 'estatua', bust: 'busto', animal: 'animal', fountain: 'fuente', monument: 'obelisco', sculpture: 'escultura' };
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIDER_PARAMS, riderSet, coastCrank } from './rider-params.js?v=212';
+import { RIDER_PARAMS, riderSet, coastCrank } from './rider-params.js?v=213';
 const STAND_ROCK = 6 * Math.PI / 180; // vaivén de la bici de pie (el mismo que tools/build_stand_pose.py)
-import { applyKit } from './kit.js?v=212';
-import { ITEM } from './shop-data.js?v=212';
-import { equipped } from './shop.js?v=212';
-import { decodeMvt } from './mvt.js?v=212';
-import { catGet, catPut, catParts, catBuildings } from './catcache.js?v=212';
-import { TENAX_BRIDGE } from './connect.js?v=212';
-import { setCrowdRain } from './crowd.js?v=212';
-import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=212';
-import { Ortho, orthoCovers } from './ortho.js?v=212';
-import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=212';
-import { mdtTile, mdtCovers } from './mdt.js?v=212';
-import { Facades } from './facades.js?v=212';
-import { ToonWeather } from './weather-toon.js?v=212';
-import { TenaxBrand } from './tenax-brand.js?v=212';
-import { Peloton3D } from './peloton3d.js?v=212';
-import { sigpacTile, sigpacCovers } from './sigpac.js?v=212';
-import { PLANETS, planetDemTile } from './planets.js?v=212';
+import { applyKit } from './kit.js?v=213';
+import { ITEM } from './shop-data.js?v=213';
+import { equipped } from './shop.js?v=213';
+import { decodeMvt } from './mvt.js?v=213';
+import { catGet, catPut, catParts, catBuildings } from './catcache.js?v=213';
+import { TENAX_BRIDGE } from './connect.js?v=213';
+import { setCrowdRain } from './crowd.js?v=213';
+import { Sports, tickCrowd, orientedRect } from './toon-sports.js?v=213';
+import { Ortho, orthoCovers } from './ortho.js?v=213';
+import { Lidar, lidarCovers, lidarAt } from './lidar.js?v=213';
+import { mdtTile, mdtCovers } from './mdt.js?v=213';
+import { Facades } from './facades.js?v=213';
+import { ToonWeather } from './weather-toon.js?v=213';
+import { TenaxBrand } from './tenax-brand.js?v=213';
+import { Peloton3D } from './peloton3d.js?v=213';
+import { sigpacTile, sigpacCovers } from './sigpac.js?v=213';
+import { PLANETS, planetDemTile } from './planets.js?v=213';
 // Suelo del campo según la ortofoto (ver soilClass): verde, verde amarillento, rastrojo, arado, descampado, monte, roca
 const SOIL = ['#9cc56b', '#b2c274', '#d6c57c', '#c9a77c', '#d9cba6', '#8fae60', '#c6bfae'].map((h) => new THREE.Color(h));
 
@@ -149,7 +149,7 @@ function loadTex(url) {
 }
 
 function facadeMaterial(grad) {
-  const tex = loadTex('textures/facades.png?v=212');
+  const tex = loadTex('textures/facades.png?v=213');
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   const m = new THREE.MeshToonMaterial({ vertexColors: true, map: tex, gradientMap: grad });
@@ -195,7 +195,7 @@ function facadeMaterial(grad) {
 // Tejados: textura de teja árabe hecha en Blender (tools/build_roof_tiles.py), repetida cada 2 m.
 // v < -500: azotea lisa (sin teja).
 function roofMaterial(grad) {
-  const tex = loadTex('textures/roof_tiles.png?v=212');
+  const tex = loadTex('textures/roof_tiles.png?v=213');
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 8;
@@ -395,7 +395,7 @@ export class SceneCartoon {
     // Farolas, bancos y árboles modelados en Blender (tools/build_props.py)
     this.props = {};
     try {
-      const gl = await new GLTFLoader().loadAsync('models/props.glb?v=212');
+      const gl = await new GLTFLoader().loadAsync('models/props.glb?v=213');
       gl.scene.traverse((o) => { if (o.isMesh) this.props[o.name] = o.geometry; });
       if (this.props.crown) this.treeGeo.crown = this.props.crown;
       if (this.props.trunk) this.treeGeo.trunk = this.props.trunk;
@@ -404,7 +404,7 @@ export class SceneCartoon {
     this.emblemGeo = new Map();
     await Promise.all(EMBLEMS.map(async (e) => {
       try {
-        const g = await new GLTFLoader().loadAsync(e.model + '?v=212');
+        const g = await new GLTFLoader().loadAsync(e.model + '?v=213');
         const geos = []; g.scene.traverse((o) => { if (o.isMesh) geos.push(o.geometry); });
         if (geos.length) this.emblemGeo.set(e.id, geos.length > 1 ? mergeGeometries(geos) : geos[0]);
       } catch (err) { console.warn('Punto emblemático sin modelo', e.id, err); }
@@ -3766,6 +3766,7 @@ export class SceneCartoon {
       cx = tgt.x + (cx - tgt.x) * this.camPull; cy = tgt.y + (cy - tgt.y) * this.camPull; cz = tgt.z + (cz - tgt.z) * this.camPull;
     }
     cam.position.set(cx, cy, cz);
+    if (this.aimDeg) tgt.y += Math.hypot(cx - tgt.x, cz - tgt.z) * Math.tan((this.aimDeg * Math.PI) / 180); // visor: levantar la vista (sitios con algo en alto)
     cam.lookAt(tgt);
     this.sky.position.copy(cam.position);
     if (this.pSky) for (const o of [this.pSky, this.pStars, this.pEarth]) o?.position.copy(cam.position);

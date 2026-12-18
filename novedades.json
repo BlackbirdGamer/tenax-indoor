@@ -1,6 +1,9 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.138", "fecha": "2026-12-18", "novedades": [
+      "Visor: al ir a «Cuesta del Cachondeo: la foto con el Puente Nuevo» la vista queda ya mirando hacia el puente, con el ciclista delante"
+    ] },
     { "version": "v0.9.137", "fecha": "2026-12-18", "novedades": [
       "TENAX Live: los mensajes de tus chats se quedan en tu canal hasta que tú los limpias; quien entra a tu directo ve también los de salidas anteriores",
       "Live › Mensajes de tus directos: botón «Limpiar los chats», siempre a la vista, que borra los dos chats de una vez"
