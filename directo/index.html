@@ -57,6 +57,12 @@
     </div>
     <div id="place" class="place" hidden><b id="pl-street"></b><span id="pl-town"></span></div>
     <div id="msg" class="msg" hidden></div>
+    <div id="cheer" class="cheer" hidden>
+      <button id="cheer-btn" type="button" aria-expanded="false">💪 ¡Ánimo!</button>
+      <div id="cheer-list" class="cheer-list" hidden></div>
+      <input id="cheer-name" maxlength="16" placeholder="Tu nombre" autocomplete="nickname" aria-label="Tu nombre (lo verá en su reloj)">
+    </div>
+    <div id="cheer-fx" class="cheer-fx" aria-live="polite"></div>
     <footer class="panel">
       <div id="race" class="race" hidden>
         <div class="race-bar"><i id="r-bar"></i><span id="r-pct"></span></div>
@@ -82,6 +88,6 @@
       </div>
     </footer>
   </section>
-  <script type="module" src="directo.js?v=13"></script>
+  <script type="module" src="directo.js?v=14"></script>
 </body>
 </html>

@@ -1,0 +1,8 @@
+<settings>
+    <setting propertyKey="@Properties.pushUrl" title="@Strings.PushUrlTitle">
+        <settingConfig type="alphaNumeric"/>
+    </setting>
+    <setting propertyKey="@Properties.ftp" title="@Strings.FtpTitle">
+        <settingConfig type="numeric" min="50" max="600"/>
+    </setting>
+</settings>

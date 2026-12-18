@@ -1,0 +1,4 @@
+<properties>
+    <property id="pushUrl" type="string"></property>
+    <property id="ftp" type="number">220</property>
+</properties>

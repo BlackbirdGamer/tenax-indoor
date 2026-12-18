@@ -1,0 +1,524 @@
+// Campo TENAX: pantalla propia que se adapta al hueco que le des.
+//  - pequeño:  potencia de 3 s con el color de su zona y la marca TENAX con el punto del directo;
+//  - mediano:  franja TENAX, potencia y zona, y una línea que va rotando (ruta, carrera, subida, rivales, ánimos);
+//  - grande:   además vuelta o bloque del entreno, y el perfil de lo que viene (carrera) o el dibujo del recorrido.
+import Toybox.Activity;
+import Toybox.Application;
+import Toybox.Attention;
+import Toybox.Communications;
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.Math;
+import Toybox.Position;
+import Toybox.System;
+import Toybox.Time;
+import Toybox.WatchUi;
+
+class TenaxField extends WatchUi.DataField {
+    // Colores TENAX en la paleta de 64 colores de los relojes MIP
+    const OLIVE = 0x555500;
+    const ORANGE = 0xFF5500;
+    const ZONE_COLORS = [0xAAAAAA, 0x00AAFF, 0x00AA00, 0xFFAA00, 0xFF5500, 0xFF0000, 0xAA00FF] as Array<Number>;
+    const ZONE_TOPS = [0.55, 0.75, 0.90, 1.05, 1.20, 1.50] as Array<Float>;
+
+    // Potencia
+    private var _p3 as Array<Number> = [0, 0, 0] as Array<Number>;
+    private var _pi as Number = 0;
+    private var _pow as Number = -1;
+    private var _hr as Number = -1;
+    // Vuelta o bloque del entreno
+    private var _lapN as Number = 1;
+    private var _lapT0 as Number = 0;       // timerTime (ms) al empezar la vuelta
+    private var _lapSum as Number = 0;
+    private var _lapCnt as Number = 0;
+    private var _lapPow as Number = 0;
+    private var _lapSec as Number = 0;
+    private var _workout as Boolean = false;
+    private var _timer as Number = 0;
+    // Ruta cargada en el reloj
+    private var _toDest as Float = -1.0;
+    private var _speed as Float = 0.0;
+    private var _avgSpeed as Float = 0.0;
+    // Directo
+    private var _live as Dictionary or Null = null;   // última respuesta de TENAX Live
+    private var _liveAt as Number = 0;                // Time.now().value() de esa respuesta
+    private var _liveCode as Number = 0;
+    private var _cheerSeen as Number = -1;
+    private var _cheerUntil as Number = 0;
+    private var _cheerName as String = "";
+    private var _cheerK as Number = 0;
+    private var _cheerCount as Number = 1;
+    private var _cq as Array<Array> = [] as Array<Array>; // mensajes en cola, ya agrupados: [tipo, cuántos, primer nombre]
+    private var _lastVibe as Number = 0;
+    // Mensajes cortos de los espectadores (misma lista y orden que la web de TENAX Live)
+    private const CHEERS = ["¡ÁNIMO!", "¡SUERTE!", "¡YA LO TIENES!", "¡QUÉ ANIMAL!", "¡INCREÍBLE!", "¡TIEMPAZO!", "¡VAS BIEN!", "¡VAMOS!", "¡A TOPE!", "¡DISFRUTA!"];
+    private var _rot as Number = 0;                   // segundos para ir rotando la línea de información
+    private var _posSaved as Number = 0;
+    // Envío directo (solo relojes con Connect IQ 5)
+    private var _busy as Boolean = false;
+    private var _lastSend as Number = 0;
+    // Dibujo del recorrido
+    private var _lat as Array<Float> = [] as Array<Float>;
+    private var _lon as Array<Float> = [] as Array<Float>;
+    private var _gap as Float = 40.0;
+
+    function initialize() {
+        DataField.initialize();
+    }
+
+    // ---------- Datos, una vez por segundo ----------
+    function compute(info as Activity.Info) as Void {
+        _rot += 1;
+        var p = info.currentPower;
+        if (p != null) { _p3[_pi % 3] = p as Number; _pi += 1; _pow = (_p3[0] + _p3[1] + _p3[2]) / 3; } else { _pow = -1; }
+        _hr = info.currentHeartRate != null ? info.currentHeartRate as Number : -1;
+        _speed = info.currentSpeed != null ? (info.currentSpeed as Float) : 0.0;
+        _avgSpeed = info.averageSpeed != null ? (info.averageSpeed as Float) : 0.0;
+        _toDest = info.distanceToDestination != null ? (info.distanceToDestination as Float) : -1.0;
+        _timer = info.timerTime != null ? info.timerTime as Number : 0;
+        var running = info.timerState == Activity.TIMER_STATE_ON;
+        if (running && p != null) { _lapSum += p as Number; _lapCnt += 1; }
+        _lapPow = _lapCnt > 0 ? _lapSum / _lapCnt : 0;
+        _lapSec = (_timer - _lapT0) / 1000;
+        nextCheer();
+
+        // Lo que llegó del segundo plano
+        var st = Application.Storage.getValue("live");
+        if (st instanceof Dictionary) { takeLive(st as Dictionary); }
+
+        if (!running) { return; }
+        var loc = info.currentLocation;
+        if (loc != null) { addPoint(loc as Position.Location); }
+        // Posición para TENAX Live: se guarda cada 20 s (el segundo plano la manda cada 5 min)
+        var now = Time.now().value();
+        if (loc != null && now - _posSaved >= 20) {
+            _posSaved = now;
+            var body = makeBody(info, loc as Position.Location);
+            Application.Storage.setValue("pos", body);
+            sendNow(body);
+        }
+    }
+
+    private function makeBody(info as Activity.Info, loc as Position.Location) as Dictionary {
+        var deg = loc.toDegrees();
+        var b = { "src" => "garmin", "lat" => deg[0], "lon" => deg[1], "t" => Time.now().value() } as Dictionary;
+        if (info.altitude != null) { b["alt"] = (info.altitude as Float).toNumber(); }
+        if (_hr >= 0) { b["hr"] = _hr; }
+        if (_pow >= 0) { b["p"] = _pow; }
+        if (info.currentCadence != null) { b["cad"] = info.currentCadence; }
+        if (info.elapsedDistance != null) { b["dist"] = (info.elapsedDistance as Float).toNumber(); }
+        b["el"] = _timer / 1000;
+        b["speed"] = _speed;
+        return b;
+    }
+
+    // Relojes con Connect IQ 5: el propio campo manda la posición cada pocos segundos
+    private function sendNow(body as Dictionary) as Void {
+        if (!TenaxApp.fastLink()) { return; }
+        var url = Application.Properties.getValue("pushUrl");
+        if (!(url instanceof String) || (url as String).find("/live/push/") == null || _busy) { return; }
+        var ms = System.getTimer();
+        if (_lastSend != 0 && ms - _lastSend < 15000) { return; }
+        _lastSend = ms; _busy = true;
+        Communications.makeWebRequest((url as String) + "?speedunit=ms&w=1&every=15", body, {
+            :method => Communications.HTTP_REQUEST_METHOD_POST,
+            :headers => { "Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON },
+            :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
+        }, method(:onReply));
+    }
+    function onReply(code as Number, data as Dictionary or String or Null) as Void {
+        _busy = false;
+        var out = { "c" => code, "t" => Time.now().value() } as Dictionary;
+        if (code == 200 && data instanceof Dictionary) { out["d"] = data; }
+        takeLive(out);
+        WatchUi.requestUpdate();
+    }
+
+    private function takeLive(st as Dictionary) as Void {
+        var t = st["t"];
+        if (!(t instanceof Number) || (t as Number) == _liveAt) { return; }
+        _liveAt = t as Number;
+        _liveCode = st["c"] instanceof Number ? st["c"] as Number : 0;
+        var d = st["d"];
+        if (d instanceof Dictionary) {
+            _live = d as Dictionary;
+            var ch = (d as Dictionary)["ch"];
+            if (ch instanceof Dictionary) {
+                var n = (ch as Dictionary)["n"];
+                if (n instanceof Number) {
+                    if (_cheerSeen >= 0 && (n as Number) > _cheerSeen) { queueCheers(ch as Dictionary, (n as Number) - _cheerSeen); }
+                    _cheerSeen = n as Number;
+                }
+            } else if (_cheerSeen < 0) { _cheerSeen = 0; }
+        }
+    }
+
+    // ---------- Mensajes del directo, sin agobiar ----------
+    // Llegan juntos (cada 15 s, o cada 5 min en los relojes antiguos). Se agrupan por tipo («¡ÁNIMO! ×5»),
+    // se enseñan de uno en uno 6 s cada uno, la cola no pasa de 4 grupos y el reloj vibra como mucho una vez por minuto.
+    // Si vas muy fuerte (zona 5 o más) o estás subiendo, esperan: solo se ve el contador en la franja.
+    private function queueCheers(ch as Dictionary, fresh as Number) as Void {
+        var q = ch["q"];
+        var groups = {} as Dictionary<Number, Array>;
+        var order = [] as Array<Number>;
+        var got = 0;
+        if (q instanceof Array) {
+            for (var i = 0; i < (q as Array).size(); i++) {
+                var e = (q as Array)[i];
+                if (!(e instanceof Array) || (e as Array).size() < 3 || !((e as Array)[0] instanceof Number)) { continue; }
+                if (((e as Array)[0] as Number) <= _cheerSeen) { continue; }
+                var k = (e as Array)[1] instanceof Number ? (e as Array)[1] as Number : 0;
+                if (k < 0 || k >= CHEERS.size()) { k = 0; }
+                var nm = (e as Array)[2] instanceof String ? ((e as Array)[2] as String).toUpper() : "";
+                var g = groups[k];
+                if (g == null) { groups[k] = [k, 1, nm]; order.add(k); }
+                else { g[1] = (g[1] as Number) + 1; if ((g[2] as String).length() == 0) { g[2] = nm; } }
+                got += 1;
+            }
+        }
+        if (order.size() == 0) { groups[0] = [0, 0, ""]; order.add(0); }
+        // Los que no caben en la lista que manda TENAX Live se suman al grupo más numeroso
+        if (fresh > got) { var g0 = groups[order[0]] as Array; g0[1] = (g0[1] as Number) + fresh - got; }
+        for (var i = 0; i < order.size(); i++) {
+            var g = groups[order[i]] as Array;
+            var merged = false;
+            for (var j = 0; j < _cq.size(); j++) { // mismo tipo ya en cola: se suma
+                if ((_cq[j][0] as Number) == (g[0] as Number)) { _cq[j][1] = (_cq[j][1] as Number) + (g[1] as Number); merged = true; break; }
+            }
+            if (merged) { continue; }
+            if (_cq.size() >= 4) { _cq[3][1] = (_cq[3][1] as Number) + (g[1] as Number); } else { _cq.add(g); }
+        }
+    }
+    private function hardNow() as Boolean {
+        if (_pow > 0 && zone(_pow) >= 4) { return true; }
+        var cl = liveOn() ? sub("cl") : null;
+        return cl != null && num(cl, "i") < 100 && num(cl, "l") > 0;
+    }
+    private function pendingCheers() as Number {
+        var n = 0;
+        for (var i = 0; i < _cq.size(); i++) { n += _cq[i][1] as Number; }
+        return n;
+    }
+    private function nextCheer() as Void {
+        var now = Time.now().value();
+        if (now < _cheerUntil || _cq.size() == 0 || hardNow()) { return; }
+        var g = _cq[0];
+        _cq = _cq.slice(1, null);
+        _cheerK = g[0] as Number; _cheerCount = g[1] as Number; _cheerName = g[2] as String;
+        _cheerUntil = now + 6;
+        if (now - _lastVibe >= 60 && Attention has :vibrate) { _lastVibe = now; Attention.vibrate([new Attention.VibeProfile(60, 300)]); }
+    }
+    private function cheerText() as String {
+        return CHEERS[_cheerK] + (_cheerCount > 1 ? " ×" + _cheerCount.toString() : "");
+    }
+    private function cheerWho() as String {
+        if (_cheerName.length() == 0) { return _cheerCount > 1 ? _cheerCount.toString() + " PERSONAS" : ""; }
+        return _cheerName + (_cheerCount > 1 ? " Y " + (_cheerCount - 1).toString() + " MÁS" : "");
+    }
+
+    // ---------- Vueltas y bloques del entreno ----------
+    function onTimerLap() as Void { newLap(); }
+    function onWorkoutStarted() as Void { _workout = true; _lapN = 0; newLap(); }
+    function onWorkoutStepComplete() as Void { _workout = true; }
+    function onTimerReset() as Void {
+        _lapN = 1; _lapT0 = 0; _lapSum = 0; _lapCnt = 0; _workout = false;
+        _cq = [] as Array<Array>; _cheerUntil = 0;
+        _lat = [] as Array<Float>; _lon = [] as Array<Float>; _gap = 40.0;
+        Application.Storage.deleteValue("live"); _live = null; _cheerSeen = -1;
+    }
+    private function newLap() as Void { _lapN += 1; _lapT0 = _timer; _lapSum = 0; _lapCnt = 0; }
+
+    // ---------- Recorrido para el dibujo ----------
+    private function addPoint(loc as Position.Location) as Void {
+        var d = loc.toDegrees();
+        var la = d[0].toFloat(), lo = d[1].toFloat();
+        var n = _lat.size();
+        if (n > 0) {
+            var k = Math.cos(la * Math.PI / 180.0);
+            var dx = (lo - _lon[n - 1]) * 111320.0 * k, dy = (la - _lat[n - 1]) * 110540.0;
+            if (dx * dx + dy * dy < _gap * _gap) { return; }
+        }
+        _lat.add(la); _lon.add(lo);
+        if (_lat.size() >= 120) {
+            var a = [] as Array<Float>, b = [] as Array<Float>;
+            for (var i = 0; i < _lat.size(); i += 2) { a.add(_lat[i]); b.add(_lon[i]); }
+            _lat = a; _lon = b; _gap = _gap * 2.0;
+        }
+    }
+
+    // ---------- Textos ----------
+    private function ftp() as Number {
+        var f = Application.Properties.getValue("ftp");
+        return (f instanceof Number && (f as Number) >= 50) ? f as Number : 220;
+    }
+    private function zone(w as Number) as Number {
+        var r = w.toFloat() / ftp();
+        for (var i = 0; i < 6; i++) { if (r < ZONE_TOPS[i]) { return i; } }
+        return 6;
+    }
+    private function liveOn() as Boolean {
+        return _live != null && _liveCode == 200 && Time.now().value() - _liveAt < 420;
+    }
+    private function linked() as Boolean {
+        var url = Application.Properties.getValue("pushUrl");
+        return url instanceof String && (url as String).find("/live/push/") != null;
+    }
+    private function num(d as Dictionary or Null, k as String) as Number {
+        if (d == null) { return -1; }
+        var v = (d as Dictionary)[k];
+        return v instanceof Number ? v as Number : (v instanceof Float ? (v as Float).toNumber() : -1);
+    }
+    private function sub(k as String) as Dictionary or Null {
+        if (_live == null) { return null; }
+        var v = (_live as Dictionary)[k];
+        return v instanceof Dictionary ? v as Dictionary : null;
+    }
+    private function km(m as Number or Float) as String {
+        var k = m.toFloat() / 1000.0;
+        return k < 10.0 ? k.format("%.1f") : k.format("%.0f");
+    }
+    private function clock(s as Number) as String {
+        if (s < 0) { s = -s; }
+        var h = s / 3600, m = (s % 3600) / 60, ss = s % 60;
+        return h > 0 ? h.toString() + ":" + m.format("%02d") + ":" + ss.format("%02d") : m.toString() + ":" + ss.format("%02d");
+    }
+
+    // Líneas de información disponibles ahora mismo (la del centro va rotando entre ellas cada 6 s)
+    private function lines() as Array<String> {
+        var out = [] as Array<String>;
+        var rem = _live != null && liveOn() ? num(_live, "rem") : -1;
+        var rk = sub("rk");
+        if (rk != null && num(rk, "p") > 0) {
+            out.add("PUESTO " + num(rk, "p").toString() + "/" + num(rk, "n").toString() + (rem >= 0 ? "  QUEDAN " + km(rem) : ""));
+        } else if (rem >= 0) {
+            out.add("CARRERA: QUEDAN " + km(rem) + " KM");
+        } else if (_toDest > 0) {
+            var eta = "";
+            if (_avgSpeed > 1.0) {
+                var t = System.getClockTime();
+                var mins = t.hour * 60 + t.min + (_toDest / _avgSpeed / 60.0).toNumber();
+                eta = "  LLEGAS " + ((mins / 60) % 24).toString() + ":" + (mins % 60).format("%02d");
+            }
+            out.add("QUEDAN " + km(_toDest) + " KM" + eta);
+        }
+        var cl = liveOn() ? sub("cl") : null;
+        if (cl != null && num(cl, "l") > 0) {
+            var g = num(cl, "g");
+            out.add((num(cl, "i") < 100 ? "SUBIDA " : "SUBIDA EN " + km(num(cl, "i")) + ": ") + km(num(cl, "l")) + " KM AL " + (g / 10).toString() + "," + (g % 10).toString() + "%");
+        }
+        var ah = liveOn() ? sub("ah") : null, bh = liveOn() ? sub("bh") : null;
+        if (ah != null || bh != null) {
+            var s = "";
+            if (ah != null) { s += "+" + clock(num(ah, "s")) + " " + nameOf(ah); }
+            if (bh != null) { s += (s.length() > 0 ? "  " : "") + "-" + clock(num(bh, "s")) + " " + nameOf(bh); }
+            out.add(s);
+        }
+        return out;
+    }
+    private function nameOf(d as Dictionary) as String {
+        var n = d["n"];
+        if (!(n instanceof String)) { return ""; }
+        var s = (n as String).toUpper();
+        return s.length() > 9 ? s.substring(0, 9) : s;
+    }
+    private function liveText() as String {
+        if (!linked()) { return ""; }
+        if (liveOn()) {
+            var v = num(_live, "viewers"), pc = pendingCheers();
+            return (v > 0 ? v.toString() : "LIVE") + (pc > 0 ? "  +" + pc.toString() : ""); // +N = mensajes esperando
+        }
+        if (_liveCode == 403) { return "ENLACE MAL"; }
+        return "";
+    }
+
+    // ---------- Dibujo ----------
+    function onUpdate(dc as Graphics.Dc) as Void {
+        var w = dc.getWidth(), h = dc.getHeight();
+        var bg = getBackgroundColor();
+        var fg = bg == Graphics.COLOR_BLACK ? Graphics.COLOR_WHITE : Graphics.COLOR_BLACK;
+        dc.setColor(fg, bg);
+        dc.clear();
+        var cheer = Time.now().value() < _cheerUntil;
+
+        if (h < 80) { drawSmall(dc, w, h, fg, cheer); return; }
+
+        // Franja TENAX (verde militar) con el punto del directo y quién te ve
+        var bandH = h >= 170 ? (h / 6 < 48 ? h / 6 : 48) : 22;
+        var full = h >= 170;
+        var round = System.getDeviceSettings().screenShape == System.SCREEN_SHAPE_ROUND;
+        var yTop = full && round ? h / 14 : 0; // en pantalla completa redonda se baja un poco
+        var dim = bg == Graphics.COLOR_BLACK ? Graphics.COLOR_LT_GRAY : Graphics.COLOR_DK_GRAY; // texto secundario legible de día y de noche
+        dc.setColor(cheer ? ORANGE : OLIVE, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(0, 0, w, yTop + bandH);
+        drawBrand(dc, w, yTop + bandH / 2, cheer);
+
+        // Potencia de 3 s y su zona
+        var y = yTop + bandH + 2;
+        var z = _pow >= 0 ? zone(_pow) : -1;
+        var pf = full ? Graphics.FONT_NUMBER_HOT : Graphics.FONT_NUMBER_MEDIUM;
+        var ph = dc.getFontHeight(pf);
+        dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2 - 8, y, pf, _pow >= 0 ? _pow.toString() : "--", Graphics.TEXT_JUSTIFY_RIGHT);
+        dc.setColor(z >= 0 ? ZONE_COLORS[z] : Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        var zf = full ? Graphics.FONT_MEDIUM : Graphics.FONT_SMALL;
+        var zh = dc.getFontHeight(zf);
+        dc.fillRoundedRectangle(w / 2, y + (ph - zh) / 2, dc.getTextWidthInPixels("Z7", zf) + 12, zh, 6);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2 + 6, y + (ph - zh) / 2, zf, z >= 0 ? "Z" + (z + 1).toString() : "--", Graphics.TEXT_JUSTIFY_LEFT);
+        // Barra de zona: dónde estás respecto a tu FTP (marca blanca = 100 %)
+        y += ph;
+        var bx = w / 6, bw = w * 2 / 3, bh2 = full ? 6 : 4;
+        dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(bx, y, bw, bh2);
+        if (_pow > 0) {
+            var r = _pow.toFloat() / ftp() / 1.6; if (r > 1.0) { r = 1.0; }
+            dc.setColor(ZONE_COLORS[z], Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(bx, y, (bw * r).toNumber(), bh2);
+        }
+        dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(bx + (bw / 1.6).toNumber(), y - 2, 2, bh2 + 4);
+        y += bh2 + 4;
+
+        var xf = Graphics.FONT_XTINY, xh = dc.getFontHeight(xf);
+        // Vuelta o bloque (solo en grande)
+        if (full) {
+            dc.setColor(dim, Graphics.COLOR_TRANSPARENT);
+            var lapTxt = (_workout ? "BLOQUE " : "VUELTA ") + _lapN.toString() + "  " + clock(_lapSec) + "  " + _lapPow.toString() + " W";
+            dc.drawText(w / 2, y, xf, lapTxt, Graphics.TEXT_JUSTIFY_CENTER);
+            y += xh;
+        }
+
+        // Línea de información (ánimo > ruta/carrera > subida > rivales), rotando cada 6 s
+        var ls = lines();
+        var nLines = full ? (h >= 280 ? 3 : 2) : 1; // Edge de pantalla alta: una línea más
+        if (cheer) {
+            dc.setColor(ORANGE, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2, y, Graphics.FONT_SMALL, cheerText(), Graphics.TEXT_JUSTIFY_CENTER);
+            y += dc.getFontHeight(Graphics.FONT_SMALL);
+            nLines -= 1;
+            if (cheerWho().length() > 0 && nLines > 0) {
+                dc.drawText(w / 2, y, xf, cheerWho(), Graphics.TEXT_JUSTIFY_CENTER);
+                y += xh;
+                nLines -= 1;
+            }
+        }
+        if (ls.size() > 0) {
+            var start = (_rot / 6) % ls.size();
+            for (var i = 0; i < nLines && i < ls.size(); i++) {
+                dc.setColor(i == 0 ? fg : dim, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(w / 2, y, xf, ls[(start + i) % ls.size()], Graphics.TEXT_JUSTIFY_CENTER);
+                y += xh;
+            }
+        } else if (full && _hr > 0) {
+            dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2, y, xf, _hr.toString() + " PPM", Graphics.TEXT_JUSTIFY_CENTER);
+            y += xh;
+        }
+
+        // Abajo, en grande: perfil de lo que viene (carrera) o el dibujo del recorrido
+        if (!full) { return; }
+        var gy = y + 4, gh = h - gy - h / 10, gx = w / 5, gw = w * 3 / 5;
+        if (gh < 24) { return; }
+        var pfArr = liveOn() && _live != null ? (_live as Dictionary)["pf"] : null;
+        if (pfArr instanceof Array && (pfArr as Array).size() > 2) { drawProfile(dc, pfArr as Array, gx, gy, gw, gh, fg); }
+        else if (_lat.size() > 1) { drawTrack(dc, gx, gy, gw, gh); }
+    }
+
+    private function drawBrand(dc as Graphics.Dc, w as Number, cy as Number, cheer as Boolean) as Void {
+        var f = Graphics.FONT_SMALL;
+        var lt = liveText();
+        var tw = dc.getTextWidthInPixels("TENAX", f);
+        var extra = lt.length() > 0 ? dc.getTextWidthInPixels(lt, Graphics.FONT_XTINY) + 16 : 0;
+        var x0 = (w - tw - extra) / 2;
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x0, cy, f, "TENAX", Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        if (extra > 0) {
+            var dx = x0 + tw + 8;
+            dc.setColor(liveOn() ? (cheer ? Graphics.COLOR_WHITE : Graphics.COLOR_RED) : Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(dx + 3, cy, 4);
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(dx + 10, cy, Graphics.FONT_XTINY, lt, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
+    }
+
+    // Hueco pequeño: tira de color de la zona, potencia y TENAX con el punto del directo (o el ánimo)
+    private function drawSmall(dc as Graphics.Dc, w as Number, h as Number, fg as Number, cheer as Boolean) as Void {
+        var z = _pow >= 0 ? zone(_pow) : -1;
+        dc.setColor(cheer ? ORANGE : (z >= 0 ? ZONE_COLORS[z] : OLIVE), Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(0, 0, 8, h);
+        var lf = Graphics.FONT_XTINY, lh = dc.getFontHeight(lf);
+        var vf = h >= 50 ? Graphics.FONT_NUMBER_MILD : Graphics.FONT_SMALL;
+        var vh = dc.getFontHeight(vf);
+        var y = (h - lh - vh) / 2;
+        dc.setColor(cheer ? ORANGE : OLIVE, Graphics.COLOR_TRANSPARENT);
+        var lab = cheer ? CHEERS[_cheerK] : "TENAX" + (z >= 0 ? " Z" + (z + 1).toString() : "");
+        dc.drawText(w / 2, y, lf, lab, Graphics.TEXT_JUSTIFY_CENTER);
+        if (liveOn()) {
+            dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(w / 2 + dc.getTextWidthInPixels(lab, lf) / 2 + 7, y + lh / 2, 3);
+        }
+        dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, y + lh, vf, _pow >= 0 ? _pow.toString() : "--", Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    // Perfil de los próximos km (llega de TENAX Live en carrera): relleno verde, el punto naranja = tú
+    private function drawProfile(dc as Graphics.Dc, pf as Array, x as Number, y as Number, w as Number, h as Number, fg as Number) as Void {
+        var n = pf.size();
+        var lo = 99999, hi = -99999;
+        for (var i = 0; i < n; i++) {
+            var v = pf[i] instanceof Number ? pf[i] as Number : 0;
+            if (v < lo) { lo = v; } if (v > hi) { hi = v; }
+        }
+        var span = hi - lo; if (span < 30) { span = 30; }
+        var px = [] as Array<Number>, py = [] as Array<Number>;
+        for (var i = 0; i < n; i++) {
+            var v = pf[i] instanceof Number ? pf[i] as Number : lo;
+            px.add(x + w * i / (n - 1));
+            py.add(y + h - 2 - ((v - lo) * (h - 4) / span));
+        }
+        dc.setColor(OLIVE, Graphics.COLOR_TRANSPARENT);
+        for (var i = 0; i < n - 1; i++) {
+            dc.fillPolygon([[px[i], py[i]], [px[i + 1], py[i + 1]], [px[i + 1], y + h], [px[i], y + h]]);
+        }
+        dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(2);
+        for (var i = 0; i < n - 1; i++) { dc.drawLine(px[i], py[i], px[i + 1], py[i + 1]); }
+        dc.setPenWidth(1);
+        dc.setColor(ORANGE, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(px[0], py[0], 5);
+        dc.setColor(fg == Graphics.COLOR_WHITE ? Graphics.COLOR_LT_GRAY : Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
+        var pd = num(_live, "pd");
+        var tot = pd > 0 ? pd * (n - 1) : 0;
+        if (tot > 0) { dc.drawText(x + w, y + h - dc.getFontHeight(Graphics.FONT_XTINY), Graphics.FONT_XTINY, km(tot) + " KM", Graphics.TEXT_JUSTIFY_LEFT); }
+        dc.drawText(x - 4, py[0] - 6, Graphics.FONT_XTINY, (hi - lo).toString() + "m", Graphics.TEXT_JUSTIFY_RIGHT);
+    }
+
+    // Dibujo del recorrido hecho (norte arriba), línea naranja y punto verde TENAX
+    private function drawTrack(dc as Graphics.Dc, bx as Number, by as Number, bw as Number, bh as Number) as Void {
+        var n = _lat.size();
+        var la0 = _lat[0], la1 = _lat[0], lo0 = _lon[0], lo1 = _lon[0];
+        for (var i = 1; i < n; i++) {
+            if (_lat[i] < la0) { la0 = _lat[i]; } if (_lat[i] > la1) { la1 = _lat[i]; }
+            if (_lon[i] < lo0) { lo0 = _lon[i]; } if (_lon[i] > lo1) { lo1 = _lon[i]; }
+        }
+        var k = Math.cos((la0 + la1) / 2.0 * Math.PI / 180.0);
+        var sx = (lo1 - lo0) * k, sy = la1 - la0;
+        var span = sx > sy ? sx : sy;
+        if (span < 0.0005) { span = 0.0005; }
+        var sc = (bw < bh ? bw : bh) / span;
+        var ox = bx + (bw - sx * sc) / 2, oy = by + (bh - sy * sc) / 2;
+        dc.setPenWidth(3);
+        dc.setColor(ORANGE, Graphics.COLOR_TRANSPARENT);
+        var px = ox + (_lon[0] - lo0) * k * sc, py = oy + (la1 - _lat[0]) * sc;
+        for (var i = 1; i < n; i++) {
+            var qx = ox + (_lon[i] - lo0) * k * sc, qy = oy + (la1 - _lat[i]) * sc;
+            dc.drawLine(px.toNumber(), py.toNumber(), qx.toNumber(), qy.toNumber());
+            px = qx; py = qy;
+        }
+        dc.setPenWidth(1);
+        dc.setColor(OLIVE, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(px.toNumber(), py.toNumber(), 6);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(px.toNumber(), py.toNumber(), 2);
+    }
+}

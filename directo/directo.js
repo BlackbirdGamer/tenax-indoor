@@ -6,7 +6,7 @@ import { TENAX_BRIDGE } from '../js/connect.js?v=145';
 import { PlaceNamer } from '../js/places.js?v=126';
 import { PLANETS, PLANET_ROUTES, loadPlanetWindow, planetMap } from '../js/planets.js?v=190';
 
-const LIVE_VERSION = 'v1.4'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
+const LIVE_VERSION = 'v1.5'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 const ownBridge = (() => { try { return JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}').workerUrl || ''; } catch { return ''; } })();
@@ -45,6 +45,7 @@ function onMsg(m) {
   else if (m.t === 'hello') startWatch(m);
   else if (m.t === 's') liveState(m);
   else if (m.t === 'trail') onTrail(m.pts || []);
+  else if (m.t === 'cheer') cheerFx(m.name, m.k);
   else if (m.t === 'off') offline('Ahora no está entrenando', 'Deja esta página abierta: el directo empezará solo cuando se suba al rodillo.');
   else if (m.t === 'end') offline('El entrenamiento ha terminado', 'Si vuelve a entrenar, el directo aparecerá aquí solo.');
 }
@@ -86,6 +87,34 @@ function route(id) {
 }
 $('demo').onclick = () => go('demo');
 $('demo-race').onclick = () => go('demo-carrera');
+
+// ---------- ánimos: llegan al directo de todos y, con el campo de datos TENAX, le vibra el reloj ----------
+const CHEER_KEY = 'tenax.live.name';
+try { $('cheer-name').value = localStorage.getItem(CHEER_KEY) || ''; } catch { /* sin almacenamiento */ }
+$('cheer-name').onchange = () => { try { localStorage.setItem(CHEER_KEY, $('cheer-name').value.trim()); } catch { /* nada */ } };
+// Mensajes cortos (lista cerrada: solo viaja el número; el reloj tiene la misma lista)
+const CHEERS = ['¡Ánimo!', '¡Suerte!', '¡Ya lo tienes!', '¡Qué animal!', '¡Increíble!', '¡Tiempazo!', '¡Vas bien!', '¡Vamos!', '¡A tope!', '¡Disfruta!'];
+function cheerFx(name, k) {
+  const d = document.createElement('div');
+  d.textContent = `💪 ${CHEERS[k] || CHEERS[0]}${name ? ' · ' + name : ''}`;
+  $('cheer-fx').append(d);
+  setTimeout(() => d.remove(), 4600);
+  while ($('cheer-fx').children.length > 3) $('cheer-fx').firstChild.remove();
+}
+$('cheer-list').innerHTML = CHEERS.map((t, k) => `<button type="button" data-k="${k}">${esc(t)}</button>`).join('');
+$('cheer-btn').onclick = () => { const l = $('cheer-list'); l.hidden = !l.hidden; $('cheer-btn').setAttribute('aria-expanded', String(!l.hidden)); };
+$('cheer-list').onclick = (e) => {
+  const k = +e.target.closest('button[data-k]')?.dataset.k;
+  if (!Number.isInteger(k)) return;
+  const name = $('cheer-name').value.trim().slice(0, 16), b = $('cheer-btn');
+  try { localStorage.setItem(CHEER_KEY, name); } catch { /* nada */ }
+  if (demoTimer) cheerFx(name, k); // en la demostración no hay nadie a quien mandárselo
+  else if (sock?.readyState === 1) sock.send(JSON.stringify({ t: 'cheer', name, k }));
+  else return;
+  $('cheer-list').hidden = true;
+  let n = 10; b.disabled = true; b.textContent = `💪 ${n}`;
+  const t = setInterval(() => { if (--n <= 0) { clearInterval(t); b.disabled = false; b.textContent = '💪 ¡Ánimo!'; } else b.textContent = `💪 ${n}`; }, 1000);
+};
 
 // ---------- demostración (sin nadie emitiendo): un ciclista simulado en La Legión, Ronda ----------
 let demoTimer = null;
@@ -154,6 +183,7 @@ function resetWatch() {
   for (const k of ['p', 'hr', 'v', 'cad', 'g', 'el']) $('t-' + k).textContent = '–';
   $('msg').hidden = true;
   $('race').hidden = true; $('w-bib').hidden = true; $('watch').classList.remove('racing');
+  $('cheer').hidden = true;
   marker?.remove();
   setState('off', 'Conectando…');
 }
@@ -166,6 +196,7 @@ function setState(kind, text) {
 
 function offline(title, txt) {
   setState('off', 'SIN DIRECTO');
+  $('cheer').hidden = true;
   $('msg').innerHTML = `<b>${esc(title)}</b>${esc(txt)}`;
   $('msg').hidden = false;
   if (!cur) $('w-name').textContent = 'Canal TENAX Live';
@@ -196,6 +227,7 @@ function startWatch(m) {
   $('w-jersey').innerHTML = jerseySvg(m.kit);
   $('t-tot').textContent = fmt1(m.route.total / 1000);
   $('msg').hidden = true;
+  $('cheer').hidden = false;
   setState('live', 'EN DIRECTO');
   marker.getElement().querySelector('.rmark').style.background = m.kit?.m || '#4b5320';
   marker.getElement().querySelector('.rmark').innerHTML = jerseySvg({ m: '#ffffff', a: m.kit?.a });
