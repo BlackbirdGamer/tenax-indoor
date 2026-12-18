@@ -86,3 +86,9 @@
   .wflag img { width: 21px; height: 14px; }
   .wstate { font-size: 11px; padding: 4px 6px; gap: 4px; letter-spacing: .06em; }
 }
+
+/* aviso de mensaje sin nombre */
+.chat-anon[hidden] { display: none; }
+.chat-anon { margin: 0 12px 6px; padding: 8px 10px; border-radius: 8px; background: #b3261e; color: #fff; font-size: 13px; line-height: 1.35; border: 1px solid #ff8a80; }
+.chat-anon b { display: block; }
+#chat-name.warn { border-color: #ff5a4d; box-shadow: 0 0 0 2px rgba(255, 90, 77, .45); }

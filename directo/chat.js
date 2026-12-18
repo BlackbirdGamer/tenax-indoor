@@ -65,9 +65,15 @@ export function initChat({ $, send, demo = () => false }) {
     coolT = setInterval(() => { if (--n <= 0) { clearInterval(coolT); b.disabled = false; $('chat-stk').disabled = false; } }, 1000);
   };
   const note = (t) => { const n = $('chat-note'); n.textContent = t; n.hidden = !t; if (t) setTimeout(() => { if (n.textContent === t) n.hidden = true; }, 4000); };
+  // Sin nombre: primero un aviso en rojo; si vuelve a pulsar enviar, sale como anónimo (solo se avisa una vez)
+  let anonOk = false;
+  const anon = (on) => { $('chat-anon').hidden = !on; $('chat-name').classList.toggle('warn', on); };
+  $('chat-name').addEventListener('input', () => { if (getName()) anon(false); });
   const post = (what) => {
     if ($('chat-send').disabled) return false;
     const name = getName();
+    if (!name && !anonOk) { anonOk = true; anon(true); $('chat-tray').hidden = true; return false; }
+    anon(false);
     try { localStorage.setItem(NAME_KEY, name); } catch { /* nada */ }
     if (demo()) add({ name: name || 'Tú', ts: Date.now(), ...what });
     else if (!send({ t: 'chat', name, ...what })) { note('Sin conexión: espera un momento y prueba otra vez.'); return false; }
