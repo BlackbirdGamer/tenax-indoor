@@ -14,7 +14,7 @@
 //  · Habla poco y a tiempo: un comentario cada minuto o dos, y siempre en los momentos importantes.
 //
 // Sin DOM: recibe datos y devuelve frases. Así se prueba entero en Node (tools/comenta-test.mjs).
-import { FRASES, SITIOS } from './comenta-frases.js?v=1';
+import { FRASES, SITIOS } from './comenta-frases.js?v=2';
 
 const nf1 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const nf0 = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 });
@@ -201,10 +201,11 @@ export class Comentarista {
     }
     return null;
   }
-  push(key, pri, text, ttl) {
+  // tail: lo que añade el segundo comentarista (el que analiza) a lo que acaba de contar el narrador
+  push(key, pri, text, ttl, tail) {
     if (!text) return;
     this.queue = this.queue.filter((q) => q.key !== key);
-    this.queue.push({ key, pri, text, ttl: ttl ?? (pri >= 3 ? 150 : pri === 2 ? 50 : 25), at: null });
+    this.queue.push({ key, pri, text, tail: tail || '', ttl: ttl ?? (pri >= 3 ? 150 : pri === 2 ? 50 : 25), at: null });
   }
   once(k) { if (this.seen.has(k)) return false; this.seen.add(k); return true; }
 
@@ -364,7 +365,7 @@ export class Comentarista {
     // meta
     if (rem < 120 && this.moved && this.once('meta')) {
       this.finished = true; this.queue = [];
-      this.push('meta', 3, [this.say('meta'), this.say('meta_resumen')].filter(Boolean).join(' '), 600);
+      this.push('meta', 3, this.say('meta'), 600, this.say('meta_resumen'));
       return;
     }
     // presentación del recorrido
@@ -394,7 +395,7 @@ export class Comentarista {
         if (Math.abs(c.e - R.topD) < 300 && this.once('techo')) tail.push(this.say('cima_techo', cv));
         const left = R.climbs.filter((o) => o.e > c.e + 100).length;
         if (kind !== 'rep' || !left) tail.push(left ? (tail.length < 2 ? this.say('cima_quedan') : null) : rem > 1500 ? this.say('cima_ultima') : null);
-        this.push('subida', 3, [this.say('cima' + (kind === 'rep' ? 0 : lvl), cv), ...tail].filter(Boolean).slice(0, 3).join(' '), 90);
+        this.push('subida', 3, this.say('cima' + (kind === 'rep' ? 0 : lvl), cv), 90, tail.filter(Boolean).slice(0, 2).join(' '));
       }
     });
     if (this.climb) { const e = this.expected(cur.g), w = this.win[this.win.length - 1]; if (e && w) { this.climb.sv += w.v * w.dt; this.climb.se += e * w.dt; this.climb.ok = true; } }
@@ -433,7 +434,7 @@ export class Comentarista {
     if (l && this.prev.g >= 5 && !h.ini && h.a) tail = `Y eso que aquí la pendiente es del ${pct(this.prev.g)} %.`;
     else if (h.dato && !this.datoSaid.has(h.name)) { this.datoSaid.add(h.name); tail = h.dato; }
     else if (this.rand() < 0.45 && this.total - this.prev.d > 2500) tail = this.say('hito_rem');
-    this.push('hito', 2, [tx, tail].filter(Boolean).join(' '), 45);
+    this.push('hito', 2, tx, 45, tail);
   }
 
   // Población (la da el mapa: js/places.js). No se dice en zona privada ni si acaba de nombrarse el mismo sitio.
@@ -509,7 +510,7 @@ export class Comentarista {
   end(t) {
     if (!this.on || this.ended) return;
     this.ended = true; this.queue = [];
-    if (this.known && !this.finished && this.prev && this.total - this.prev.d < 500 && this.once('meta')) { this.finished = true; this.push('meta', 3, [this.say('meta'), this.say('meta_resumen')].filter(Boolean).join(' '), 600); }
+    if (this.known && !this.finished && this.prev && this.total - this.prev.d < 500 && this.once('meta')) { this.finished = true; this.push('meta', 3, this.say('meta'), 600, this.say('meta_resumen')); }
     this.push('fin', 3, this.say(this.finished ? 'fin_meta' : this.mode === 'in' ? 'fin_in' : 'fin_out'), 600);
   }
 
@@ -526,7 +527,7 @@ export class Comentarista {
     const s = this.stop;
     if (!s || this.finished) return;
     const dur = t - s.t, before = st && now < st + 120000 && (this.prev?.d || 0) < 600;
-    if (this.known && this.prev && this.total - this.prev.d < 400 && dur > 40 && this.once('meta')) { this.finished = true; this.queue = []; this.push('meta', 3, [this.say('meta'), this.say('meta_resumen')].filter(Boolean).join(' '), 600); return; }
+    if (this.known && this.prev && this.total - this.prev.d < 400 && dur > 40 && this.once('meta')) { this.finished = true; this.queue = []; this.push('meta', 3, this.say('meta'), 600, this.say('meta_resumen')); return; }
     if (before) return;                                    // esperando la salida: no es una parada
     if (!this.moved && (this.prev?.d || 0) < 600) { if (dur > 75 && this.once('espera')) this.push('p_espera', 1, this.say('espera'), 60); return; }
     if (s.quiet && s.stage === 0) s.stage = 1;             // ya estaba en pausa al entrar: se dijo en la bienvenida
@@ -624,8 +625,12 @@ export class Comentarista {
   emit(q, t, rt) {
     this.queue = this.queue.filter((o) => o !== q);
     if (q.text === this.lastText) return null;
-    this.lastEmit = rt; this.lastLen = q.text.length; this.lastText = q.text; this.lastKey = q.key;
+    this.lastEmit = rt; this.lastLen = q.text.length + (q.tail || '').length; this.lastText = q.text; this.lastKey = q.key;
     this.nextFill = t + (75 + this.rand() * 55) * (this.rate > 1 ? Math.sqrt(this.rate) : 1);
-    return { text: q.text.charAt(0).toUpperCase() + q.text.slice(1), key: q.key, pri: q.pri };
+    // Dos voces: quien NARRA lo que pasa (n) y quien lo COMENTA con datos y contexto (c)
+    const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1), who = /^(color|ritmo|marca|recorrido|desn|animo|bat|calle)$/.test(q.key) ? 'c' : 'n';
+    const parts = [{ who, text: cap(q.text) }];
+    if (q.tail) parts.push({ who: 'c', text: cap(q.tail) });
+    return { text: parts.map((x) => x.text).join(' '), key: q.key, pri: q.pri, parts };
   }
 }

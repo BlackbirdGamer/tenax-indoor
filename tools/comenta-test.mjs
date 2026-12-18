@@ -3,7 +3,7 @@
 // sin repetir seguido, cadencia de comentarios y paradas contadas con calma.
 import { readFileSync } from 'node:fs';
 import { Comentarista, analyze, speedFor, routeHitos } from '../directo/comenta.js';
-import { FRASES, SITIOS, PROHIBIDAS, CON_GENERO } from '../directo/comenta-frases.js';
+import { FRASES, SITIOS, PROHIBIDAS, CON_GENERO, SIN_DATOS } from '../directo/comenta-frases.js';
 import { HITOS } from '../js/hitos.js';
 import { EMBLEMS } from '../js/emblems.js';
 
@@ -23,6 +23,7 @@ for (const [k, list] of Object.entries(FRASES)) {
     for (const m of f.matchAll(/\{(\w+)\}/g)) if (!TOK.has(m[1])) fail(`hueco desconocido {${m[1]}} en ${k}: ${f}`);
     if (PROHIBIDAS.test(f)) fail(`palabra prohibida en ${k}: ${f}`);
     if (CON_GENERO.test(f)) fail(`palabra con género en ${k}: ${f}`);
+    if (SIN_DATOS.test(f)) fail(`supone algo que no sabemos en ${k}: ${f}`);
     if (/\b(a|de) \{hito\}/.test(f)) fail(`«a/de {hito}» en ${k}: ${f}`);
     if (!f.startsWith('@b ') && /pedal|\bbici|\brueda\b|piñon|desarrollo|rodar\b/i.test(f)) fail(`frase de bici sin @b en ${k}: ${f}`);
   }

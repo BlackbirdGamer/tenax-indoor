@@ -101,7 +101,7 @@ const chat = initChat({ $, send: (o) => { if (sock?.readyState !== 1) return fal
 // Se carga aparte y después: si su archivo no llegara o fallara, el directo funciona igual, solo que sin comentarista.
 const cmtIdle = { start() {}, sample() {}, place() {}, cheer() {}, conn() {}, end() {}, reset() {} };
 let cmt = cmtIdle, cmtInfo = null;
-import('./comenta-ui.js?v=1').then((m) => { cmt = m.initComenta({ $ }) || cmtIdle; if (cmtInfo && cur) cmt.start(cmtInfo); }).catch((e) => console.warn('Comentarista no disponible', e));
+import('./comenta-ui.js?v=2').then((m) => { cmt = m.initComenta({ $ }) || cmtIdle; if (cmtInfo && cur) cmt.start(cmtInfo); }).catch((e) => console.warn('Comentarista no disponible', e));
 
 // ---------- ánimos: llegan al directo de todos y, con el campo de datos TENAX, le vibra el reloj ----------
 const CHEER_KEY = 'tenax.live.name';

@@ -3,9 +3,9 @@
 // transparente. El botón «–» lo recoge (queda solo el micrófono, que se ilumina cuando hay algo nuevo) y la
 // elección se recuerda. Opcional: leerlo en voz alta con la voz del propio aparato (apagado por defecto).
 // Todo va protegido: si algo falla aquí, el directo sigue igual.
-import { Comentarista } from './comenta.js?v=1';
-import { HITOS } from '../js/hitos.js?v=212';
-import { EMBLEMS } from '../js/emblems.js?v=212';
+import { Comentarista } from './comenta.js?v=2';
+import { HITOS } from '../js/hitos.js?v=214c';
+import { EMBLEMS } from '../js/emblems.js?v=214';
 
 const MIC = `<svg viewBox="0 0 64 96" aria-hidden="true">
   <defs>
@@ -68,11 +68,16 @@ export function initComenta({ $ }) {
     synth.speak(u);
   }
 
+  // Dos comentaristas: uno narra (tono oscuro) y el otro comenta (tono claro)
+  const WHO = { n: 'Narrador', c: 'Comentarista' };
   function show(c) {
-    const li = document.createElement('li');
-    li.textContent = c.text;
-    if (c.pri >= 3) li.className = 'hot';
-    list.prepend(li);
+    for (const part of c.parts || [{ who: 'n', text: c.text }]) {
+      const li = document.createElement('li'), b = document.createElement('b');
+      li.className = 'w-' + part.who + (c.pri >= 3 && part.who === 'n' ? ' hot' : '');
+      b.textContent = WHO[part.who] || WHO.n;
+      li.append(b, document.createTextNode(part.text));
+      list.prepend(li);
+    }
     while (list.children.length > 3) list.lastChild.remove();
     if (box.classList.contains('min')) { fresh++; mic.classList.add('new'); }
     mic.classList.remove('talk'); void mic.offsetWidth; mic.classList.add('talk');
