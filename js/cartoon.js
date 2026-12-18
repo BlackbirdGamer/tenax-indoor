@@ -2368,6 +2368,7 @@ export class SceneCartoon {
       let cl = GROUND.base, par = null;
       for (const a of areas) {
         if (a.crisp || x < a.x0 || x > a.x1 || z < a.z0 || z > a.z1) continue;
+        if (a.cls === 'parcel' && par) continue; // los recintos no se solapan: con uno basta
         if (!inPoly(a.rings, x, z)) continue;
         if (a.cls === 'parcel') { par = a; continue; }
         // agua solo en el fondo del cauce: en la ladera de una garganta, roca (no láminas azules subiendo)
@@ -3004,8 +3005,8 @@ export class SceneCartoon {
         if (kind === 2 ? vines > 2500 : trees.length > 3400) break;
         const x = u * co - w * si, z = u * si + w * co;
         if (x < x0 || x >= x1 || z < z0 || z >= z1 || !inPoly(a.rings, x, z) || !free(x, z)) continue;
-        if (kind === 2 && !this.nearestRoute(x, z, 150)) continue; // las viñas, muy densas, solo cerca de la ruta
-        if (this.nearestRoute(x, z, 7) || this._nearPath(x, z, 4)) continue;
+        // solo a la vista de la ruta (como los árboles de la ortofoto): más lejos no se distinguen y cuestan
+        if (!this.nearestRoute(x, z, 150) || this.nearestRoute(x, z, 7) || this._nearPath(x, z, 4)) continue;
         const r = hash(x * 5, z * 9);
         if (r < 0.03) continue; // alguna marra
         trees.push([x, z, kind === 1 ? 0.5 + r * 0.15 : kind === 2 ? 0.45 + r * 0.1 : 0.5 + r * 0.2, hash(z, x), kind]);
