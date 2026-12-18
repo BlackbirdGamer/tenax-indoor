@@ -18,7 +18,7 @@ class TenaxField extends WatchUi.DataField {
     // Colores TENAX en la paleta de 64 colores de los relojes MIP
     const OLIVE = 0x555500;
     const ORANGE = 0xFF5500;
-    const ZONE_COLORS = [0xAAAAAA, 0x00AAFF, 0x00AA00, 0xFFAA00, 0xFF5500, 0xFF0000, 0xAA00FF] as Array<Number>;
+    const ZONE_COLORS = [0x555555, 0x00AAFF, 0x00AA00, 0xFFAA00, 0xFF5500, 0xFF0000, 0xAA00FF] as Array<Number>;
     const ZONE_TOPS = [0.55, 0.75, 0.90, 1.05, 1.20, 1.50] as Array<Float>;
 
     // Potencia
@@ -552,7 +552,6 @@ class TenaxField extends WatchUi.DataField {
     }
     private function drawBigGrid(dc as Graphics.Dc, w as Number, h as Number, y as Number, fg as Number, bg as Number, round as Boolean) as Number {
         var dim = bg == Graphics.COLOR_BLACK ? Graphics.COLOR_LT_GRAY : Graphics.COLOR_DK_GRAY;
-        var z = _pow >= 0 ? zone(_pow) : -1;
         var xf = Graphics.FONT_XTINY, xh = dc.getFontHeight(xf);
         // 2. El dato grande (lo elige el usuario; por defecto, vatios de 3 s con su zona)
         var bigK = _big;
@@ -569,20 +568,10 @@ class TenaxField extends WatchUi.DataField {
         while (rows > 1 && ph * 11 / 12 + rows * rowH > room) { rows -= 1; }
         var bv = _pow >= 0 ? _pow.toString() : "--", bl = "W";
         if (bigK != 15) { var c0 = cell(bigK); bv = c0[0] as String; bl = c0[1] as String; }
-        dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, y - ph / 12, pf, bv, Graphics.TEXT_JUSTIFY_CENTER);
-        var pw = dc.getTextWidthInPixels(bv, pf);
-        if (bigK == 15) {
-            if (z >= 0) { // pastilla de color con la zona (en letra suelta, la «Z» del Edge parecía un 7)
-                var zf = Graphics.FONT_XTINY, zw = dc.getTextWidthInPixels("Z7", zf) + 8, zx = w / 2 + pw / 2 + 4;
-                dc.setColor(ZONE_COLORS[z], Graphics.COLOR_TRANSPARENT);
-                dc.fillRoundedRectangle(zx, y + ph / 2 - xh - 2, zw, xh, 4);
-                dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-                dc.drawText(zx + zw / 2, y + ph / 2 - xh - 2, zf, "Z" + (z + 1).toString(), Graphics.TEXT_JUSTIFY_CENTER);
-            }
-            dc.setColor(dim, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w / 2 + pw / 2 + 4, y + ph / 2, xf, bl, Graphics.TEXT_JUSTIFY_LEFT);
-        } else {
+        if (bigK == 15) { drawBigPower(dc, w, y, pf, ph, fg, round); }
+        else {
+            dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2, y - ph / 12, pf, bv, Graphics.TEXT_JUSTIFY_CENTER);
             dc.setColor(dim, Graphics.COLOR_TRANSPARENT);
             dc.drawText(w / 2, y + ph - ph / 4, xf, bl, Graphics.TEXT_JUSTIFY_CENTER);
             y += xh / 2;
@@ -592,6 +581,27 @@ class TenaxField extends WatchUi.DataField {
         // 3. Cuadrícula de datos (2 columnas; 2 filas en reloj, 3 en Edge alto). El mensaje del directo nunca la tapa: sale en la franja TENAX.
         drawGrid(dc, w, y, rows, rowH, cells, fg, round);
         return y + rows * rowH + 2;
+    }
+    // Vatios grandes (pedido del CEO, por experiencia al sol): todo el recuadro del número se pinta del color de la zona
+    // y el número, la zona («Z3», a la izquierda) y la «W» van en blanco, que resalta sobre cualquier color.
+    private function drawBigPower(dc as Graphics.Dc, w as Number, y as Number, pf as Graphics.FontDefinition, ph as Number, fg as Number, round as Boolean) as Void {
+        var z = _pow >= 0 ? zone(_pow) : -1;
+        var bv = _pow >= 0 ? _pow.toString() : "--";
+        var bh = ph - ph / 12 - 2, top = y - 2;
+        var zf = Graphics.FONT_MEDIUM, uf = Graphics.FONT_XTINY;
+        var zt = z >= 0 ? "Z" + (z + 1).toString() : "";
+        var pw = dc.getTextWidthInPixels(bv, pf), zw = z >= 0 ? dc.getTextWidthInPixels(zt, zf) + 8 : 0, uw = dc.getTextWidthInPixels("W", uf) + 4;
+        var x0 = w / 2 - (zw + pw + uw) / 2; // grupo centrado: Z · número · W
+        var txt = fg;
+        if (z >= 0) {
+            dc.setColor(ZONE_COLORS[z], Graphics.COLOR_TRANSPARENT);
+            if (round) { dc.fillRoundedRectangle(w / 10, top, w - w / 5, bh, 8); } else { dc.fillRectangle(0, top, w, bh); }
+            txt = Graphics.COLOR_WHITE;
+        }
+        dc.setColor(txt, Graphics.COLOR_TRANSPARENT);
+        if (z >= 0) { dc.drawText(x0, top + bh / 2, zf, zt, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER); }
+        dc.drawText(x0 + zw, top + bh / 2, pf, bv, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(x0 + zw + pw + 4, top + bh / 2 + 2, uf, "W", Graphics.TEXT_JUSTIFY_LEFT);
     }
     private function drawGrid(dc as Graphics.Dc, w as Number, gTop as Number, rows as Number, rowH as Number, cells as Array<Array>, fg as Number, round as Boolean) as Void {
         var vf = Graphics.FONT_NUMBER_MILD, xf = Graphics.FONT_XTINY, vh = dc.getFontHeight(vf);
