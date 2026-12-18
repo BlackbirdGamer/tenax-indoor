@@ -493,15 +493,25 @@ class TenaxField extends WatchUi.DataField {
             y += 16;
         }
 
-        // 2. Vatios (3 s) grandes con su zona
+        // 2. El dato grande (lo elige el usuario; por defecto, vatios de 3 s con su zona)
+        var bk = Application.Properties.getValue("big");
+        var bigK = bk instanceof Number ? bk as Number : 15;
         var pf = Graphics.FONT_NUMBER_HOT, ph = dc.getFontHeight(pf);
+        var bv = _pow >= 0 ? _pow.toString() : "--", bl = "W";
+        if (bigK != 15) { var c0 = cell(bigK); bv = c0[0] as String; bl = c0[1] as String; }
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, y - ph / 8, pf, _pow >= 0 ? _pow.toString() : "--", Graphics.TEXT_JUSTIFY_CENTER);
-        var pw = dc.getTextWidthInPixels(_pow >= 0 ? _pow.toString() : "--", pf);
-        dc.setColor(z >= 0 ? ZONE_COLORS[z] : dim, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2 + pw / 2 + 4, y + ph / 2 - xh, Graphics.FONT_SMALL, z >= 0 ? "Z" + (z + 1).toString() : "", Graphics.TEXT_JUSTIFY_LEFT);
-        dc.setColor(dim, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2 + pw / 2 + 4, y + ph / 2, xf, "W", Graphics.TEXT_JUSTIFY_LEFT);
+        dc.drawText(w / 2, y - ph / 8, pf, bv, Graphics.TEXT_JUSTIFY_CENTER);
+        var pw = dc.getTextWidthInPixels(bv, pf);
+        if (bigK == 15) {
+            dc.setColor(z >= 0 ? ZONE_COLORS[z] : dim, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2 + pw / 2 + 4, y + ph / 2 - xh, Graphics.FONT_SMALL, z >= 0 ? "Z" + (z + 1).toString() : "", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.setColor(dim, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2 + pw / 2 + 4, y + ph / 2, xf, bl, Graphics.TEXT_JUSTIFY_LEFT);
+        } else {
+            dc.setColor(dim, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2, y + ph - ph / 4, xf, bl, Graphics.TEXT_JUSTIFY_CENTER);
+            y += xh / 2;
+        }
         y += ph - ph / 8;
 
         // 3. Cuadrícula de datos (2 columnas; 2 filas en reloj, 3 en Edge alto). El mensaje del directo nunca la tapa: sale en la franja TENAX.
@@ -573,7 +583,7 @@ class TenaxField extends WatchUi.DataField {
     // Recuadros que elige el usuario (ajustes del campo en Garmin Connect / Connect IQ): hasta 6.
     // 0 nada · 1 km que quedan · 2 hora de llegada · 3 km hechos · 4 tiempo · 5 velocidad · 6 velocidad media
     // 7 pulso · 8 cadencia · 9 pendiente · 10 desnivel acumulado · 11 tiempo de vuelta/bloque · 12 vatios de la vuelta
-    // 13 vatios medios · 14 altitud
+    // 13 vatios medios · 14 altitud · 15 vatios (3 s). Y un dato grande arriba (por defecto 15, con su zona).
     const SLOT_DEFAULTS = [1, 2, 11, 12, 7, 8] as Array<Number>;
     private function gridCells() as Array<Array> {
         var out = [] as Array<Array>;
@@ -605,6 +615,7 @@ class TenaxField extends WatchUi.DataField {
         if (k == 11) { return [clock(_lapSec), (_workout ? "BLOQUE " : "VUELTA ") + _lapN.toString()]; }
         if (k == 12) { return [_lapPow.toString(), "W VUELTA"]; }
         if (k == 13) { return [_avgPow.toString(), "W MEDIOS"]; }
+        if (k == 15) { return [_pow >= 0 ? _pow.toString() : "--", "W 3 S"]; }
         return [_alt > -999 ? _alt.toString() : "--", "ALTITUD"];
     }
 

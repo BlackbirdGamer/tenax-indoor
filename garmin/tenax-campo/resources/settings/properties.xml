@@ -1,6 +1,7 @@
 <properties>
     <property id="pushUrl" type="string"></property>
     <property id="ftp" type="number">220</property>
+    <property id="big" type="number">15</property>
     <property id="slot1" type="number">1</property>
     <property id="slot2" type="number">2</property>
     <property id="slot3" type="number">11</property>

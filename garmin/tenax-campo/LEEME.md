@@ -33,9 +33,9 @@ Según el hueco de pantalla se ve la versión pequeña (zona + vatios), mediana 
 4. **Guarda bien `developer_key.der`**: sin ella no se pueden publicar actualizaciones.
 
 ## Recuadros a tu gusto
-En los ajustes del campo eliges hasta 6 recuadros (en reloj redondo se ven 4; en pantallas pequeñas, menos) para que el perfil no quede pequeño: km que quedan, hora de llegada, km hechos, tiempo, velocidad, velocidad media, pulso, cadencia, pendiente, desnivel acumulado, tiempo de la vuelta o bloque, vatios de la vuelta, vatios medios o altitud. «Nada» deja el hueco libre y el perfil crece.
+En los ajustes del campo eliges 1 dato grande (por defecto, vatios de 3 s con su zona) y hasta 6 recuadros pequeños (en reloj redondo se ven 4; en pantallas pequeñas, menos) para que el perfil no quede pequeño: km que quedan, hora de llegada, km hechos, tiempo, velocidad, velocidad media, pulso, cadencia, pendiente, desnivel acumulado, tiempo de la vuelta o bloque, vatios de la vuelta, vatios medios o altitud. «Nada» deja el hueco libre y el perfil crece.
 
 ## Ajustes del campo (desde Garmin Connect en el móvil)
 - **Enlace de tu canal**: cópialo de TENAX › Live (el mismo que usa el campo TENAX Live).
 - **Tu FTP**.
-- **Recuadro 1 a 6**: qué dato va en cada uno.
+- **Dato grande** y **Recuadro 1 a 6**: qué dato va en cada uno.
