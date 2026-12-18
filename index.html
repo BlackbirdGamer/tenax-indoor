@@ -13,15 +13,16 @@
   <link href="https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="css/style.css?v=203" rel="stylesheet" />
-  <link href="css/mobile.css?v=203" rel="stylesheet" />
-  <link href="css/update.css?v=203" rel="stylesheet" />
-  <link href="css/achv.css?v=203" rel="stylesheet" />
-  <link href="css/shell.css?v=203" rel="stylesheet" />
-  <link href="css/account.css?v=203" rel="stylesheet" />
-  <link href="css/rings.css?v=203" rel="stylesheet" />
-  <script src="js/mobile.js?v=203"></script>
-  <link href="css/compe.css?v=203" rel="stylesheet" />
+  <link href="css/style.css?v=204" rel="stylesheet" />
+  <link href="css/mobile.css?v=204" rel="stylesheet" />
+  <link href="css/update.css?v=204" rel="stylesheet" />
+  <link href="css/achv.css?v=204" rel="stylesheet" />
+  <link href="css/shell.css?v=204" rel="stylesheet" />
+  <link href="css/account.css?v=204" rel="stylesheet" />
+  <link href="css/rings.css?v=204" rel="stylesheet" />
+  <script src="js/mobile.js?v=204"></script>
+  <link href="css/compe.css?v=204" rel="stylesheet" />
+  <link href="css/online.css?v=204" rel="stylesheet" />
 </head>
 <body>
   <div id="cesium"></div>
@@ -192,6 +193,17 @@
       <div id="pg-route" class="page" hidden>
         <button class="back" data-go="home">‹ Inicio</button>
         <h2 class="ptitle">Entrenar en ruta</h2>
+        <div id="on-card" class="on-card" hidden>
+          <div class="on-head">
+            <span class="on-title"><i class="dot"></i><b>Online</b><small id="on-total"></small></span>
+            <label class="on-switch"><input type="checkbox" id="on-toggle" /><span>Rodar online</span></label>
+          </div>
+          <p class="small mut on-what" id="on-what">Con «Rodar online», al salir a una ruta ves a quien esté pedaleando en ella en ese momento, y ellos a ti. No hay que crear ni buscar salas: la sala es la ruta. Solo se comparte tu apodo, tu país, tu equipación y por dónde vas del recorrido.</p>
+          <label class="fld on-name" id="on-name-f" hidden>Tu apodo<input id="on-name" type="text" maxlength="24" autocomplete="nickname" placeholder="Como quieres que te vean" /></label>
+          <p id="on-who" class="small on-who"></p>
+          <div id="on-now" class="on-now"></div>
+          <div id="on-meets"></div>
+        </div>
         <div class="seg">
           <button data-tab="app" aria-pressed="true">Rutas de la app</button>
           <button data-tab="mine" aria-pressed="false">Mis rutas</button>
@@ -256,6 +268,16 @@
           <span class="tag">Ruta elegida</span>
           <h3 id="rd-name"></h3>
           <p id="route-status" class="mut">Elige una ruta</p>
+          <div id="on-route" class="on-route" hidden>
+            <p id="on-route-n" class="small"></p>
+            <div id="on-route-meets"></div>
+            <button type="button" id="on-meet-new" class="ghost on-meet-new">Programar una salida en grupo en esta ruta</button>
+            <div id="on-meet-form" class="on-meet-form" hidden>
+              <label class="fld">Día y hora de la salida<input id="on-meet-at" type="datetime-local" /></label>
+              <button type="button" id="on-meet-ok" class="go">Crear salida</button>
+              <p class="small mut">A esa hora, quienes hayan pulsado «Entrar» esperan juntos en la línea y arrancan todos a la vez. En una salida en grupo no hay rivales simulados.</p>
+            </div>
+          </div>
           <p id="rd-planet" class="mut rd-planet" hidden></p>
           <div id="rd-workout" class="rd-workout" hidden><span>Entrenamiento ERG: <b id="rd-wk-name"></b></span><button id="rd-wk-clear" class="link-btn">Quitar (rodar con la pendiente)</button></div>
           <label class="fld gfx">Gráficos
@@ -725,6 +747,8 @@
 
   <section id="hud" hidden>
     <div id="live-badge" class="live-badge" hidden><i></i><b>EN DIRECTO</b><span id="live-viewers"></span></div>
+    <div id="on-chip" class="on-chip" hidden></div>
+    <div id="on-hold" class="on-hold" hidden><small>Salida en grupo</small><b id="on-hold-t">0:00</b><span id="on-hold-n">Calienta: arrancáis todos a la vez</span></div>
     <div class="panel left">
       <div id="race-chip" class="race-chip" hidden></div>
       <div id="place-tag" class="place-tag" hidden><div class="pt-event" id="pt-event"></div><div class="pt-town" id="pt-town"></div><div class="pt-street" id="pt-street"></div></div>
@@ -937,9 +961,9 @@
   </section>
 
   <div id="toast"></div>
-  <script type="module" src="js/account.js?v=203"></script>
-  <script type="module" src="js/app.js?v=203"></script>
-  <script src="js/update.js?v=203" defer></script>
-  <script src="js/shell.js?v=203" defer></script>
+  <script type="module" src="js/account.js?v=204"></script>
+  <script type="module" src="js/app.js?v=204"></script>
+  <script src="js/update.js?v=204" defer></script>
+  <script src="js/shell.js?v=204" defer></script>
 </body>
 </html>

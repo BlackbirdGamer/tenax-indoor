@@ -6,17 +6,20 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
-import { RIDER_PARAMS, coastCrank } from './rider-params.js?v=203';
-import { applyKit } from './kit.js?v=203';
-import { drawFlag } from './flags.js?v=203';
+import { RIDER_PARAMS, riderSet, coastCrank } from './rider-params.js?v=204';
+import { applyKit } from './kit.js?v=204';
+import { drawFlag } from './flags.js?v=204';
 
 const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
 export class Peloton3D {
   constructor(scene, teams, kind, mobile) {
     this.s = scene;            // SceneCartoon
-    this.teams = teams;        // [{ equip }]
+    this.teams = [...teams];   // [{ equip, sex? }] (los ciclistas online añaden los suyos sobre la marcha: addTeam)
     this.kind = kind;
+    this.p = RIDER_PARAMS[kind] || RIDER_PARAMS.carretera;
+    this.bufs = new Map();     // archivo del modelo → su contenido (hombre y mujer)
+    this.tplAnims = [];
     this.cap = mobile ? 8 : 16;
     this.range = mobile ? 160 : 240;
     this.tpl = new Array(teams.length).fill(null);
@@ -28,31 +31,38 @@ export class Peloton3D {
     this.shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.2, depthWrite: false });
     this.shadowGeo = new THREE.CircleGeometry(1, 16);
     this.dead = false;
-    this._load();
+    // Las copias de cada equipo se preparan de una en una (la grupeta, que va pegada al usuario, la primera)
+    const order = this.teams.map((_, i) => i).sort((a, b) => (this.teams[b].mine ? 1 : 0) - (this.teams[a].mine ? 1 : 0));
+    this.chain = Promise.resolve();
+    for (const ti of order) this._queue(ti);
   }
 
-  // Las copias de cada equipo se preparan de una en una (la grupeta, que va pegada al usuario, la primera)
-  async _load() {
-    const p = RIDER_PARAMS[this.kind] || RIDER_PARAMS.carretera;
-    this.p = p;
-    let buf;
-    try {
-      const r = await fetch(`models/${p.model}?v=${p.v}`);
-      buf = await r.arrayBuffer();
-    } catch (e) { console.warn('Rivales: sin modelo', e); return; }
-    const order = this.teams.map((_, i) => i).sort((a, b) => (this.teams[b].mine ? 1 : 0) - (this.teams[a].mine ? 1 : 0));
-    for (const ti of order) {
-      if (this.dead) return;
-      try {
-        const gltf = await new GLTFLoader().parseAsync(buf.slice(0), '');
-        const root = gltf.scene;
-        root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; if (o.material) o.material.envMapIntensity = 0.35; } });
-        await applyKit(root, this.teams[ti].equip, this.kind);
-        this.anims = this.anims || gltf.animations;
-        this.tpl[ti] = root;
-      } catch (e) { console.warn('Rivales: equipo', ti, e); }
-      await new Promise((r) => setTimeout(r, 30)); // deja respirar a la escena entre equipo y equipo
-    }
+  // Un equipo más con la partida empezada (un ciclista online que llega). Devuelve su número.
+  addTeam(team) {
+    const ti = this.teams.push(team) - 1;
+    this.tpl.push(null); this.free.push([]);
+    this._queue(ti);
+    return ti;
+  }
+  _queue(ti) { this.chain = this.chain.then(() => this._loadTeam(ti)).catch((e) => console.warn('Rivales: equipo', ti, e)); }
+  _buffer(url) {
+    if (!this.bufs.has(url)) this.bufs.set(url, fetch(url).then((r) => { if (!r.ok) throw new Error('modelo ' + r.status); return r.arrayBuffer(); }));
+    return this.bufs.get(url);
+  }
+  async _loadTeam(ti) {
+    if (this.dead) return;
+    const team = this.teams[ti];
+    const url = team.sex ? riderSet(this.kind, team.sex).url : `models/${this.p.model}?v=${this.p.v}`;
+    const buf = await this._buffer(url);
+    if (this.dead) return;
+    const gltf = await new GLTFLoader().parseAsync(buf.slice(0), '');
+    const root = gltf.scene;
+    root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; if (o.material) o.material.envMapIntensity = 0.35; } });
+    await applyKit(root, team.equip, this.kind);
+    if (this.dead) return;
+    this.tplAnims[ti] = gltf.animations;
+    this.tpl[ti] = root;
+    await new Promise((r) => setTimeout(r, 30)); // deja respirar a la escena entre equipo y equipo
   }
 
   _make(ti) {
@@ -73,10 +83,11 @@ export class Peloton3D {
     const nodes = {};
     model.traverse((o) => { if (o.name) nodes[o.name] = o; });
     let mixer = null, t0 = 0, len = 1;
-    if (this.anims?.length) {
+    const anims = this.tplAnims[ti];
+    if (anims?.length) {
       mixer = new THREE.AnimationMixer(model);
       let a = Infinity, b = 0;
-      for (const clip of this.anims) {
+      for (const clip of anims) {
         mixer.clipAction(clip).play();
         for (const tr of clip.tracks) { a = Math.min(a, tr.times[0]); b = Math.max(b, tr.times[tr.times.length - 1]); }
       }
@@ -92,18 +103,21 @@ export class Peloton3D {
   }
 
   _paintLabel(it, o) {
-    const who = o.name + '|' + o.country;
+    const who = o.name + '|' + o.country + (o.online ? '|on' : '');
     if (it.who === who) return;
     it.who = who;
     const c = it.cv.getContext('2d');
     c.clearRect(0, 0, 256, 48);
     c.font = '600 21px system-ui, sans-serif';
-    const tw = Math.min(190, c.measureText(o.name).width), w = tw + 30 + 26, x0 = (256 - w) / 2;
+    // los ciclistas online (personas de verdad) llevan un punto verde delante de la bandera
+    const dot = o.online ? 16 : 0, max = 190 - dot;
+    const tw = Math.min(max, c.measureText(o.name).width), w = tw + 30 + 26 + dot, x0 = (256 - w) / 2;
     c.fillStyle = 'rgba(18,22,26,.55)';
     c.beginPath(); c.roundRect(x0, 8, w, 32, 16); c.fill();
-    drawFlag(c, o.country, x0 + 11, 16, 24, 16);
+    if (dot) { c.fillStyle = '#7ddc6a'; c.beginPath(); c.arc(x0 + 15, 24, 5, 0, 6.3); c.fill(); }
+    if (o.country) drawFlag(c, o.country, x0 + 11 + dot, 16, 24, 16);
     c.fillStyle = 'rgba(255,255,255,.95)';
-    c.fillText(o.name, x0 + 43, 31, 190);
+    c.fillText(o.name, x0 + (o.country ? 43 : 14) + dot, 31, max);
     it.tex.needsUpdate = true;
   }
 

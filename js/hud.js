@@ -1,6 +1,6 @@
 // HUD: valores en pantalla, minimapa, perfil de los próximos 2 km y perfil completo.
-import { gradeColor } from './gpx.js?v=203';
-import { powerZone, fmtTime } from './metrics.js?v=203';
+import { gradeColor } from './gpx.js?v=204';
+import { powerZone, fmtTime } from './metrics.js?v=204';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (x, d = 0) => (Number.isFinite(x) ? x.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–');
@@ -218,7 +218,7 @@ Hud.prototype.board = function (b) {
     return (s > 0 ? '▲ ' : '▼ ') + (m ? `${m}:${ss}` : `0:${ss}`);
   };
   $('rd-pos').textContent = `${b.pos}º de ${b.total}`;
-  $('rd-list').innerHTML = b.rows.map((r) => `<li class="${r.me ? 'me' : r.gap > 0 ? 'ahead' : 'behind'}${r.mate ? ' mate' : ''}">
+  $('rd-list').innerHTML = b.rows.map((r) => `<li class="${r.me ? 'me' : r.gap > 0 ? 'ahead' : 'behind'}${r.mate ? ' mate' : ''}${r.online ? ' online' : ''}">
     <span class="rd-place">${r.place}</span>
     <span class="rd-who"><b>${r.name}</b>${r.flag ? `<i>${r.flag}</i>` : ''}</span>
     <span class="rd-gap">${r.me ? '' : gap(r.gap)}</span>
