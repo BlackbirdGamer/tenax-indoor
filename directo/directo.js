@@ -4,9 +4,10 @@
 // Mapa: MapLibre GL + satélite de Esri + relieve Terrarium (AWS Open Data). Nada de esto necesita claves.
 import { TENAX_BRIDGE } from '../js/connect.js?v=145';
 import { PlaceNamer } from '../js/places.js?v=126';
+import { initChat } from './chat.js?v=1';
 import { PLANETS, PLANET_ROUTES, loadPlanetWindow, planetMap } from '../js/planets.js?v=190';
 
-const LIVE_VERSION = 'v1.7'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
+const LIVE_VERSION = 'v1.8'; // súbela en cada cambio de esta web: el botón «Actualizar» la compara con la publicada
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 const ownBridge = (() => { try { return JSON.parse(localStorage.getItem('rodillo3d.settings') || '{}').workerUrl || ''; } catch { return ''; } })();
@@ -45,7 +46,11 @@ function onMsg(m) {
   else if (m.t === 'hello') startWatch(m);
   else if (m.t === 's') liveState(m);
   else if (m.t === 'trail') onTrail(m.pts || []);
-  else if (m.t === 'cheer') cheerFx(m.name, m.k);
+  else if (m.t === 'cheer') { cheerFx(m.name, m.k); chat.cheer(m); }
+  else if (m.t === 'chat') chat.msg(m);
+  else if (m.t === 'chatlog') chat.log(m);
+  else if (m.t === 'chatno') chat.no(m);
+  else if (m.t === 'chatmod') chat.mod(m);
   else if (m.t === 'off') offline('Ahora no está entrenando', 'Deja esta página abierta: el directo empezará solo cuando se suba al rodillo.');
   else if (m.t === 'end') offline('El entrenamiento ha terminado', 'Si vuelve a entrenar, el directo aparecerá aquí solo.');
 }
@@ -87,6 +92,9 @@ function route(id) {
 }
 $('demo').onclick = () => go('demo');
 $('demo-race').onclick = () => go('demo-carrera');
+
+// ---------- chat del directo (chat.js): lo ven todos y queda guardado para el ciclista ----------
+const chat = initChat({ $, send: (o) => { if (sock?.readyState !== 1) return false; sock.send(JSON.stringify(o)); return true; }, demo: () => !!demoTimer });
 
 // ---------- ánimos: llegan al directo de todos y, con el campo de datos TENAX, le vibra el reloj ----------
 const CHEER_KEY = 'tenax.live.name';
@@ -183,7 +191,7 @@ function resetWatch() {
   for (const k of ['p', 'hr', 'v', 'cad', 'g', 'el']) $('t-' + k).textContent = '–';
   $('msg').hidden = true;
   $('race').hidden = true; $('w-bib').hidden = true; $('watch').classList.remove('racing');
-  $('cheer').hidden = true;
+  $('cheer').hidden = true; chat.show(false); chat.reset();
   marker?.remove();
   setState('off', 'Conectando…');
 }
@@ -196,7 +204,7 @@ function setState(kind, text) {
 
 function offline(title, txt) {
   setState('off', 'SIN DIRECTO');
-  $('cheer').hidden = true;
+  $('cheer').hidden = true; chat.show(false);
   $('msg').innerHTML = `<b>${esc(title)}</b>${esc(txt)}`;
   $('msg').hidden = false;
   if (!cur) $('w-name').textContent = 'Canal TENAX Live';
@@ -227,7 +235,7 @@ function startWatch(m) {
   $('w-jersey').innerHTML = jerseySvg(m.kit);
   $('t-tot').textContent = fmt1(m.route.total / 1000);
   $('msg').hidden = true;
-  $('cheer').hidden = false;
+  $('cheer').hidden = false; chat.show(true);
   setState('live', 'EN DIRECTO');
   marker.getElement().querySelector('.rmark').style.background = m.kit?.m || '#4b5320';
   marker.getElement().querySelector('.rmark').innerHTML = jerseySvg({ m: '#ffffff', a: m.kit?.a });
