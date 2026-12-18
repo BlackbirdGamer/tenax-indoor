@@ -1,6 +1,9 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.117", "fecha": "2026-12-18", "novedades": [
+      "Inicio enseña siempre la bici equipada en la tienda, también la de serie (antes podía salir la de montaña)."
+    ] },
     { "version": "v0.9.116", "fecha": "2026-12-18", "novedades": [
       "En Inicio, junto al ciclista sale la bici que tienes equipada en la tienda (la última que compraste o equipaste)."
     ] },
