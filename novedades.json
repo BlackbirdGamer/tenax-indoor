@@ -1,11 +1,14 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
-    { "version": "v0.9.131", "fecha": "2026-12-18", "novedades": [
+    { "version": "v0.9.132", "fecha": "2026-12-18", "novedades": [
       "Modo online: activa «Rodar online» en «Entrenar en ruta» y verás a quien esté pedaleando en tu misma ruta en ese momento, con su nombre, su bandera y su equipación. Sin crear ni buscar salas",
       "Junto a cada ruta aparece cuánta gente hay online en ella, y arriba la lista de rutas con gente ahora mismo",
       "Salidas en grupo: queda a una hora en una ruta; quienes entren esperan juntos en la línea y arrancan todos a la vez",
       "El aviso «EN DIRECTO» ya solo se ve cuando de verdad estás emitiendo con TENAX Live"
+    ] },
+    { "version": "v0.9.131", "fecha": "2026-12-18", "novedades": [
+      "Arreglado: al entrar con tu cuenta en un aparato nuevo, ahora se respetan el canal del directo y los ajustes que ya tenías en la cuenta"
     ] },
     { "version": "v0.9.130", "fecha": "2026-12-18", "novedades": [
       "Los pueblos cobran vida de noche: ventanas que se encienden una a una y farolas con su círculo de luz en la acera.",
