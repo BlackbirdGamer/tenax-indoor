@@ -1,6 +1,9 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.142", "fecha": "2026-12-19", "novedades": [
+      "Visor: desde «Cuesta del Cachondeo: la foto con el Puente Nuevo» la vista queda centrada en el puente"
+    ] },
     { "version": "v0.9.141", "fecha": "2026-12-19", "novedades": [
       "TENAX Live: el botón de tu recorrido se llama «Guardar». Sin dorsal ni hora se guarda como Entrenamiento y con ellos, como Carrera; tus espectadores lo ven igual"
     ] },

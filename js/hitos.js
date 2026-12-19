@@ -16,7 +16,7 @@
 // Las rutas sin sitios investigados no se quedan vacías: routePlaces() añade siempre la salida, la meta, el
 // punto más alto, los modelos de emblems.js que haya en la ruta y las subidas más grandes.
 
-import { EMBLEMS } from './emblems.js?v=216';
+import { EMBLEMS } from './emblems.js?v=217';
 
 export const HITOS = [
   // --- 101 km de La Legión (Ronda). Fuentes: recorrido oficial publicado en prensa (Málaga Hoy, 2022-2026),
@@ -34,7 +34,7 @@ export const HITOS = [
   // Dato de Terreno 3D: km 100,30 del GPX 2025, 411 m al oeste del puente. Aquí se hacen la foto con el
   // Puente Nuevo a la espalda (allí van el fotógrafo y el grupo posando).
   { id: 'fotografo-cachondeo', name: 'Cuesta del Cachondeo: la foto con el Puente Nuevo', lat: 36.740724, lon: -5.170457, r: 60, pass: -1,
-    look: [36.74085, -5.16585], up: 11 },
+    look: [36.74085, -5.16585], up: 15 },
 
   // --- Novelda (Alicante). Posición: OpenStreetMap (way «Castell de la Mola», 38.40843, -0.79284); el santuario está
   //     pegado al castillo. Apuntado por Comentarista (18-dic-2026) para la salida Novelda-Sagraja del CEO.

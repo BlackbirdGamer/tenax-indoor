@@ -6,9 +6,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
-import { RIDER_PARAMS, riderSet, coastCrank } from './rider-params.js?v=216';
-import { applyKit } from './kit.js?v=216';
-import { drawFlag } from './flags.js?v=216';
+import { RIDER_PARAMS, riderSet, coastCrank } from './rider-params.js?v=217';
+import { applyKit } from './kit.js?v=217';
+import { drawFlag } from './flags.js?v=217';
 
 const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 

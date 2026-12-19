@@ -8,9 +8,9 @@
 //
 // Movimiento: los datos llegan cada 2 s y a veces a trompicones. Cada ciclista se mueve solo con su última
 // velocidad y la diferencia con lo que dice el puente se corrige poco a poco, sin saltos ni marcha atrás.
-import { liveIdentity } from './live.js?v=216';
-import { ITEM, ITEMS } from './shop-data.js?v=216';
-import { country3, gridSlot } from './compe.js?v=216';
+import { liveIdentity } from './live.js?v=217';
+import { ITEM, ITEMS } from './shop-data.js?v=217';
+import { country3, gridSlot } from './compe.js?v=217';
 
 const CFG_KEY = 'rodillo3d.online', KEYS_KEY = 'rodillo3d.onlineKeys', MEETS_KEY = 'rodillo3d.onlineMeets';
 const SEND_MS = 2000, SEND_PAUSED_MS = 5000;
