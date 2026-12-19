@@ -4,9 +4,9 @@
 // delante, lo que le falta por subir y su llegada estimada. Vale con el botón de exterior (GPS del móvil) y con
 // los GPS y relojes (el puente guarda la carrera junto al enlace del dispositivo).
 // Se aplica desde 12 h antes de la salida hasta 24 h después; sin fecha, hasta que se quite.
-import { parseGpx, fillMissingElevation, buildRoute } from './gpx.js?v=215';
-import { parseFit, parseTcxActivity } from './activity.js?v=215';
-import { routePoints } from './live.js?v=215';
+import { parseGpx, fillMissingElevation, buildRoute } from './gpx.js?v=216';
+import { parseFit, parseTcxActivity } from './activity.js?v=216';
+import { routePoints } from './live.js?v=216';
 
 const KEY = 'rodillo3d.liveRace';
 const BEFORE = 12 * 3600e3, AFTER = 24 * 3600e3;
@@ -68,7 +68,9 @@ export function initRaceUI({ $, toast = () => {}, defaultName = () => '', onChan
   const render = () => {
     const r = loadRace(), act = activeRace();
     $('race-clear').hidden = !r;
-    $('race-save').textContent = r?.pts?.length ? 'Guardar carrera' : 'Guardar carrera (falta el track)';
+    const tr = isTraining(r), what = tr ? 'entrenamiento' : 'carrera';
+    $('race-save').textContent = r?.pts?.length ? 'Guardar' : 'Guardar (falta el track)';
+    $('race-clear').textContent = tr ? 'Quitar entrenamiento' : 'Quitar carrera';
     $('race-file-tx').textContent = r?.pts?.length ? 'Cambiar el track' : 'Cargar el track (GPX, FIT o TCX)';
     const card = $('race-card');
     if (!r?.pts?.length) {
@@ -78,12 +80,13 @@ export function initRaceUI({ $, toast = () => {}, defaultName = () => '', onChan
     }
     card.hidden = false;
     const when = r.start ? new Date(r.start).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-    card.innerHTML = `<div><b>🏁 ${esc(r.event || 'Carrera o evento')}</b>${r.bib ? ` <i class="race-bib">Dorsal ${esc(r.bib)}</i>` : ''}</div>` +
+    card.innerHTML = `<div><b>${tr ? '🚴' : '🏁'} ${esc(r.event || (tr ? 'Entrenamiento' : 'Carrera o evento'))}</b><i class="race-bib">${tr ? 'Entrenamiento' : 'Carrera'}</i>${r.bib ? ` <i class="race-bib">Dorsal ${esc(r.bib)}</i>` : ''}</div>` +
       `<span>${esc(r.track)} · ${fmt1(r.total / 1000)} km · +${Math.round(r.gain || 0).toLocaleString('es-ES')} m${when ? ' · salida ' + esc(when) : ''}</span>`;
     $('race-state').textContent = act
-      ? 'Lista: al empezar un directo en exterior (botón de arriba o tu GPS o reloj) te verán sobre este recorrido. En carrera no hay zona privada.'
+      ? 'Lista: al empezar un directo en exterior (botón de arriba o tu GPS o reloj) te verán sobre este recorrido. Con track no hay zona privada.'
       : r.start && Date.now() < r.start ? 'Guardada. Se activará sola 12 horas antes de la salida; hasta entonces tus salidas se emiten como siempre.'
         : 'Esta carrera ya pasó: tus salidas se emiten como siempre. Quítala o pon otra.';
+    if (tr && act) $('race-state').textContent += ' Sin hora de salida vale para todas tus salidas hasta que lo quites.';
   };
   const save = (patch) => {
     const r = { ...(loadRace() || {}), ...patch };
@@ -105,11 +108,11 @@ export function initRaceUI({ $, toast = () => {}, defaultName = () => '', onChan
     const base = $('race-state').textContent;
     $('race-state').textContent = 'Guardando…';
     let res; try { res = await onSave(r); } catch (e) { res = { error: e.message }; }
-    const warn = !r.start ? ' Ojo: no has puesto día y hora de salida.' : '';
-    $('race-state').textContent = res?.ok ? '✅ Carrera guardada en este aparato y en el servidor del directo: ya vale para Traccar y relojes. ' + base + warn
-      : res?.off ? '✅ Guardada en este aparato. Para que valga con Traccar, marca arriba «Autorizo emitir mis entrenamientos en directo» y pulsa Guardar otra vez.'
-        : '⚠️ Guardada en este aparato, pero no se pudo enviar al servidor del directo' + (res?.error ? ' (' + res.error + ')' : '') + '. Comprueba la conexión y pulsa Guardar otra vez.';
-    toast(res?.ok ? 'Carrera guardada' : 'Guardada solo en este aparato', 2500);
+    const tr = isTraining(r), warn = !tr && !r.start ? ' Ojo: no has puesto día y hora de salida.' : '';
+    $('race-state').textContent = res?.ok ? (tr ? '✅ Entrenamiento guardado' : '✅ Carrera guardada') + ' en este aparato y en el servidor del directo: ya vale para Traccar y relojes. ' + base + warn
+      : res?.off ? '✅ Guardado en este aparato. Para que valga con Traccar, marca arriba «Autorizo emitir mis entrenamientos en directo» y pulsa Guardar otra vez.'
+        : '⚠️ Guardado en este aparato, pero no se pudo enviar al servidor del directo' + (res?.error ? ' (' + res.error + ')' : '') + '. Comprueba la conexión y pulsa Guardar otra vez.';
+    toast(res?.ok ? (tr ? 'Guardado como entrenamiento' : 'Guardado como carrera') : 'Guardado solo en este aparato', 2500);
   };
   $('race-name').addEventListener('change', (e) => save({ name: e.target.value.trim().slice(0, 40) }));
   $('race-event').addEventListener('change', (e) => save({ event: e.target.value.trim().slice(0, 60) }));
@@ -128,8 +131,10 @@ export function initRaceUI({ $, toast = () => {}, defaultName = () => '', onChan
       toast(`Track cargado: ${fmt1(t.total / 1000)} km`, 2500);
     } catch (err) { $('race-state').textContent = 'No se pudo leer el track: ' + err.message; }
   });
-  $('race-clear').onclick = () => { saveRace(null); fill(); onChange(null); toast('Carrera quitada', 1800); };
+  $('race-clear').onclick = () => { const tr = isTraining(loadRace()); saveRace(null); fill(); onChange(null); toast(tr ? 'Entrenamiento quitado' : 'Carrera quitada', 1800); };
   fill();
   return { refresh: fill };
 }
+// Sin dorsal ni hora de salida es un entrenamiento con track; con alguno de los dos, una carrera (pedido del CEO)
+export const isTraining = (r) => !r?.bib && !r?.start;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
