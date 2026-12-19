@@ -1,0 +1,11 @@
+{
+  "name": "tenax-indoor",
+  "private": true,
+  "description": "Lista de control para Dependabot. La app NO se instala con npm: carga estas librerías desde el CDN (jsdelivr). Este archivo solo declara qué librerías y versiones usa para que GitHub avise si alguna tiene un fallo de seguridad conocido. Al cambiar una versión en el código, cambiarla también aquí.",
+  "dependencies": {
+    "cesium": "^1",
+    "maplibre-gl": "^5",
+    "qrcode-generator": "1.4.4",
+    "three": "0.170.0"
+  }
+}
