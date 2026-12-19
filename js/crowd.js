@@ -7,9 +7,10 @@
 // lee de una textura de huesos compartida (una fila por fotograma), así que el procesador no toca a nadie salvo a
 // los que andan y a los que llevan algo en la mano. Lejos se usa el cuerpo de 850 triángulos.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const URL = 'models/publico.bin?v=2';
+const URL = 'models/publico.bin?v=3';
+const BIKE_URL = 'models/bici_parada.glb?v=1';
 const SEXES = ['hombre', 'mujer'];
 export const CLIP_OF = { cheer: ['cheer2', 'cheer1', 'give'], wave: ['wave'], clap: ['clap'], idle: ['idle', 'idle2', 'arms'], give: ['offer'], walk: ['walk'], photo: ['photo', 'photo', 'photok'] };
 const time = { value: 0 }, rain = { value: 0 };
@@ -57,7 +58,7 @@ function parse(buf) {
   const boneTex = new THREE.DataTexture(tex, W, total, THREE.RGBAFormat, THREE.HalfFloatType);
   boneTex.minFilter = boneTex.magFilter = THREE.NearestFilter; boneTex.needsUpdate = true;
   const geo = {};
-  for (const sex of SEXES) geo[sex] = meta.bodies[sex].lods.map((L) => {
+  const mk = (lods) => lods.map((L) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(at(Float32Array, L.pos, L.n * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(at(Int8Array, L.nrm, L.n * 4), 4, true));
@@ -68,6 +69,11 @@ function parse(buf) {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.4);
     return g;
   });
+  for (const sex of SEXES) {
+    geo[sex] = mk(meta.bodies[sex].lods);
+    // ciclista parado: el mismo cuerpo con maillot, culote y zapatillas de ciclismo (comparte esqueleto y animaciones)
+    if (meta.kit?.[sex]) geo[sex + '_kit'] = mk(meta.kit[sex].lods);
+  }
   D = { meta, boneTex, rowOf, geo, hand, head, mat: makeMaterial(boneTex) };
   return D;
 }
@@ -132,70 +138,79 @@ function headBox(pos, ski, skw, HD) {
     if (ski[i * 4 + k] !== HD || skw[i * 4 + k] < 200) continue;
     idx.push(i); top = Math.max(top, pos[i * 3 + 1]); hw = Math.max(hw, Math.abs(pos[i * 3]));
   }
-  let z0 = 1e9, z1 = -1e9;
-  for (const i of idx) if (pos[i * 3 + 1] > top - 0.1) { z0 = Math.min(z0, pos[i * 3 + 2]); z1 = Math.max(z1, pos[i * 3 + 2]); }
-  return { top, hw, z0, z1 };
+  let z0 = 1e9, z1 = -1e9, bw = 0;
+  for (const i of idx) {
+    const y = pos[i * 3 + 1];
+    if (y > top - 0.1) { z0 = Math.min(z0, pos[i * 3 + 2]); z1 = Math.max(z1, pos[i * 3 + 2]); }
+    if (Math.abs(y - (top - 0.1)) < 0.012) bw = Math.max(bw, Math.abs(pos[i * 3])); // ancho 10 cm bajo la coronilla, como gear.js
+  }
+  return { top, hw: bw || hw, z0, z1, zc: (z0 + z1) / 2 };
 }
 
-// CICLISTAS PARADOS (p.cyclist; pedido del CEO para la foto de la cuesta del Cachondeo): la misma gente, vestida de
-// ciclista. Maillot de manga corta y culote los hace el shader (mismas prendas, cortadas); aquí el casco y la bici.
+// CICLISTAS PARADOS (p.cyclist; pedido del CEO para la foto de la cuesta del Cachondeo, rehecho el 19-dic con el
+// método de referencia medida): el cuerpo de ciclista de publico.bin (maillot y culote del ciclista de la app), el
+// casco con la MISMA forma que el del ciclista (gear.js: carcasa, borde y rejillas, a menos resolución) y la MISMA bici
+// del ciclista simplificada (tools/build_parked_bike.py -> models/bici_parada.glb).
 const HELMET = ['#f2f2ee', '#17181b', '#d93a32', '#ff6a13', '#2f6fd0', '#f2d21b', '#4b5320', '#e8eef2'];
 const FRAME = ['#d93a32', '#17181b', '#2f6fd0', '#f2f2ee', '#ff6a13', '#4b5320', '#3aa66b', '#8a8f96'];
-// Casco de ciclismo ventilado: media cáscara con el borde más bajo en la nuca y rejillas oscuras a lo largo
+// Casco de carretera: las medidas son las de gear.js (cabeza del ciclista en reposo, glTF con la cara hacia +z)
+const G_TOP = 1.8641536, G_HW = 0.085, G_HC = { y: 1.775, z: -0.108 }, G_HR = { x: 0.106, y: 0.103, z: 0.134 };
+const G_RIM = { front: 1.787, side: 1.768, back: 1.702 }, G_BACK = 0.07;
 function helmetGeometry(h) {
   if (h.helm) return h.helm;
-  const zc = (h.z0 + h.z1) / 2, rz = (h.z1 - h.z0) / 2 + 0.03, rx = h.hw + 0.016, ry = 0.118;
-  const g = new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI * 0.56).toNonIndexed();
-  const P = g.attributes.position, col = new Float32Array(P.count * 3);
-  for (let i = 0; i < P.count; i += 3) {
-    // rejillas: franjas a lo largo (de delante atrás), entre la coronilla y el borde
-    const cx = (P.getX(i) + P.getX(i + 1) + P.getX(i + 2)) / 3, cy = (P.getY(i) + P.getY(i + 1) + P.getY(i + 2)) / 3;
-    const vent = cy > 0.25 && cy < 0.93 && Math.abs(((Math.abs(cx) * 5.2) % 1) - 0.5) < 0.2;
-    for (let k = 0; k < 3; k++) col.fill(vent ? 0.05 : 1, (i + k) * 3, (i + k) * 3 + 3);
+  const s = h.hw / G_HW; // cabeza más pequeña (mujer): todo se escala desde la coronilla
+  const rimY = (f) => G_RIM.side + (f > 0 ? f * f * (G_RIM.front - G_RIM.side) : f * f * (G_RIM.back - G_RIM.side));
+  const pt = (u, t, k) => {
+    const phi = u * Math.PI * 2, f = Math.sin(phi);
+    const th = t * Math.acos(THREE.MathUtils.clamp((rimY(f) - G_HC.y) / G_HR.y, -0.98, 0.98));
+    const back = f < 0 ? f * f : 0, lz = G_HR.z * (1 + G_BACK * back);
+    const x = -Math.cos(phi) * Math.sin(th) * G_HR.x * k, y = G_HC.y + Math.cos(th) * G_HR.y * k - 0.004 * back * Math.sin(th), z = G_HC.z + f * Math.sin(th) * lz * k;
+    // de la cabeza del ciclista a la del público: mira hacia -z y se escala desde la coronilla
+    return [-x * s, h.top + (y - G_TOP) * s, h.zc - (z - G_HC.z) * s];
+  };
+  // rejillas como las de gear.js: surcos oscuros a lo largo, de delante atrás, entre la coronilla y el borde. Se da un
+  // valor por vértice (no por cara) para que el borde del surco salga suave y no a escalones (crítica del 19-dic)
+  const ss = (a, b, x) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const vent = (u, t) => { const f = Math.sin(u * Math.PI * 2), x = Math.cos(u * Math.PI * 2) * Math.sin(t * 1.4);
+    const d = Math.abs(((x * 2.6 + 0.5) % 1 + 1) % 1 - 0.5); // distancia al centro del surco
+    const on = ss(0.14, 0.24, t) * (1 - ss(0.72, 0.82, t)) * (1 - ss(0.72, 0.86, Math.abs(f)));
+    return 1 - 0.92 * on * (1 - ss(0.1, 0.16, d)); };
+  const NU = 72, NT = 18, pos = [], col = [];
+  const quad = (P, K) => { for (const k of [0, 1, 2, 1, 3, 2]) { pos.push(...P[k]); col.push(K[k], K[k], K[k]); } };
+  for (let j = 0; j < NT; j++) for (let i = 0; i < NU; i++) { // carcasa
+    const u0 = i / NU, u1 = (i + 1) / NU, t0 = j / NT, t1 = (j + 1) / NT;
+    quad([pt(u0, t0, 1), pt(u1, t0, 1), pt(u0, t1, 1), pt(u1, t1, 1)], [vent(u0, t0), vent(u1, t0), vent(u0, t1), vent(u1, t1)]);
   }
-  for (let i = 0; i < P.count; i++) {
-    const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
-    const tail = z > 0 ? 1 + 0.12 * z : 1; // algo más largo por detrás
-    P.setXYZ(i, x * rx, y * ry - Math.max(0, z) * 0.035 + Math.max(0, -z) * 0.012, z * rz * tail);
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.translate(0, h.top - 0.098, zc);
-  g.computeVertexNormals();
+  for (let i = 0; i < NU; i++) { const u0 = i / NU, u1 = (i + 1) / NU; // canto inferior negro (grosor del casco)
+    quad([pt(u0, 1, 1), pt(u1, 1, 1), pt(u0, 1, 0.9), pt(u1, 1, 0.9)], [0.05, 0.05, 0.05, 0.05]); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals(); g.computeBoundingSphere();
   return (h.helm = g);
 }
-// Bici parada (sin ciclista), de frente a -z. kind: 'mtb' (rueda gorda, manillar plano) o 'road'.
-const _bike = {};
-function bikeGeometry(kind) {
-  if (_bike[kind]) return _bike[kind];
-  const mtb = kind !== 'road', R = mtb ? 0.36 : 0.335, tyre = mtb ? 0.033 : 0.014, parts = [];
-  const paint = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); parts.push(g.index ? g.toNonIndexed() : g); };
-  const FR = [1, 1, 1], BLK = [0.02, 0.02, 0.022], GRY = [0.3, 0.31, 0.33];
-  const tube = (a, b, r, c) => {
-    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), g = new THREE.CylinderGeometry(r, r, d.length(), 6, 1, true);
-    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(THREE.Object3D.DEFAULT_UP, d.clone().normalize())); g.translate(...A.add(B).multiplyScalar(0.5).toArray()); paint(g, c);
-  };
-  const zr = 0.53, zf = -0.55, bb = [0, 0.3, 0.1], seat = [0, 0.8, 0.26], headT = [0, mtb ? 0.86 : 0.84, -0.36], headB = [0, 0.72, -0.4];
-  for (const z of [zr, zf]) {
-    const w = new THREE.TorusGeometry(R - tyre, tyre, 6, 20); w.rotateY(Math.PI / 2); w.translate(0, R, z); paint(w, BLK);
-    const rim = new THREE.TorusGeometry(R - tyre * 2 - 0.008, 0.008, 4, 20); rim.rotateY(Math.PI / 2); rim.translate(0, R, z); paint(rim, GRY);
-    for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI; tube([0, R + Math.sin(a) * (R - tyre * 2), z + Math.cos(a) * (R - tyre * 2)], [0, R - Math.sin(a) * (R - tyre * 2), z - Math.cos(a) * (R - tyre * 2)], 0.0025, GRY); }
+let bikeGeo = null, bikeLoading = null;
+const loadBikes = () => (bikeLoading ||= new GLTFLoader().loadAsync(BIKE_URL).then((gl) => {
+  bikeGeo = {};
+  gl.scene.traverse((o) => { if (o.isMesh) bikeGeo[o.name] = o.geometry; });
+  // bici tumbada en el suelo (lo normal en una parada: las de carrera no llevan pata de cabra). Se apoya en el puño del
+  // manillar, el pedal y el canto de las ruedas: ángulo medido para que el puño y la rueda toquen el suelo a la vez
+  // (montaña 70°, carretera 78°) y altura para que nada quede bajo el suelo.
+  for (const [kind, deg] of [['mtb', 70], ['road', 78]]) {
+    const a = THREE.MathUtils.degToRad(deg), ca = Math.cos(a), sa = Math.sin(a);
+    let low = 0;
+    for (const part of ['frame', 'rest']) {
+      const P = bikeGeo[kind + '_' + part]?.attributes.position;
+      for (let i = 0; P && i < P.count; i++) low = Math.min(low, -P.getX(i) * sa + P.getY(i) * ca);
+    }
+    bikeGeo[kind + '_lie'] = { a, lift: -low };
   }
-  const t = mtb ? 0.021 : 0.016;
-  tube(bb, [0, 0.9, 0.29], t, FR); tube(seat, headT, t, FR); tube(bb, headB, t * 1.2, FR); tube(headB, [0, headT[1] + 0.05, headT[2] + 0.012], t * 1.1, FR);
-  for (const x of [-0.05, 0.05]) { tube([x * 0.6, bb[1], bb[2]], [x, R, zr], 0.011, FR); tube([x * 0.3, seat[1] - 0.03, seat[2]], [x, R, zr], 0.009, FR); tube([x, headB[1], headB[2]], [x, R, zf], mtb ? 0.018 : 0.012, mtb ? BLK : FR); }
-  const sad = new THREE.BoxGeometry(0.13, 0.035, 0.26); sad.translate(0, 0.92, 0.3); paint(sad, BLK);
-  const barY = headT[1] + 0.07, barZ = headT[2] - 0.07;
-  tube([0, headT[1] + 0.05, headT[2] + 0.012], [0, barY, barZ], 0.014, BLK);
-  if (mtb) tube([-0.33, barY + 0.01, barZ + 0.02], [0.33, barY + 0.01, barZ + 0.02], 0.012, BLK);
-  else { tube([-0.2, barY, barZ], [0.2, barY, barZ], 0.011, BLK); for (const x of [-0.2, 0.2]) { tube([x, barY, barZ], [x, barY - 0.02, barZ - 0.09], 0.011, BLK); tube([x, barY - 0.02, barZ - 0.09], [x, barY - 0.13, barZ - 0.03], 0.011, BLK); } }
-  const ring = new THREE.CylinderGeometry(0.09, 0.09, 0.006, 12); ring.rotateZ(Math.PI / 2); ring.translate(0.045, bb[1], bb[2]); paint(ring, GRY);
-  tube([0.06, bb[1], bb[2]], [0.06, bb[1] - 0.16, bb[2] + 0.06], 0.008, GRY); tube([-0.06, bb[1], bb[2]], [-0.06, bb[1] + 0.16, bb[2] - 0.06], 0.008, GRY);
-  const g = mergeGeometries(parts); g.computeBoundingSphere();
-  return (_bike[kind] = g);
-}
+  return bikeGeo;
+}).catch((e) => { console.warn('[crowd] bici_parada', e); bikeLoading = null; return null; }));
 const _gm = {};
 const helmetMat = (c) => (_gm['h' + c] ||= new THREE.MeshLambertMaterial({ color: c, vertexColors: true, side: THREE.DoubleSide }));
-const bikeMat = () => (_gm.bike ||= new THREE.MeshLambertMaterial({ vertexColors: true }));
+const frameMat = () => (_gm.frame ||= new THREE.MeshLambertMaterial({ color: '#ffffff' }));
+const restMat = () => (_gm.rest ||= new THREE.MeshLambertMaterial({ vertexColors: true }));
 
 // Paraguas (en la palma derecha; el palo sube 0,8 m) y cámara de fotógrafo con flash
 const _um = {};
@@ -230,8 +245,8 @@ const TRIM = ['#f2f2ee', '#1d1d1d', '#d8d2c0', '#ff6a13'], SHOES = ['#f2f2ee', '
 // Gente de un sitio (un tramo de público, un puesto...). list: { x, y, z, yaw, seed, do: 'cheer'|'wave'|'clap'|'idle'|'give'|'walk',
 //   sex?, skin, hair, shirt, pants, soldier?, hold? (Object3D en la mano derecha), walk? (lo mueve quien llame con setPos),
 //   cyclist? (true o 'mtb' | 'road': ciclista parado, con casco, maillot y culote; shirt es el color del maillot),
-//   bike? (solo con cyclist; por defecto true: su bici parada a su derecha. false = sin bici.
-//          { dx, dz, yaw }: metros a su derecha, metros hacia delante y giro respecto a él) }
+//   bike? (solo con cyclist; por defecto true: su bici a su derecha, apoyada en él. false = sin bici.
+//          { dx, dz, yaw, lie }: metros a su derecha, metros hacia delante, giro respecto a él y lie:true para tumbarla) }
 // La gente aparece cuando publico.bin ya está cargado (normalmente al momento).
 export class Crowd {
   constructor(list) {
@@ -242,11 +257,12 @@ export class Crowd {
     if (D) this._build(); else loadCrowd().then((d) => { if (d && !this.dead) this._build(); });
   }
   _build() {
-    const by = { hombre: [], mujer: [] };
+    const by = {};
     this.list.forEach((p, i) => {
       const s = (p.seed * 1000) | 0, h = (k) => hash(s, k);
       p.sex ||= h(11) < 0.45 ? 'mujer' : 'hombre';
-      by[p.sex].push(p);
+      p._body = p.cyclist && D.geo[p.sex + '_kit'] ? p.sex + '_kit' : p.sex; // cuerpo con maillot y culote
+      (by[p._body] ||= []).push(p);
       const names = CLIP_OF[p.do] || CLIP_OF.idle, clip = (p.clip && names.includes(p.clip) ? p.clip : null) || names[Math.floor(h(12) * names.length)];
       const [f0, len] = D.meta.clips[clip];
       p._anim = [D.rowOf[p.sex] + f0, len, Math.floor(h(13) * len), p.do === 'walk' ? 1 : 0.85 + h(14) * 0.3];
@@ -258,7 +274,7 @@ export class Crowd {
       // el ciclista parado no saca paraguas ni poncho: lleva el casco
       p._rainRole = p.cyclist ? 0 : p.soldier ? (r < 0.7 ? 2 : 0) : still && r < 0.45 ? 1 : r < 0.85 ? 2 : 0;
       const pc = p.soldier ? 4 : Math.floor(h(32) * PONCHO.length);
-      const flags = p.cyclist ? 3 // manga corta y culote corto, calcetín claro
+      const flags = p.cyclist ? (p._body === p.sex ? 3 : 0) // ciclista: su cuerpo ya lleva maillot y culote (sin cortes), calcetín claro
         : (p.soldier ? 4 : (h(17) < 0.3 ? 1 : 0) + (h(18) < 0.18 ? 2 : 0)) + (h(19) < 0.5 || p.soldier ? 8 : 0)
         + (p._rainRole === 2 ? 16 + 32 * pc : 0);
       if (p._rainRole === 1) {
@@ -281,7 +297,7 @@ export class Crowd {
     this.meshes = [];
     // por celdas de 12 m: cada trozo elige su nivel de detalle (unas gradas enteras no van todas en detalle)
     const cells = new Map();
-    for (const sex of SEXES) for (const p of by[sex]) {
+    for (const [sex, BL] of Object.entries(by)) for (const p of BL) {
       const key = sex + Math.floor(p.x / CELL) + ',' + Math.floor(p.z / CELL);
       if (!cells.has(key)) cells.set(key, { sex, L: [] });
       cells.get(key).L.push(p);
@@ -289,7 +305,7 @@ export class Crowd {
     for (const { sex, L } of cells.values()) {
       const iAnim = new Float32Array(L.length * 4), iA = new Float32Array(L.length * 4), iB = new Float32Array(L.length * 4);
       L.forEach((p, k) => { iAnim.set(p._anim, k * 4); iA.set(p._colA, k * 4); iB.set(p._colB, k * 4); });
-      const lods = D.geo[sex].map((g0) => {
+      const lods = D.geo[sex].map((g0) => { // sex: hombre, mujer, hombre_kit o mujer_kit
         const g = new THREE.BufferGeometry();
         for (const [k, a] of Object.entries(g0.attributes)) g.setAttribute(k, a);
         g.setIndex(g0.index); g.boundingSphere = g0.boundingSphere;
@@ -304,24 +320,11 @@ export class Crowd {
         return im;
       });
       const cx = L.reduce((a, p) => a + p.x, 0) / L.length, cz = L.reduce((a, p) => a + p.z, 0) / L.length;
-      this.meshes.push({ sex, list: L, lods, cx, cz, lod: -1 });
+      this.meshes.push({ sex: L[0].sex, list: L, lods, cx, cz, lod: -1 });
     }
-    // bicis paradas de los ciclistas: una malla instanciada por tipo
-    for (const kind of ['mtb', 'road']) {
-      const L = this.list.filter((p) => p.cyclist && p.bike !== false && !p.move && (p.cyclist === 'road' ? 'road' : 'mtb') === kind);
-      if (!L.length) continue;
-      const im = new THREE.InstancedMesh(bikeGeometry(kind), bikeMat(), L.length);
-      im.userData.crowd = true; // geometría compartida: no se libera con el grupo
-      L.forEach((p, k) => {
-        const s = (p.seed * 1000) | 0, b = typeof p.bike === 'object' && p.bike ? p.bike : {};
-        const dx = b.dx ?? 0.44, dz = b.dz ?? 0.3, yaw = p.yaw + (b.yaw ?? (hash(s, 43) - 0.5) * 0.3);
-        const c = Math.cos(p.yaw), sn = Math.sin(p.yaw); // derecha = +x y delante = -z del cuerpo, girados con él
-        _p.set(p.x + dx * c - dz * sn, p.y, p.z - dx * sn - dz * c);
-        im.setMatrixAt(k, _m.compose(_p, _q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw), _one));
-        im.setColorAt(k, _col.set(FRAME[Math.floor(hash(s, 42) * FRAME.length)]));
-      });
-      im.computeBoundingSphere();
-      this.group.add(im); (this.bikes ||= []).push(im);
+    // bicis paradas de los ciclistas (se cargan aparte la primera vez que hacen falta)
+    if (this.list.some((p) => p.cyclist && p.bike !== false && !p.move)) {
+      if (bikeGeo) this._bikes(); else loadBikes().then((g) => { if (g && !this.dead && this.meshes) this._bikes(); });
     }
     for (const p of this.list) {
       if (p._helm) this.group.add(p._helm);
@@ -330,6 +333,33 @@ export class Crowd {
     }
     this.rainVer = -1;
     this.update(time.value, null);
+  }
+  // una malla instanciada por tipo de bici y parte: el cuadro, del color de cada uno; lo demás, con sus colores
+  _bikes() {
+    for (const kind of ['mtb', 'road']) {
+      const L = this.list.filter((p) => p.cyclist && p.bike !== false && !p.move && (p.cyclist === 'road' ? 'road' : 'mtb') === kind);
+      if (!L.length || !bikeGeo[kind + '_frame']) continue;
+      for (const part of ['frame', 'rest']) {
+        const im = new THREE.InstancedMesh(bikeGeo[kind + '_' + part], part === 'frame' ? frameMat() : restMat(), L.length);
+        im.userData.crowd = true; // geometría compartida: no se libera con el grupo
+        L.forEach((p, k) => {
+          const s = (p.seed * 1000) | 0, b = typeof p.bike === 'object' && p.bike ? p.bike : {};
+          // De pie y apoyada en él: inclinada 8° hacia su cadera, con el sillín a 0,45 m (crítica del 19-dic: de pie y
+          // recta, sin nada que la sujete, delataba el montaje; tumbada, el manillar quedaba de pie como un palo).
+          // b.lie = true: tumbada en el suelo
+          const lie = b.lie ?? false, L2 = bikeGeo[kind + '_lie'];
+          const dx = b.dx ?? (lie ? 0.75 : 0.5), dz = b.dz ?? 0.12, yaw = p.yaw + (b.yaw ?? (hash(s, 43) - 0.5) * (lie ? 0.9 : 0.3));
+          const c = Math.cos(p.yaw), sn = Math.sin(p.yaw); // derecha = +x y delante = -z del cuerpo, girados con él
+          _p.set(p.x + dx * c - dz * sn, p.y + (lie ? L2.lift : 0), p.z - dx * sn - dz * c);
+          _q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
+          _q.multiply(_q2.setFromAxisAngle(_zAxis, lie ? L2.a : THREE.MathUtils.degToRad(8))); // hacia su lado izquierdo, donde está él
+          im.setMatrixAt(k, _m.compose(_p, _q, _one));
+          if (part === 'frame') im.setColorAt(k, _col.set(FRAME[Math.floor(hash(s, 42) * FRAME.length)]));
+        });
+        im.computeBoundingSphere();
+        this.group.add(im); (this.bikes ||= []).push(im);
+      }
+    }
   }
   _mat(p, M = new THREE.Matrix4()) {
     return M.compose(_p.set(p.x, p.y, p.z), _q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, p.yaw), p._scale);
@@ -398,5 +428,5 @@ export class Crowd {
     this.meshes = null;
   }
 }
-const _one = new THREE.Vector3(1, 1, 1), _col = new THREE.Color();
+const _one = new THREE.Vector3(1, 1, 1), _col = new THREE.Color(), _q2 = new THREE.Quaternion(), _zAxis = new THREE.Vector3(0, 0, 1);
 const _p = new THREE.Vector3(), _c = new THREE.Vector3(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();

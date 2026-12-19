@@ -1,6 +1,9 @@
 {
   "_regla": "Al publicar una versión nueva, añade ARRIBA del todo una entrada con la misma versión que APP_VERSION de js/app.js, la fecha y 1-4 novedades en frases cortas para el usuario (qué gana él, sin jerga técnica).",
   "versiones": [
+    { "version": "v0.9.143", "fecha": "2026-12-19", "novedades": [
+      "Los ciclistas que se paran a hacerse la foto (cuesta del Cachondeo) llevan ahora maillot, culote, guantes y zapatillas de ciclismo de verdad, el mismo casco que tu ciclista y su bici, la misma que la tuya, apoyada en ellos"
+    ] },
     { "version": "v0.9.142", "fecha": "2026-12-19", "novedades": [
       "Visor: desde «Cuesta del Cachondeo: la foto con el Puente Nuevo» la vista queda centrada en el puente"
     ] },

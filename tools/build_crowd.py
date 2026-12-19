@@ -13,7 +13,10 @@
 #   Huesos: textura de medias (half float) de 3 vec4 por hueso (matriz de piel 3x4 por filas), una fila por fotograma.
 #   Ejes ya en three.js, persona mirando hacia -z, pies en y = 0.
 # Regiones (reg[0]): 0 piel, 1 prenda de arriba, 2 remates de arriba, 3 pantalón, 4 remates del pantalón,
-#   5 zapatilla, 6 suela, 7 pelo, 8 ojos, 9 calcetín, 10 piel bajo la manga, 11 piel bajo la pernera. reg[1]: en la piel, sombreado (128 = 1); en mangas y perneras,
+#   5 zapatilla, 6 suela, 7 pelo, 8 ojos, 9 calcetín, 10 piel bajo la manga, 11 piel bajo la pernera.
+# Ciclistas parados (meta.kit, 19-dic): el mismo cuerpo SIN ropa de calle, con el maillot y el culote del ciclista de la app
+#   (las zonas de kit_mask.png pasan a ser prendas: 1-5 maillot -> 1, 6 culote -> 3, 7 y guantes
+#   -> 4) y sus zapatillas de ciclismo. Comparte esqueleto y animaciones con el cuerpo de calle del mismo sexo. reg[1]: en la piel, sombreado (128 = 1); en mangas y perneras,
 #   128 + distancia al corte (por encima de 128 se quita en manga corta o pantalón corto).
 import bpy, bmesh, os, sys, json, math, struct
 import numpy as np
@@ -127,7 +130,12 @@ def tri_count(o):
     return sum(len(p.vertices) - 2 for p in o.data.polygons)
 
 
-def build_body(sex):
+KIT_REG = {1: 'top', 2: 'top', 3: 'top', 4: 'top', 5: 'top',  # los dibujos del maillot (2-5) al simplificar salían a manchas: todo de un color
+           6: 'pants', 7: 'ptrim', 8: 'ptrim', 9: 'ptrim'}
+KIT_SHOES = {'kit_shoes': 'shoes', 'kit_sole': 'sole'}
+
+
+def build_body(sex, kit=False):
     rider, calle, topkind = SEX[sex]
     clean()
     objs = imp(M(rider))
@@ -145,6 +153,10 @@ def build_body(sex):
         c = sum((l[uv].uv for l in f.loops), Vector((0, 0))) / len(f.loops)
         u, v = c.x % 1, c.y % 1
         r = mask[min(MH - 1, int((1 - v) * MH)), min(MW - 1, int(u * MW))]
+        if kit and r in KIT_REG:
+            return KIT_REG[r]
+        if kit and r == 12:
+            return None  # pie dentro de la zapatilla
         if r in HIDDEN:
             return None
         if 0.012 < u < 0.151 and 0.367 < v < 0.453:  # globos oculares (y 0,547-0,633 en la imagen de arriba abajo)
@@ -195,6 +207,8 @@ def build_body(sex):
         elif dom.startswith('thigh_'):
             vP = min(vP, leg_v(c, geo[dom[-1]]))
     cut = dict(geo=geo, tS=tS + 0.05, vP=vP - 0.05)
+    if kit:
+        cut.update(tS=10.0, vP=-10.0)  # nada se corta ni se mete hacia dentro: el maillot y el culote son la propia piel
     print('  manga del maillot hasta', round(tS, 2), '· culote hasta', round(vP, 2))
     parts = split_by(body, body_key)
 
@@ -231,6 +245,23 @@ def build_body(sex):
     if brow is not None:
         parts['brow'] = brow
     bpy.data.objects.remove(body)
+    if kit:
+        # zapatillas de ciclismo del propio ciclista (mismo esqueleto)
+        for o in list(bpy.data.objects):
+            if o.type != 'MESH' or o in parts.values():
+                continue
+            names = [m.name if m else '' for m in o.data.materials]
+            for i, n in enumerate(names):
+                if n not in KIT_SHOES:
+                    continue
+                sub = split_by(o, lambda f, uv, i=i: 'x' if f.material_index == i else None)
+                if 'x' in sub:
+                    parts[KIT_SHOES[n]] = sub['x']
+        if longhair:
+            parts['tail'] = ponytail(arm, yc, Hz, H)
+        for o in parts.values():
+            weld(o, 2e-5)
+        return arm, parts, cut
 
     # ropa de calle
     cobjs = imp(M(calle))
@@ -482,6 +513,7 @@ def to3(m, floor):
 
 
 bodies = {}
+kits = {}
 clips_meta = {}
 mats_all = []
 frame_base = 0
@@ -501,6 +533,13 @@ for sex in SEX:
     bodies[sex] = dict(lods=lods, rows=np.array(rows, np.float32), hand=[-palm[0], palm[2] - floor, palm[1]], floor=floor)
     for L in lods:
         print('  LOD', len(L['P']), 'vértices', L['tris'], 'triángulos')
+    # ciclista parado: mismo esqueleto y mismo suelo (comparte las animaciones de arriba)
+    karm, kparts, kcut = build_body(sex, kit=True)
+    kfloor = min((o.matrix_world @ v.co).z for k, o in kparts.items() if k in ('sole', 'shoes') for v in o.data.vertices)
+    print('  ciclista: suelo', round(kfloor, 4), 'frente a', round(floor, 4))
+    kits[sex] = dict(lods=[mesh_arrays(kparts, 1.0, kcut), mesh_arrays(kparts, FAR, kcut)], floor=kfloor)  # pies en el suelo con su suela
+    for L in kits[sex]['lods']:
+        print('  LOD ciclista', len(L['P']), 'vértices', L['tris'], 'triángulos')
 
 # --------------------------------------------------------------- escribir
 blob = bytearray()
@@ -515,8 +554,10 @@ def put(arr):
     return off
 
 
-meta = dict(fps=FPS, bones=BONES, clips=clips_meta, bodies={}, credit='Mesh2Motion (CC0)')
-for sex, B in bodies.items():
+meta = dict(fps=FPS, bones=BONES, clips=clips_meta, bodies={}, kit={}, credit='Mesh2Motion (CC0)')
+
+
+def put_lods(B):
     lods = []
     for L in B['lods']:
         P = np.array([(-p[0], p[2] - B['floor'], p[1]) for p in L['P']], np.float32)
@@ -526,9 +567,16 @@ for sex, B in bodies.items():
         idx = L['I'].astype(np.uint16 if len(P) < 65536 else np.uint32)
         lods.append(dict(n=len(P), tris=int(L['tris']), pos=put(P), nrm=put(N8), ski=put(L['SI']), skw=put(L['SW']),
                          reg=put(L['R']), idx=put(idx), idx32=bool(idx.dtype == np.uint32)))
+    return lods
+
+
+for sex, B in bodies.items():
+    lods = put_lods(B)
     rows = B['rows']
     meta['bodies'][sex] = dict(lods=lods, frames=len(rows), bones=put(rows.astype(np.float16)),
                                hand=[float(x) for x in B['hand']])
+for sex, K in kits.items():
+    meta['kit'][sex] = dict(lods=put_lods(K))
 js = json.dumps(meta, separators=(',', ':')).encode()
 while len(js) % 4:
     js += b' '
